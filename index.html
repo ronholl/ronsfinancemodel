@@ -997,6 +997,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
       </div>
       <div style="border-top:1px solid var(--border);margin:10px 0 8px;padding-top:8px">
         <div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--ink2);font-family:'JetBrains Mono',monospace;margin-bottom:8px;margin-top:4px">MEDICARE / IRMAA</div>
+        <div id="medicare-funding-inputs-root" class="setup-field-grid" style="margin-bottom:14px"></div>
         <div class="field-row">
           <div class="field"><label>IRMAA Target Cap</label><select id="i-irmaat" onchange="IC()"></select><div class="note">Select the Medicare income tier ceiling to target. Off disables global IRMAA targeting unless Max Bracket is selected.</div></div>
           <div class="field"><label>IRMAA Fill Mode</label><select id="i-irmaa-fillmode" onchange="IC()"><option value="">No extra fill</option><option value="F">Fill to next tier</option><option value="R">Use Roth above target</option></select><div class="note">When income is already above the selected target, No extra fill leaves normal funding alone, Fill moves toward the next tier, and Roth mode uses Roth withdrawals instead of extra taxable draws.</div></div>
@@ -1120,6 +1121,14 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
           <tbody id="ovb-spending"></tbody>
         </table></div>
         <button class="btn btn-add btn-sm" style="margin-top:8px" onclick="addOvRow('spending')">+ Add Row</button>
+      </div>
+
+      <div class="ov-section-inner">
+        <div class="ov-section-label">Medicare in Spending <span id="ovpill-medicarefunding"></span></div>
+        <div class="ov-intent">Yes keeps Medicare within spending. No adds standard Part B plus IRMAA to the funding need for this range only. Years outside the range keep the plan default.</div>
+        <div id="conf-medicarefunding" class="ov-conflicts" style="display:none"></div>
+        <div style="overflow-x:auto"><table class="ov-tbl" id="ov-medicarefunding"><thead><tr><th>Included in Spending?</th><th>Start Year</th><th>End Year</th><th>Notes</th><th></th></tr></thead><tbody id="ovb-medicarefunding"></tbody></table></div>
+        <button class="btn btn-add btn-sm" style="margin-top:8px" onclick="addOvRow('medicarefunding')">+ Add Row</button>
       </div>
 
       <div class="ov-section-inner">
@@ -2747,6 +2756,7 @@ function defaultState() {
     riskStockPct:60,
     reinvestDivs:'yes',
     spendInfl:0.03, baseSpend:0, ovDeductions:[], ovQcd:[], taxPaymentChecks:{}, caTaxPaymentChecks:{},
+    medicareFundingMode:'included', ovMedicareFunding:[],
     cashFloor:0,
     bucketShortYears:0, bucketIntermediateYears:0, bucketPlanYear:0, bucketSeedYear:0, bucketReportYears:3,
     bucketPolicies:{}, bucketFundingHoldings:[], bucketFundingSchemaVersion:1, bucketFundingView:'year', bucketAccountExpanded:{}, bucketFundingGroupExpanded:{},
@@ -2842,6 +2852,30 @@ function restrictedInvestmentAmount(accountKey, year, state){
   }).reduce((sum,lot)=>sum+Math.max(0,parseFloat(lot.value)||0),0);
 }
 const SOY_BROKERAGE_BUCKETS = ['secTaxableBal','secTreasuryBal','secCAMuniBal','secOtherMuniBal'];
+
+
+// Medicare expense funding is independent of income-tax funding overrides.
+// Legacy plans retain their original budget-based cash flow until opted in.
+function medicareFundingMode(state, year) {
+  const dated=year==null?null:resolveOverrideNonBlank(state?.ovMedicareFunding,year,'mode');
+  return (dated ?? state?.medicareFundingMode)==='separate'?'separate':'included';
+}
+function medicarePeopleForYear(state, year) {
+  const hp2=state.householdMode!=='single' && !!String(state.name2||'').trim();
+  const survivor=hp2 && state.widowMode && state.widowMode!=='off' && Number(state.widowDeathYear)>0 && year>Number(state.widowDeathYear);
+  if(survivor) return calcAgeForPlanYear(state.widowMode==='p1Survives'?state.by1:state.by2,year)>=65?1:0;
+  return Number(calcAgeForPlanYear(state.by1,year)>=65)+Number(hp2 && calcAgeForPlanYear(state.by2,year)>=65);
+}
+function medicareFundingControlsHtml(scope) {
+  const mode=medicareFundingMode(S),id='medicare-funding-'+scope+'-mode';
+  return '<div class="setup-field"><label for="'+id+'">Medicare included in spending?</label><select id="'+id+'" onchange="setupSetState(\'medicareFundingMode\',\'select\',this.value,true)"><option value="included" '+(mode==='included'?'selected':'')+'>Yes - already included</option><option value="separate" '+(mode==='separate'?'selected':'')+'>No - fund separately</option></select><div class="setup-field-note">'+(mode==='included'?'Medicare is part of your spending budget. The model does not add another withdrawal.':'The model adds standard Part B premiums and Part B / Part D IRMAA to spending and funds them through your account draw order.')+'</div></div>'+setupInfoCard('Change this for selected years',
+    'This is the default for years without a Medicare in spending strategy. To keep a completed year unchanged, choose Yes here, then add a Medicare in spending strategy with No starting in a future year. For example: Yes in 2026; No from 2027 onward.','done')+
+    '<div class="setup-field-note" style="grid-column:1/-1">This calculation covers standard Part B plus IRMAA. Keep regular Part D plan premiums, Medigap / Medicare Advantage plan premiums, and other healthcare in your spending budget. No amount is subtracted from the budget.</div>';
+}
+function renderMedicareFundingInputs() {
+  const root=document.getElementById('medicare-funding-inputs-root');
+  if(root)root.innerHTML=medicareFundingControlsHtml('inputs');
+}
 
 function runProjection(S, checkIn) {
   // A withholding election changes how a conversion's tax is paid, not the
@@ -3115,13 +3149,20 @@ function runProjection(S, checkIn) {
       ? (parseF(S.widowSpendPct) || 0) / 100
       : 0;
     const spending = baseSpending * (1 + survivorSpendAdj);
+    const separateMedicare=medicareFundingMode(S,yr)==='separate';
+    const householdSpending=spending;
+    const initialMedicareMagi=yr===S.startYear?(S.medicareMagi2||0):yr===S.startYear+1?(S.medicareMagi1||0):
+      (rows[rows.length-2]?.magi??0);
+    const initialMedicareCost=separateMedicare?
+      (tables.partBBase||2220)*medicarePeopleForYear(S,yr)+calcIRMAA(initialMedicareMagi,taxFiling,taxAge1,taxAge2,taxHasP2,tables):0;
+    let spendingCash=separateMedicare?householdSpending+initialMedicareCost:spending;
     // ── Iterative tax solver: run waterfall up to 4 passes until tax converges ─
     // Pass 0 seed: use prior year actual tax if available, else 0
     let taxEst = rows.length > 0 ? (rows[rows.length-1].netTaxNeeded || 0) : 0;
     // If user entered a dollar tax override for this year, use it directly (no iteration)
     const taxOvrAmt = ovTaxOvr != null ? parseF(ovTaxOvr) : null;
     if (taxOvrAmt != null) taxEst = taxOvrAmt;
-    const spendWithTax = spending + taxEst; // initial — will be updated after solver
+    const spendWithTax = spendingCash + taxEst; // initial — will be updated after solver
 
     // ── Social Security ───────────────────────────────────────────────────
     // SS starts the year person IS ssAge at start of year: age = yr - by - 1 = ssAge → yr = by + ssAge + 1
@@ -3562,13 +3603,15 @@ function runProjection(S, checkIn) {
 
     const solveYearFunding = (acaConversionAmount = 0) => {
       let taxEstimate = taxEst;
+      let medicareEstimate=initialMedicareCost;
       let baseTaxFundingEst = taxEst;
       let convTaxFundingEst = 0;
       let taxConverged = false;
       let acaConversionCapacity = 0;
       for (let taxPass = 0; taxPass < TAX_SOLVER_MAX_PASSES; taxPass++) {
         const normalTaxEstimate = normalTaxFunding ? taxEstimate : baseTaxFundingEst;
-        const totalRequired = spending + normalTaxEstimate + cashGapNeeded + scheduledEarlyIraTax;
+        spendingCash=separateMedicare?householdSpending+medicareEstimate:spending;
+        const totalRequired = spendingCash + normalTaxEstimate + cashGapNeeded + scheduledEarlyIraTax;
 
         // ── Excess / shortfall_inner ────────────────────────────────────────────────
         // Excess mandatory funding goes to Securities
@@ -3966,10 +4009,13 @@ function runProjection(S, checkIn) {
         const taxDelta = normalTaxFunding ? Math.abs(newNetTax - taxEstimate)
           : Math.max(taxOvrAmt == null ? Math.abs(baselineTaxFundingNeed - baseTaxFundingEst) : 0,
             Math.abs(conversionTaxRoutingNeed - convTaxFundingEst));
-        if (taxDelta < TAX_SOLVER_EPS) {
+        const medicareNext=separateMedicare?medicareBase+irmaaTx:0;
+        const medicareDelta=Math.abs(medicareNext-medicareEstimate);
+        if (taxDelta < TAX_SOLVER_EPS && medicareDelta < 0.005) {
           taxConverged = true;
           break;
         }
+        medicareEstimate=medicareNext;
         taxEstimate = newNetTax;
         if (taxOvrAmt == null) baseTaxFundingEst = baselineTaxFundingNeed;
         convTaxFundingEst = conversionTaxRoutingNeed;
@@ -4096,7 +4142,7 @@ function runProjection(S, checkIn) {
     const rawCash = cash + netAtWages + ptWages + grossSS + divs + hsaWith
                   + rmd1 + rmd2 + pre2020InhDraw + pre2020InhAddl + post2020InhDraw + ira1Addl + ira2Addl
                   + secDraw + rothDraw1 + rothDraw2 + rothModeWith1 + rothModeWith2
-                  - (spending + fundingTax);
+                  - (spendingCash + fundingTax);
     // CashSweep: only sweep cash that's genuinely sitting above the floor.
     // excessFunds (mandatory income surplus) was already routed to securities at line 1976 —
     // exclude it from rawCash before checking, so we don't double-count it as cashSweep.
@@ -4122,7 +4168,7 @@ function runProjection(S, checkIn) {
     const endSecTreasuryBal = sec * secBalanceMix.treasury;
     const endSecCAMuniBal = sec * secBalanceMix.caMuni;
     const endSecOtherMuniBal = sec * secBalanceMix.otherMuni;
-    const allCashOut = spending + fundingTax;
+    const allCashOut = spendingCash + fundingTax;
 
     if (checkIn?.year === yr) {
       Object.assign(checkIn.values, {
@@ -4170,7 +4216,10 @@ function runProjection(S, checkIn) {
       ...(hasRegularIraSchedules ? {earlyIraTax} : {}),
       ...(earlyDrawNeedsConsent1 || earlyDrawNeedsConsent2 ? {earlyDrawNeedsConsent:true} : {}),
       // Spending / cash
-      spending, spendWithTax: spending + fundingTax, cashFloor, cashGapNeeded, totalRequired: spending + fundingTax + cashGapNeeded,
+      spending, spendWithTax: spendingCash + fundingTax, cashFloor, cashGapNeeded, totalRequired: spendingCash + fundingTax + cashGapNeeded,
+      ...(separateMedicare?{medicareFundingMode:'separate',householdSpending,spendingCash,
+        medicareFunded:spendingCash-householdSpending,
+        medicareFundingUnresolved:Math.abs(spendingCash-householdSpending-medicareBase-irmaaTx)>0.005}:{}),
       excessFunds, cashSweep, shortfall, unfunded:unfunded+rothConvTaxFundingShortfall, fundingChoice, fundingOrder,
       restrictedSec, restrictedIra1, restrictedIra2, restrictedRoth1, restrictedRoth2, restrictedHsa,
       restrictedTotal:restrictedSec+restrictedIra1+restrictedIra2+restrictedRoth1+restrictedRoth2+restrictedHsa,
@@ -5959,6 +6008,11 @@ async function initGitHubLoad() {
 }
 
 function applyMigrations(merged) {
+  merged.medicareFundingMode=medicareFundingMode(merged);
+  merged.ovMedicareFunding=(Array.isArray(merged.ovMedicareFunding)?merged.ovMedicareFunding:[])
+    .filter(row=>row && ['included','separate'].includes(row.mode)).map(row=>({...row}));
+  delete merged.medicareBudgetMode;
+  delete merged.medicareBudgetIncluded;
   merged.ovRothCashTransfers = (Array.isArray(merged.ovRothCashTransfers) ? merged.ovRothCashTransfers : [])
     .map(normalizeRothCashTransfer).filter(Boolean);
   merged.ovAcaIncomeTarget = (Array.isArray(merged.ovAcaIncomeTarget) ? merged.ovAcaIncomeTarget : [])
@@ -6023,7 +6077,7 @@ function applyMigrations(merged) {
   if (merged.ssStressPct == null || isNaN(merged.ssStressPct)) merged.ssStressPct = 0;
   if (merged.ssStressStartYear == null) merged.ssStressStartYear = '';
   if (merged.ssStressPerson == null) merged.ssStressPerson = 'both';
-  ['ovFundingOrder','ovIRMAA','ovSpending','ovGrowth','ovIncomeRates','ovDivRate','ovIntRate','ovStkGainPct','ovCashFloor','ovHSADeposit','ovIncomeLevel','ovTaxFill','ovRothSource','ovRothTaxFunding','ovInflation','ovStateTax','ovDeductions','ovQcd','ovWageGrowth','ovSSStress'].forEach(k => {
+  ['ovFundingOrder','ovIRMAA','ovSpending','ovMedicareFunding','ovGrowth','ovIncomeRates','ovDivRate','ovIntRate','ovStkGainPct','ovCashFloor','ovHSADeposit','ovIncomeLevel','ovTaxFill','ovRothSource','ovRothTaxFunding','ovInflation','ovStateTax','ovDeductions','ovQcd','ovWageGrowth','ovSSStress'].forEach(k => {
     (merged[k] || []).forEach(normalizeRowYears);
   });
   if (merged.widowSpendPct == null || isNaN(merged.widowSpendPct)) merged.widowSpendPct = 0;
@@ -6459,6 +6513,7 @@ function addPerson2() {
 }
 
 function loadUI(){
+  renderMedicareFundingInputs();
   const sv=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??'';};
   sv('i-n1',S.name1);sv('i-n2',S.name2);
   sv('i-by1',S.by1);sv('i-by2',S.by2);
@@ -7048,7 +7103,7 @@ function renderDash(){
   ]});
   mkChart('ch-incspend','bar',{labels:lbs,datasets:[
     {label:'Total Funding',data:proj.map(r=>r.totalFunding),backgroundColor:'rgba(26,92,26,.65)'},
-    {label:'Spending',data:proj.map(r=>r.spending),backgroundColor:'rgba(139,65,19,.65)'},
+    {label:'Spending (including separately funded Medicare)',data:proj.map(r=>r.spendingCash??r.spending),backgroundColor:'rgba(139,65,19,.65)'},
     {label:'Income Tax',data:proj.map(r=>r.incomeTax||0),backgroundColor:'rgba(139,26,10,.55)'},{label:'IRMAA',data:proj.map(r=>r.irmaaTx||0),backgroundColor:'rgba(41,128,185,.55)'},
   ]});
   mkChart('ch-funding','bar',{labels:lbs,datasets:[
@@ -7108,7 +7163,8 @@ function renderSummaryTable(){
       {f:'hsaWith',       h:'HSA Draw'},
     ]},
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
-      {f:'spending',      h:'Annual\nSpending'},
+      {f:'spending',      h:'Spending\nBudget'},
+      ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'},{f:'spendingCash',h:'Spending\nCash Total'}]:[]),
       {f:'actualTax',     h:'Funded Tax',   warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',    warn:true},
       {f:'totalRequired', h:'Total\nRequired', bold:true},
@@ -7161,7 +7217,7 @@ function renderSummaryTable(){
     if (field === 'actualTax') return Math.abs(r.fundingTax||0) > 0.49;
     return Math.abs(r[field]||0) > 0.49;
   });
-  const alwaysSummaryCols = new Set(['yr','age1','age2','spending','totalRequired','totalFunding','agi','incomeTax','effRate','margRate','sowNetWorth','sowNetWorthToday']);
+  const alwaysSummaryCols = new Set(['medicareFunded','spendingCash','yr','age1','age2','spending','totalRequired','totalFunding','agi','incomeTax','effRate','margRate','sowNetWorth','sowNetWorthToday']);
   groups = groups.map(g => Object.assign({}, g, {cols:g.cols.filter(c => alwaysSummaryCols.has(c.f) || hasSummaryColumnData(c.f))}))
                  .filter(g => g.cols.length);
 
@@ -7214,7 +7270,7 @@ function renderSummaryTable(){
     const sowNetWorthToday = todayDollarValueForYear(sowNetWorth, r.yr);
     const cashDraw      = r.cashDraw || 0;
     const fundingWages   = (r.atWages||0) + (r.ptWages||0);
-    const derived       = {rmdTotal, iraTotal, inhDrawTotal, rothDrawTotal, cashDraw, actualTax, iraSOY, rothSOY, startAllInh, sowNetWorth, sowNetWorthToday, fundingWages};
+    const derived       = {spendingCash:r.spendingCash??r.spending,rmdTotal, iraTotal, inhDrawTotal, rothDrawTotal, cashDraw, actualTax, iraSOY, rothSOY, startAllInh, sowNetWorth, sowNetWorthToday, fundingWages};
     let cells = '';
     groups.forEach((g, gi) => {
       g.cols.forEach((col, ci) => {
@@ -7229,7 +7285,7 @@ function renderSummaryTable(){
         const isYr  = col.f==='yr';
         const raw  = isAge && hideAgeField(r, col.f) ? null
                    : derived[col.f]!==undefined ? derived[col.f] : r[col.f];
-        let val    = col.pct ? PCT(raw) : isYr ? raw : isAge && (raw==null||raw<=0) ? '—' : W(raw);
+        let val    = typeof raw==='string'?raw:col.pct ? PCT(raw) : isYr ? raw : isAge && (raw==null||raw<=0) ? '—' : W(raw);
         if(col.f==='irmaaTx' && r.irmaaSurvivorRelief) val = String(val) + ssa44YearMarker(r);
         if(col.ovr && r[col.ovr]) val = '✦ ' + val; // override active marker (thin space)
         let extra  = '';
@@ -7443,7 +7499,8 @@ function renderCF(){
         h:'From\n'+setupEsc(owner === 1 ? n1 : n2)+'’s Roth', bold:true, rothCashOwner:owner}))
     }] : []),
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
-      {f:'spending',      h:'Annual\nSpending'},
+      {f:'spending',      h:'Spending\nBudget'},
+      ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'},{f:'spendingCash',h:'Spending\nCash Total'}]:[]),
       {f:'actualTax',     h:'Funded\nTax',        warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',         warn:true},
       {f:'totalRequired', h:'Total\nRequired',   bold:true},
@@ -7640,7 +7697,7 @@ function renderCF(){
     const fundingWages = (r.atWages||0) + (r.ptWages||0); // cash received (for MANDATORY FUNDING section)
     const aca = acaRows[ri];
     const difference = aca ? Math.round(aca.difference * 100) / 100 : null;
-    const derived = {taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
+    const derived = {spendingCash:r.spendingCash??r.spending,taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
       ...balancesAfterRothCashTransfer(r),
       acaHousehold:showAcaTargets ? acaHouseholdLabel(r) : null,
       acaMagi:aca ? f$(aca.magi) : null,
@@ -8102,7 +8159,9 @@ function renderYD(){
     ${bucketTargets ? '<div class="yd-panel"><div class="sh">Bucket Lab</div>'+bucketTargets+'</div>' : ''}
     <div class="yd-panel">
       <div class="sh">Spending &amp; Cash</div>
-      ${dr('Spending',f$(r.spending))}
+      ${dr('Spending Budget',f$(r.spending))}
+      ${dr('Medicare included in spending?',r.medicareFundingMode==='separate'?'No':'Yes')}
+      ${r.medicareFundingMode==='separate'?dr('Medicare funded separately',f$(r.medicareFunded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
       ${dr('Income Tax'+(r.taxOvrActive?' (✦ override active)':''),f$(r.incomeTax))}
       ${r.irmaaTx>0?dr('IRMAA Medicare Surcharge',f$(r.irmaaTx)):''}
       ${r.medicareBase>0?dr('Medicare Part B Premium',f$(r.medicareBase)):''}
@@ -8122,7 +8181,9 @@ function renderYD(){
       ${(r.restrictedRoth2||0)>0?dr(p2()+' Roth Restricted Until Maturity',f$(r.restrictedRoth2)):''}
       ${(r.restrictedRmdWarning1||r.restrictedRmdWarning2)?'<div style="font-size:10px;line-height:1.5;color:#8b0000;background:#fff0f0;border-left:3px solid #8b0000;padding:5px 8px;margin-top:6px">Restricted IRA value leaves insufficient accessible funds for the modeled RMD. Review the restriction, contract distribution options, or other IRA liquidity.</div>':''}
       <div class="sh">Tax Funding Loop</div>
-      ${dr('Spending',f$(r.spending))}
+      ${dr('Spending Budget',f$(r.spending))}
+      ${dr('Medicare included in spending?',r.medicareFundingMode==='separate'?'No':'Yes')}
+      ${r.medicareFundingMode==='separate'?dr('Medicare funded separately',f$(r.medicareFunded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
       ${dr('Funded Tax',f$(fundingTax))}
       ${(r.rothConvTaxWithheld||0)>0?dr('Conversion Tax Withheld',f$(r.rothConvTaxWithheld),'','color:#7a5200'):''}
       ${dr('Cash Gap',f$(r.cashGapNeeded||0))}
@@ -8697,6 +8758,12 @@ const OV_DEFS = {
     {k:'endYear',lbl:'End Year',type:'number',w:90},
     {k:'notes',lbl:'Notes',type:'text',w:160},
   ]},
+  medicarefunding:{key:'ovMedicareFunding',fields:[
+    {k:'mode',lbl:'Included in Spending?',type:'select',opts:[['included','Yes - already included'],['separate','No - fund separately']],w:210},
+    {k:'startYear',lbl:'Start Year',type:'number',w:90},
+    {k:'endYear',lbl:'End Year',type:'number',w:90},
+    {k:'notes',lbl:'Notes',type:'text',w:190},
+  ]},
   spending:{key:'ovSpending',fields:[
     {k:'amount',lbl:'Amount ($)',type:'number',w:110},
     {k:'pctChange',lbl:'Pct Change (%)',type:'number',w:110},
@@ -8826,7 +8893,7 @@ function toggleOvGroup(id){
 function updateOvBadges(){
   // Map of group → which OV_DEFS keys belong to it
   const groups={
-    'spending-taxes': ['spending','deductions','qcd'],
+    'spending-taxes': ['spending','medicarefunding','deductions','qcd'],
     'conversion':     ['irmaa','income','taxfill','rothsource','rothtaxfunding'],
     'portfolio':      ['growth','incomerates','stkgain','wagegrowth','ssstress','inflation','funding','cashfloor','hsadep','statetax'],
   };
@@ -8839,7 +8906,7 @@ function updateOvBadges(){
       bar.innerHTML='<span style="color:#666;font-size:10px">No overrides active — all years use global defaults.</span>';
     } else {
       const ovNames = {
-        spending:'Spending', deductions:'Deductions', qcd:'IRA Charity', irmaa:'IRMAA', income:'Income',
+        medicarefunding:'Medicare Spending', spending:'Spending', deductions:'Deductions', qcd:'IRA Charity', irmaa:'IRMAA', income:'Income',
         taxfill:'Tax Fill', rothsource:'Roth Source', growth:'Growth', incomerates:'Income Rates',
         stkgain:'Stock Gain', wagegrowth:'Wage Growth', ssstress:'SS Stress', inflation:'Inflation',
         funding:'Funding', cashfloor:'Cash Floor', hsadep:'HSA Deposit', statetax:'State Tax'
@@ -9010,6 +9077,7 @@ function addOvRow(name){
     const ord=normalizeFundingOrder(S.fundingOrder1||'SEC', S.fundingOrder2||'IRA', S.fundingOrder3||'ROTH');
     newRow.draw1=ord[0];newRow.draw2=ord[1];newRow.draw3=ord[2];
   }
+  if(name==='medicarefunding')newRow.mode=medicareFundingMode(S);
   if(name==='spending')newRow.oneYear='';
   if(name==='irmaa'){newRow.level='';newRow.fillMode=S.irmaaFillMode||'';newRow.headroom=0;newRow.maxBracket='';newRow.bracketHeadroom=0;}
   if(name==='taxfill'){newRow.active='T';newRow.headroom=0;}
@@ -9204,7 +9272,8 @@ function apCard(yr){
     ${((r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0))>0 ? row('Inherited IRA', (r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0)) : ''}
     ${(r.restrictedTotal||0)>0 ? row('Restricted — unavailable (included above)', r.restrictedTotal, false, '#7a5200') : ''}
     ${hdr('SPENDING REQUIREMENT')}
-    ${row('Annual Spending', r.spending, true)}
+    ${row('Spending Budget', r.spending, true)}
+    ${r.medicareFundingMode==='separate'?row('Medicare funded separately',r.medicareFunded)+row('Spending Cash Total',r.spendingCash,true):''}
     ${row(taxLabel, fundedTax)}
     ${cashGap>0 ? row('Cash Gap (floor rebuild)', cashGap) : ''}
     ${row('Total Required', r.totalRequired, true)}
@@ -10174,6 +10243,7 @@ function buildReportPayload(){
     growthRate: S.growthRate, divRate: S.divRate, divReinvestPct: S.divReinvestPct ?? ((S.reinvestDivs||'no')==='yes'?1:0), intRate: S.intRate||0, reinvestDivs: S.reinvestDivs||'no',
     spendInfl: S.spendInfl, ssCola: S.ssCola, wageGrowth: S.wageGrowth,
     bracketInfl: S.bracketInfl, irmaaInfl: S.irmaaInfl, medicareCostInfl: S.medicareCostInfl ?? S.irmaaInfl,
+    medicareFundingMode:medicareFundingMode(S),
     stkGainPct: S.stkGainPct, cashFloor: S.cashFloor,
     bucketShortYears:S.bucketShortYears, bucketIntermediateYears:S.bucketIntermediateYears, bucketPlanYear:S.bucketPlanYear||0, bucketSeedYear:S.bucketSeedYear||0, bucketReportYears:S.bucketReportYears != null ? S.bucketReportYears : 3, bucketPolicies:S.bucketPolicies||{},
     fundingOrder: normalizeFundingOrder(S.fundingOrder1||'SEC', S.fundingOrder2||'IRA', S.fundingOrder3||'ROTH'),
@@ -10233,6 +10303,9 @@ function buildReportPayload(){
     } : {}),
     stkSales:r.stkSales||0,
     spending:r.spending||0, totalFunding:r.totalFunding||0,
+    ...(r.medicareFundingMode==='separate'?{medicareFundingMode:r.medicareFundingMode,
+      medicareFunded:r.medicareFunded,householdSpending:r.householdSpending,spendingCash:r.spendingCash,
+      medicareFundingUnresolved:r.medicareFundingUnresolved}:{}),
     fundingTax:r.fundingTax||0, taxOvrActive:!!r.taxOvrActive,
     cashGapNeeded:r.cashGapNeeded||0, totalRequired:r.totalRequired||0,
     agi:r.agi||0, projectedAgi:r.projectedAgi??r.agi??0, projectedMagi:r.projectedMagi??r.magi??0, projectedIncomeTax:r.projectedIncomeTax??r.incomeTax??0, closeoutStatus:r.closeoutStatus||'projected', closeoutActuals:Object.assign({},r.closeoutActuals||{}), effDed:r.effDed||r.stdDed||0, stdDed:r.stdDed||0, seniorBonus:r.seniorBonus||0, charityDed:r.charityDed||0,
@@ -10267,6 +10340,7 @@ function buildReportPayload(){
     const kept = keepRows(rows, keys);
     if (kept.length) overrides[name] = kept;
   };
+  addOverride('medicareFunding',S.ovMedicareFunding,['mode','notes']);
   addOverride('spending',    S.ovSpending,     ['amount','pctChange','taxOvr','oneYear','notes']);
   addOverride('irmaa',       S.ovIRMAA,        ['level','fillMode','maxBracket','headroom','bracketHeadroom']);
   addOverride('incomeLevel', S.ovIncomeLevel,  ['magiTarget']);
@@ -10587,6 +10661,7 @@ function generateReport(){
     ["Survivor's Mode",A.widowMode&&A.widowMode!=='off'?`${A.widowMode==='p1Survives'?A.name1:A.name2} survives · death ${setupDeathYearText(A.widowDeathYear,A.widowMode,A)} · spending ${Number(A.widowSpendPct||0).toFixed(1)}% · deceased spouse Traditional IRA to survivor ${Number(A.widowIraSpousePct == null ? 100 : A.widowIraSpousePct).toFixed(1)}% · SSA-44 IRMAA relief ${A.widowSSA44Relief?'on':'off'}`:'Off'],
     ['Portfolio Growth',fp(A.growthRate)],['Brokerage Dividend / Interest Rate',fp(A.divRate)],['Dividend Reinvest',fp(A.divReinvestPct ?? ((A.reinvestDivs||'no')==='yes'?1:0))],
     ['Cash Interest Rate',fp(A.intRate||0)],
+    ['Medicare Included in Spending (default)',A.medicareFundingMode==='separate'?'No - fund separately':'Yes - already included'],
     ['Spending Inflation',fp(A.spendInfl)],['SS COLA (Cost of Living)',fp(A.ssCola)],['Wage Growth',fp(A.wageGrowth)],
   ]);
   const rightRates=rateRows([
@@ -10788,7 +10863,7 @@ function generateReport(){
     const irmaa=full.irmaaTx||0, mcare=full.medicareBase||0;
     const unfunded=full.unfunded||0, tier=full.irmaaTier||'';
     const taxFunding=full.fundingTax||0, cashGap=full.cashGapNeeded||0;
-    const fundingRequired=full.totalRequired || (spending + taxFunding + cashGap);
+    const fundingRequired=full.totalRequired || ((full.spendingCash??spending) + taxFunding + cashGap);
     const taxFundingLabel=full.taxOvrActive?'Income Tax Funding (override)':'Income Tax Funding';
     const targetIncome = reportIncomeTarget(full);
     const convParts = [];
@@ -10819,7 +10894,10 @@ function generateReport(){
     if(rDraw2) funds.push([(A.name2||'Spouse/Partner')+' Roth Withdrawal',rDraw2]);
     const totalFunded = full.totalFunding || (wages+pt+ss+divs+rmds+ira1a+ira2a+preInhA+stkS+cashD+hsaW+inhD+rDraw1+rDraw2);
     funds.push(['Total Funding',totalFunded]);
-    funds.push(['Annual Spending',spending]);
+    funds.push(['Spending Budget',spending]);
+    if(full.medicareFundingMode==='separate'){
+      funds.push(['Medicare funded separately',full.medicareFunded]);
+    }
     if(taxFunding>0 || full.taxOvrActive) funds.push([taxFundingLabel,taxFunding]);
     if(cashGap>0) funds.push(['Cash Gap (floor rebuild)',cashGap]);
     if(unfunded>0) funds.push(['⚠ Funding Gap',unfunded]);
@@ -10939,7 +11017,7 @@ function generateReport(){
     const nw_soy_today=todayDollarValueForYear(nw_soy, r.yr);
     const taxFunding=r.fundingTax||0;
     const cashGap=r.cashGapNeeded||0;
-    const fundingRequired=r.totalRequired || ((r.spending||0)+taxFunding+cashGap);
+    const fundingRequired=r.totalRequired || ((r.spendingCash??r.spending??0)+taxFunding+cashGap);
     const sf=(r.unfunded||0)>0;
     return {r,wages,ss,divs,rc,roth_wd,hsa_inh,hsaW,preInhD,postInhD,allInhD,totalFunded,ira_tot,ira_soy,roth_soy,hsa_inh_soy,sec_soy,cash_soy,nw_soy,nw_soy_today,taxFunding,cashGap,fundingRequired,sf,stkS,cashD,stkCash:stkS+cashD,
       ...balancesAfterRothCashTransfer(r)};
@@ -10973,7 +11051,10 @@ function generateReport(){
     {group:'Funding Sources',label:'Roth\nWithdrawal',show:cfAny((r,v)=>v.roth_wd),cell:(r,v)=>td(dz(v.roth_wd),'r')},
     {group:'Funding Sources',label:'Sec & Cash\nDraw',show:cfAny((r,v)=>v.stkCash),cell:(r,v)=>td(dz(v.stkCash),'r')},
     {group:'Funding Sources',label:'Total\nFunded',cell:(r,v)=>td(fd(v.totalFunded,true),'r bold')},
-    {group:'Funding Required',label:'Spending',cell:(r,v)=>td(fd(r.spending,true),'r')},
+    {group:'Funding Required',label:'Spending\nBudget',cell:(r,v)=>td(fd(r.spending,true),'r')},
+    ...(rows.some(r=>r.medicareFundingMode==='separate')?[
+      {group:'Funding Required',label:'Medicare\nFunded',cell:r=>td(dz(r.medicareFunded),'r')}
+    ]:[]),
     {group:'Funding Required',label:'Funded\nTaxes',show:cfAny((r,v)=>v.taxFunding),cell:(r,v)=>td(dz(v.taxFunding),'r')},
     {group:'Funding Required',label:'Cash\nGap',show:cfAny((r,v)=>v.cashGap),cell:(r,v)=>td(dzGap(v.cashGap),'r')},
     {group:'Funding Required',label:'Total\nRequired',cell:(r,v)=>td(fd(v.fundingRequired,true),'r bold')},
@@ -11023,7 +11104,7 @@ function generateReport(){
     const v=cfVals(r);
     return `<tr>
       ${td(r.yr)}${td(age(r))}
-      ${td(fd(r.spending,true),'r')}${td(dz(v.taxFunding),'r')}${td(dzGap(v.cashGap),'r')}${td(fd(v.fundingRequired,true),'r bold')}
+      ${td(fd(r.spendingCash??r.spending,true),'r')}${td(dz(v.taxFunding),'r')}${td(dzGap(v.cashGap),'r')}${td(fd(v.fundingRequired,true),'r bold')}
     </tr>`;
   }).join('');
   const cfTaxBalanceRows=rows.map(r=>{
@@ -11179,7 +11260,7 @@ function generateReport(){
     const ov = P.overrides||{};
     if(!Object.keys(ov).length) return '';
     const ovLabels = {
-      spending:'Spending Strategy',irmaa:'Roth Conversion Target Strategy',incomeLevel:'Income Level Target Strategy',
+      medicareFunding:'Medicare in Spending Strategy',spending:'Spending Strategy',irmaa:'Roth Conversion Target Strategy',incomeLevel:'Income Level Target Strategy',
       taxFill:'Tax Bracket Fill Strategy',growth:'Portfolio Growth Rate Strategy',wageGrowth:'Wage Growth Rate Strategy',
       incomeRates:'Brokerage Dividend & Cash Interest Rate Strategy',stockGainPct:'Stock Sales Taxable Gain Strategy',
       inflation:'Inflation Assumption Strategy',ssStress:'Social Security Benefit Stress Strategy',rothSource:'Roth Conversion Source Strategy',rothTaxFunding:'Roth Conversion Tax Funding Strategy',
@@ -11190,6 +11271,7 @@ function generateReport(){
     const pctText = v => Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+'%';
     const fmtRow = (row, key) => {
       const parts=[];
+      if(key==='medicareFunding')parts.push('Medicare included in spending: '+(row.mode==='separate'?'No - fund separately':'Yes - already included'));
       const validMaxBracket = row.maxBracket && getMaxBracketOptions(row).some(([v]) => v === String(row.maxBracket));
       const modeLabel = {F:'Fill mode', R:'Roth-withdrawal mode'}[row.fillMode] || '';
       if(row.amount!=null&&row.amount!=='') parts.push(key==='hsaDep' ? 'HSA deposit $'+money0(row.amount) : 'Spending $'+money0(row.amount));
@@ -11523,7 +11605,7 @@ function importJSON(e){
 }
 function exportCSV(){
   if(!proj.length)return;
-  const keys=Object.keys(proj[0]);
+  const keys=[...new Set(proj.flatMap(row=>Object.keys(row)))];
   const csv=[keys.join(','),...proj.map(r=>keys.map(k=>r[k]??0).join(','))].join('\n');
   const blob=new Blob([csv],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
@@ -13878,7 +13960,7 @@ function setupReadiness(){
     add(has401kDefault ? 'done' : 'warn', '401k defaults', has401kDefault ? 'Global 401k contribution defaults are set; Start of Year can still override specific years.' : 'If wages include 401k saving or employer match, set global defaults or leave zero intentionally.', 'Open 401k Defaults', 'interview-savings');
   }
   add(S.growthRate != null && S.spendInfl != null ? 'done' : 'warn', 'Core assumptions', 'Growth, inflation, dividend, and cash interest assumptions are using defaults unless you change them.', 'Open Assumptions', 'interview-assumptions');
-  const overrideCount = ['ovSpending','ovIRMAA','ovIncomeLevel','ovAcaIncomeTarget','ovFixedIraWithdrawals','ovRothCashTransfers','ovTaxFill','ovRothSource','ovRothTaxFunding','ovGrowth','ovIncomeRates','ovStkGainPct','ovWageGrowth','ovSSStress','ovInflation','ovFundingOrder','ovCashFloor','ovHSADeposit','ovStateTax','ovDeductions','ovQcd'].reduce((n,k)=>n+((S[k]||[]).length),0);
+  const overrideCount = ['ovSpending','ovMedicareFunding','ovIRMAA','ovIncomeLevel','ovAcaIncomeTarget','ovFixedIraWithdrawals','ovRothCashTransfers','ovTaxFill','ovRothSource','ovRothTaxFunding','ovGrowth','ovIncomeRates','ovStkGainPct','ovWageGrowth','ovSSStress','ovInflation','ovFundingOrder','ovCashFloor','ovHSADeposit','ovStateTax','ovDeductions','ovQcd'].reduce((n,k)=>n+((S[k]||[]).length),0);
   add(overrideCount ? 'done' : 'warn', 'Future strategies', overrideCount ? overrideCount+' strategy/override row(s) are active.' : 'No future changes are active yet. Add only the life events you actually want to model.', 'Strategy builder', 'strategy');
   const done = items.filter(i => i.status === 'done').length;
   const missing = items.filter(i => i.status === 'missing').length;
@@ -14117,7 +14199,7 @@ function renderSetupBalancesStep(){
   return [
     setupInfoCard('Balances at the start of '+yr, 'Enter the balances that exist at the start of the first plan year. This is not asking for every account statement detail - combine similar accounts into the buckets below.', 'done'),
     '<div class="sh" style="grid-column:1/-1;margin-top:4px">Cash and Spending</div>',
-    setupSOYInput('Annual Household Spending ($)',yr,'spending','number',{min:0,note:'Normal household spending for the first plan year before income taxes. Include Medicare premiums, supplemental insurance, and regular healthcare costs here if they are part of the household budget. Later years inflate from here unless a Spending strategy overrides them.'}),
+    setupSOYInput('Annual Household Spending ($)',yr,'spending','number',{min:0,note:'Normal household spending for the first plan year before income taxes. Medicare follows the Yes / No spending choice for this year. Keep other healthcare costs here. Later years inflate from here unless a Spending strategy overrides them.'}),
     setupSOYInput('Non-Retirement Cash / Bank ($)',yr,'cash','number',{min:0,note:'Checking, savings, money market, CDs, or similar cash-like accounts outside retirement accounts. Do not include IRA, 401k, Roth, HSA, or taxable brokerage investments here.'}),
     '<div class="strategy-card" style="grid-column:1/-1;border-left:4px solid var(--green);margin-top:8px"><div class="strategy-card-title">Taxable Account / Brokerage Balances</div><div class="setup-section-copy">Break the taxable account into the parts users can see on statements: regular taxable investments, U.S. Treasuries, CA municipal bonds, and other-state municipal bonds. Enter balances, not interest. If everything is ordinary taxable brokerage, put the full amount in Taxable Stocks/Funds and leave the bond buckets blank.</div><div class="setup-field-grid" style="margin-top:10px">' +
       setupSOYInput('Taxable Stocks/Funds Balance ($)',yr,'secTaxableBal','number',{min:0,note:'Regular taxable brokerage investments: stocks, ETFs, mutual funds, CDs, corporate bonds, or cash-like securities not broken out below.'}) +
@@ -14284,6 +14366,7 @@ function renderSetupSurvivorStep(){
 }
 function renderSetupMedicareStep(){
   return [
+    medicareFundingControlsHtml('guide'),
     '<div class="setup-check done" style="grid-column:1/-1"><div class="setup-check-title">What this section is for</div><div class="setup-check-body">This section does two jobs. First, it estimates IRMAA, the Medicare premium surcharge based on income. Second, it gives the Roth conversion engine guardrails so it can convert IRA money without accidentally crossing income thresholds you want to avoid.</div></div>',
     '<div class="setup-check warn" style="grid-column:1/-1"><div class="setup-check-title">Roth conversion in plain English</div><div class="setup-check-body">A Roth conversion moves money from a traditional IRA to a Roth IRA. It creates taxable income now, but can reduce future RMDs and future taxable income. These fields tell the model how much income room it is allowed to use for conversions.</div></div>',
     '<div class="setup-check warn" style="grid-column:1/-1"><div class="setup-check-title">How the limits work together</div><div class="setup-check-body">The model first calculates normal income. If there is room under your selected IRMAA target and tax bracket cap, it can fill that room with Roth conversions. Headroom leaves a safety cushion below the limit. When both IRMAA and bracket limits are set, the lower practical limit wins.</div></div>',
@@ -14648,7 +14731,7 @@ function renderSetupAnnualView(){
     has2 ? setupAnnualField(p2()+' Non-Wage Taxable Income ($)','ptWages2',{note:'Annual taxable income outside a W-2 paycheck: self-employment, consulting, 1099, pension, gambling, or other taxable income.'}) : '',
     setupAnnualField(ss1Info.actualLabel,'ss1',{note:ss1Info.actualNote}),
     has2 ? setupAnnualField(ss2Info.actualLabel,'ss2',{note:ss2Info.actualNote}) : '',
-    setupAnnualField('Annual Spending ($)','spending',{note:'Normal household spending for this check-in year before income taxes. Include Medicare premiums and regular healthcare costs here if they are part of the household budget.'}),
+    setupAnnualField('Annual Spending ($)','spending',{note:'Your household spending budget before income taxes. Medicare included in spending? Yes keeps it within this budget; No adds it separately. A Medicare in spending strategy can change this for selected years.'}),
     setupAnnualField('HSA Deposit ($)','hsaDep'),
     setupAnnualField('HSA Withdrawal ($)','hsaWith')
   ].join('');
@@ -14783,6 +14866,7 @@ function setupStrategyOptions(){
     ['spending-onetime','One-year spending change'],
     ['tax-funding','Tax funding timing'],
     ['spending-reset','Ongoing spending change'],
+    ['medicare-funding','Medicare in spending'],
     ['retirement','Retirement / income ends'],
     ['deductions','Tax deductions'],
     ['qcd','Qualified Charitable Distribution (QCD)'],
@@ -14824,6 +14908,7 @@ function setupStrategyDescription(){
       title:'Ongoing spending change',
       body:'Use this when normal annual spending changes for a period of time, such as retirement lifestyle changes, downsizing, higher travel years, or supporting someone for several years. A dollar amount becomes the new base that later years can inflate from.'
     },
+    'medicare-funding': {title:'Medicare in spending',body:'Choose whether Medicare is already included in spending for a selected year range. Yes keeps it in the budget; No adds and funds standard Part B plus IRMAA separately. For example, leave the default at Yes for 2026 and add No from 2027 onward. Years outside this range keep the default.'},
     'retirement': {
       title:'Retirement / income ends',
       body:'Use this to tell the model when wages or non-wage taxable income stops. This keeps the plan from assuming paychecks continue forever and helps the account draw plan start in the right year.'
@@ -15337,6 +15422,7 @@ function renderStrategyForm(){
   if (setupStrategyType === 'spending-onetime') fields = stratInput('year','Year',oneYear,{min:yr})+stratInput('amount','Total Spending for Year ($)',val('amount',''),{min:0,note:'Use the total spending amount for that year. This is marked one-year only, so it will not reset the future inflation base.'})+stratText('notes','Notes',val('notes','One-year spending change'));
   else if (setupStrategyType === 'tax-funding') fields = stratInput('year','Year',oneYear,{min:yr})+stratInput('tax','Tax Funding Amount ($)',val('taxOvr',''),{min:0,note:'Cash-flow timing only. Use this when you intentionally fund less or more income tax than the calculated liability in a year, such as deferring tax payments after a prior low-income year and catching up later.'})+stratText('notes','Notes',val('notes','Tax funding timing'));
   else if (setupStrategyType === 'spending-reset') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('amount','Spending Amount ($)',val('amount',''),{min:0,note:'A dollar amount resets the spending base for future inflated years unless the row is one-year only.'})+stratInput('pct','Percent Change (%)',val('pctChange',''),{step:'0.1',note:'Optional percent adjustment against the inflated spending base.'})+stratText('notes','Notes',val('notes','Ongoing spending change'));
+  else if (setupStrategyType === 'medicare-funding') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratSelect('medicareMode','Medicare included in spending?',val('mode',medicareFundingMode(S)),[['included','Yes - already included'],['separate','No - fund separately']],'Applies only to this year range. Years outside it keep the plan default.')+stratText('notes','Notes',val('notes','Medicare spending treatment'));
   else if (setupStrategyType === 'retirement') fields = stratSelect('person','Person',val('person',hasP2()?'both':'1'),[['1',p1()],...(hasP2()?[['2',p2()],['both','Both people']]:[])])+stratInput('year','Last Income Year',val('startYear',yr),{min:yr,note:'The model treats this as the final year with W-2 wages or non-wage taxable income.'})+stratText('notes','Notes',val('notes','Retirement timing'));
   else if (setupStrategyType === 'deductions') {
     const charityOn = String(val('charityOn','No')) === 'T' ? 'Yes' : String(val('charityOn','No') || 'No');
@@ -15418,6 +15504,7 @@ function applySetupStrategy(){
   if (setupStrategyType === 'spending-onetime') writeOv('ovSpending', {amount:stratVal('amount'), oneYear:'Y', startYear:stratInt('year',yr), endYear:stratInt('year',yr), notes:notes});
   else if (setupStrategyType === 'tax-funding') writeOv('ovSpending', {taxOvr:stratVal('tax'), startYear:stratInt('year',yr), endYear:stratInt('year',yr), notes:notes});
   else if (setupStrategyType === 'spending-reset') writeOv('ovSpending', {amount:stratVal('amount'), pctChange:stratVal('pct'), startYear:start, endYear:end, notes:notes});
+  else if (setupStrategyType === 'medicare-funding') writeOv('ovMedicareFunding',{mode:stratVal('medicareMode'),startYear:start,endYear:end,notes:notes});
   else if (setupStrategyType === 'retirement') {
     const p = stratVal('person');
     const y = stratInt('year', yr);
@@ -15602,6 +15689,9 @@ function setupCollectStrategyRows(filterType){
     const typeList = types.length ? types : ['spending-reset'];
     const label = hasSpend && hasTax ? 'Spending / Tax Funding' : hasTax ? 'Tax Funding Timing' : 'Spending';
     add(label, row, parts, typeList, {tableKey:'ovSpending', rowIndex:idx, editType:typeList[0]});
+  });
+  (S.ovMedicareFunding || []).forEach((row,idx)=>{
+    add('Medicare in Spending',row,['Included in spending: '+(row.mode==='separate'?'No - fund separately':'Yes - already included')],['medicare-funding'],{tableKey:'ovMedicareFunding',rowIndex:idx,editType:'medicare-funding'});
   });
   if (!filterType || filterType === 'retirement') {
     const parts = [];
@@ -15952,8 +16042,8 @@ function riskPathMetrics(rows,cpi,path){
   const first=rows.findIndex(r=>(r.unfunded||0)>.5),last=rows[rows.length-1]||{};
   let peak=pv[0]||0,maxDraw=0;pv.forEach(v=>{peak=Math.max(peak,v);if(peak>0)maxDraw=Math.max(maxDraw,(peak-v)/peak);});
   const returnGrowth=rows.reduce((value,r)=>value*Math.max(.05,1+(Number.isFinite(r.gRate)?r.gRate:0)),1),marketCagr=rows.length?Math.pow(returnGrowth,1/rows.length)-1:null;
-  const annual=rows.map((r,i)=>({roadmapYear:r.yr,age:r.age1>0?r.age1:null,historyYear:path.startYear?path.startYear+i:null,portfolioPV:pv[i],portfolioReturn:r.gRate,stock:path.stock[i],bond:path.bond[i],inflation:path.infl[i],spendingPV:(r.spending||0)/(cpi[i]||1),unfundedPV:(r.unfunded||0)/(cpi[i]||1)}));
-  return {path,label:path.label,startYear:path.startYear||null,endHistoryYear:path.endHistoryYear||null,pv,annual,marketCagr,ending:pv[pv.length-1]||0,minimum:Math.min.apply(null,pv),depleted:first>=0,depletionIndex:first,depletionYear:first>=0?rows[first].yr:null,depletionAge:first>=0&&rows[first].age1>0?rows[first].age1:null,maxDraw,totalSpendPV:rows.reduce((s,r,i)=>s+(r.spending||0)/(cpi[i]||1),0),totalUnfundedPV:rows.reduce((s,r,i)=>s+(r.unfunded||0)/(cpi[i]||1),0)};
+  const annual=rows.map((r,i)=>({roadmapYear:r.yr,age:r.age1>0?r.age1:null,historyYear:path.startYear?path.startYear+i:null,portfolioPV:pv[i],portfolioReturn:r.gRate,stock:path.stock[i],bond:path.bond[i],inflation:path.infl[i],spendingPV:(r.spendingCash??r.spending??0)/(cpi[i]||1),unfundedPV:(r.unfunded||0)/(cpi[i]||1)}));
+  return {path,label:path.label,startYear:path.startYear||null,endHistoryYear:path.endHistoryYear||null,pv,annual,marketCagr,ending:pv[pv.length-1]||0,minimum:Math.min.apply(null,pv),depleted:first>=0,depletionIndex:first,depletionYear:first>=0?rows[first].yr:null,depletionAge:first>=0&&rows[first].age1>0?rows[first].age1:null,maxDraw,totalSpendPV:rows.reduce((s,r,i)=>s+(r.spendingCash??r.spending??0)/(cpi[i]||1),0),totalUnfundedPV:rows.reduce((s,r,i)=>s+(r.unfunded||0)/(cpi[i]||1),0)};
 }
 function riskQuantile(values,q){const a=values.filter(Number.isFinite).slice().sort((x,y)=>x-y);if(!a.length)return 0;const p=(a.length-1)*q,b=Math.floor(p),d=p-b;return a[b+1]===undefined?a[b]:a[b]+d*(a[b+1]-a[b]);}
 function riskAggregate(items,years){
