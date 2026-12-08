@@ -2144,6 +2144,15 @@ function fixedIraPaymentAmount(value) {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 }
 
+function normalizeRothCashTransfer(row) {
+  const year = dependentYear(row?.startYear);
+  const owner = String(row?.owner ?? '');
+  const amount = fixedIraPaymentAmount(row?.amount);
+  return year != null && ['1','2'].includes(owner) && amount != null
+    ? {owner, amount, startYear:year, endYear:year}
+    : null;
+}
+
 function normalizeFixedIraSeppEstimate(estimate) {
   if (!estimate || typeof estimate !== 'object') return null;
   const rate = estimate.ratePct == null || estimate.ratePct === '' ? NaN : Number(estimate.ratePct);
@@ -2769,6 +2778,7 @@ function defaultState() {
     ovIncomeLevel:[],    // {magiTarget, startYear, endYear, notes}
     ovAcaIncomeTarget:[], // Annual Marketplace income targets
     ovFixedIraWithdrawals:[], // {owner, amount, startYear, endYear}
+    ovRothCashTransfers:[], // One transfer per Roth owner and year
     ovTaxFill:[],        // {active:'T'|'off', headroom, startYear, endYear, notes}
     ovRothSource:[],     // {source:'HIGH'|'LOW'|'P1'|'P2'|'SPLIT', p1Pct, startYear, endYear, notes}
     ovRothTaxFunding:[], // {method:'NORMAL'|'OUTSIDE'|'IRA'|'WITHHOLD', startYear, endYear, notes}
@@ -2856,6 +2866,9 @@ function runProjection(S, checkIn) {
   const hp2 = S.householdMode !== 'single' && !!(S.name2 && S.name2.trim());
 
   const fixedIraSchedules = S.ovFixedIraWithdrawals || [];
+  const rothCashTransfers = new Map((S.ovRothCashTransfers || []).map(normalizeRothCashTransfer)
+    .filter(row => row && (row.owner === '1' || hp2))
+    .map(row => [row.startYear + ':' + row.owner, row.amount]));
   const hasRegularIraSchedules = fixedIraSchedules.some(row => !row.sepp);
   const iraReservations = fixedIraSchedules.filter(fixedIraReservesOwner)
     .map(schedule => ({schedule, ...fixedIraProtectionYears(schedule, S)}))
@@ -2864,6 +2877,7 @@ function runProjection(S, checkIn) {
 
   // Working balances — will be overridden by SOY entries when present
   let cash=0, sec=0, ira1=0, ira2=0, roth1=0, roth2=0, hsa=0;
+  let cashFromRoth = 0;
   let secBalanceMix = {taxable:1, treasury:0, caMuni:0, otherMuni:0};
   ensureInheritedLotIds(S);
   const pre2020Lots = getPre2020InhLots(S).map((lot, idx)=>Object.assign({idx, bal:0, active:false}, lot, {id:normalizeLotId(lot.id) || createInheritedLotId('pre2020', lot, idx)}));
@@ -2898,7 +2912,10 @@ function runProjection(S, checkIn) {
     const effSsEnd2 = (widowActive && S.widowEndSS && p1Survivor) ? Math.min(S.ssEnd2 || 9999, widowYear) : S.ssEnd2;
 
     // ── SOY balance overrides (override-and-resume) ──────────────────────
-    if (soy.cash  != null && soy.cash  !== '') cash  = parseF(soy.cash);
+    if (soy.cash  != null && soy.cash  !== '') {
+      cash = parseF(soy.cash);
+      cashFromRoth = Math.min(cashFromRoth, Math.max(0, cash));
+    }
     const legacySec = parseF(soy.sec);
     const hasManualSecBuckets = SOY_BROKERAGE_BUCKETS.some(k => soy[k] != null && soy[k] !== '');
     if (hasManualSecBuckets) {
@@ -3006,6 +3023,19 @@ function runProjection(S, checkIn) {
     const startSecTreasuryBal = startSec * secBalanceMix.treasury;
     const startSecCAMuniBal = startSec * secBalanceMix.caMuni;
     const startSecOtherMuniBal = startSec * secBalanceMix.otherMuni;
+
+    // Record opening balances before scheduled transfers. Apply the year's returns to the new mix.
+    const restrictedRoth1 = restrictedInvestmentAmount('roth1',yr,S);
+    const restrictedRoth2 = restrictedInvestmentAmount('roth2',yr,S);
+    const rothCashRequested1 = rothCashTransfers.get(yr + ':1') || 0;
+    const rothCashRequested2 = rothCashTransfers.get(yr + ':2') || 0;
+    const rothCashPaid1 = Math.min(rothCashRequested1, Math.max(0, (roth1 || 0) - restrictedRoth1));
+    const rothCashPaid2 = Math.min(rothCashRequested2, Math.max(0, (roth2 || 0) - restrictedRoth2));
+    const rothCashPaid = rothCashPaid1 + rothCashPaid2;
+    roth1 -= rothCashPaid1;
+    roth2 -= rothCashPaid2;
+    cash += rothCashPaid;
+    cashFromRoth += rothCashPaid;
 
     // ── Growth rate ───────────────────────────────────────────────────────
     const _gRaw = resolveOverrideNonBlank(S.ovGrowth, yr, 'rate');
@@ -3459,10 +3489,8 @@ function runProjection(S, checkIn) {
     const acaMagiBeforeOptional = acaFundingTarget ? w2AGIFunding + ptWages + regularIraCash +
       pre2020InhDraw + post2020InhDraw + fedTaxableDivInt + grossSS + taxExemptInterest +
       acaStrategy.additionalMagi : null;
-    const cashGapNeeded = Math.max(0, cashFloor - startCashBal);
+    const cashGapNeeded = Math.max(0, cashFloor - cash);
     const restrictedSec = restrictedInvestmentAmount('sec',yr,S);
-    const restrictedRoth1 = restrictedInvestmentAmount('roth1',yr,S);
-    const restrictedRoth2 = restrictedInvestmentAmount('roth2',yr,S);
     const restrictedHsa = restrictedInvestmentAmount('hsa',yr,S);
     const restrictedRmdWarning1 = requiredRmd1>Math.max(0,ira1-restrictedIra1)+.49;
     const restrictedRmdWarning2 = requiredRmd2>Math.max(0,ira2-restrictedIra2)+.49;
@@ -4065,7 +4093,7 @@ function runProjection(S, checkIn) {
     // HSA: growth on start balance, then deposit/withdrawal (matches Excel)
     hsa = Math.max(0, hsa * (1 + gRate) + hsaDep - hsaWith);
 
-    const rawCash = startCashBal + netAtWages + ptWages + grossSS + divs + hsaWith
+    const rawCash = cash + netAtWages + ptWages + grossSS + divs + hsaWith
                   + rmd1 + rmd2 + pre2020InhDraw + pre2020InhAddl + post2020InhDraw + ira1Addl + ira2Addl
                   + secDraw + rothDraw1 + rothDraw2 + rothModeWith1 + rothModeWith2
                   - (spending + fundingTax);
@@ -4073,11 +4101,22 @@ function runProjection(S, checkIn) {
     // excessFunds (mandatory income surplus) was already routed to securities at line 1976 —
     // exclude it from rawCash before checking, so we don't double-count it as cashSweep.
     const rawCashNetOfExcess = rawCash - excessFunds;
-    cashSweep = (cashFloor > 0 && rawCashNetOfExcess > cashFloor)
-      ? rawCashNetOfExcess - cashFloor : 0;
+    // Spend ordinary cash above the floor first. Keep any remaining Roth proceeds in cash.
+    const hasCashFromRoth = cashFromRoth > 0;
+    let cashSweepLimit = cashFloor;
+    if (hasCashFromRoth) {
+      const ordinaryCashAboveFloor = Math.max(0, cash - cashFromRoth - cashFloor);
+      const spentFromRothCash = Math.min(cashFromRoth, Math.max(0, cashDraw - ordinaryCashAboveFloor));
+      const rothCashAboveFloor = Math.min(cashFromRoth, Math.max(0, cash - cashFloor));
+      cashSweepLimit += Math.max(0, rothCashAboveFloor - spentFromRothCash);
+      cashFromRoth -= spentFromRothCash;
+    }
+    cashSweep = (cashFloor > 0 && rawCashNetOfExcess > cashSweepLimit)
+      ? rawCashNetOfExcess - cashSweepLimit : 0;
     // A surplus from scheduled payments is already deposited in securities above.
-    const cashAfterSweep = fixedIraCash > 0 ? rawCashNetOfExcess : rawCash;
-    cash = Math.max(0, cashFloor > 0 ? Math.min(cashFloor, cashAfterSweep) : cashAfterSweep);
+    const cashAfterSweep = fixedIraCash > 0 || hasCashFromRoth ? rawCashNetOfExcess : rawCash;
+    cash = Math.max(0, cashFloor > 0 ? Math.min(cashSweepLimit, cashAfterSweep) : cashAfterSweep);
+    if (hasCashFromRoth) cashFromRoth = Math.min(cash, cashFromRoth);
     if (cashSweep > 0) sec = Math.max(0, sec + cashSweep);
     const endSecTaxableBal = sec * secBalanceMix.taxable;
     const endSecTreasuryBal = sec * secBalanceMix.treasury;
@@ -4106,6 +4145,8 @@ function runProjection(S, checkIn) {
     rows.push({
       yr, age1, age2,
       cashDraw,
+      ...(rothCashTransfers.size ? {rothCashRequested1, rothCashRequested2, rothCashPaid1, rothCashPaid2,
+        rothCashCarried:cashFromRoth} : {}),
       // Funding sources
       atWages: netAtWages, grossWages1, grossWages2, atWages1, atWages2, ptWages, ptWages1, ptWages2, grossSS1, grossSS2, grossSS,
       ssStressPct: ssStressPctApplied, ssStressPerson: ssStressPersonApplied,
@@ -4834,14 +4875,14 @@ function buildPortfolioBucketPlan(rows, state, selectedYear){
   addIfUsed({
     key:'roth1', policyType:'roth', name:name1 + ' Roth IRA', type:'Roth IRA',
     startBalance:current.startRoth1 || 0,
-    demand:r=>(r.rothDraw1||0)+(r.rothModeWith1||0),
+    demand:r=>(r.rothDraw1||0)+(r.rothModeWith1||0)+(r.rothCashPaid1||0),
     purpose:'preserve as long-term money unless Roth withdrawals are explicitly planned'
   });
   if (hasSecond) {
     addIfUsed({
       key:'roth2', policyType:'roth', name:name2 + ' Roth IRA', type:'Roth IRA',
       startBalance:current.startRoth2 || 0,
-      demand:r=>(r.rothDraw2||0)+(r.rothModeWith2||0),
+      demand:r=>(r.rothDraw2||0)+(r.rothModeWith2||0)+(r.rothCashPaid2||0),
       purpose:'preserve as long-term money unless Roth withdrawals are explicitly planned'
     });
   }
@@ -5918,6 +5959,8 @@ async function initGitHubLoad() {
 }
 
 function applyMigrations(merged) {
+  merged.ovRothCashTransfers = (Array.isArray(merged.ovRothCashTransfers) ? merged.ovRothCashTransfers : [])
+    .map(normalizeRothCashTransfer).filter(Boolean);
   merged.ovAcaIncomeTarget = (Array.isArray(merged.ovAcaIncomeTarget) ? merged.ovAcaIncomeTarget : [])
     .map(normalizeAcaIncomeTarget).filter(Boolean);
   merged.ovFixedIraWithdrawals = (Array.isArray(merged.ovFixedIraWithdrawals) ? merged.ovFixedIraWithdrawals : [])
@@ -7237,6 +7280,16 @@ function acaIncomeRoomLabel(difference) {
   return amount + (dollars > 0 ? ' over' : ' under');
 }
 
+function balancesAfterRothCashTransfer(row) {
+  const paid1 = row.rothCashPaid1 || 0;
+  const paid2 = row.rothCashPaid2 || 0;
+  return {
+    cashAfterRothTransfer:(row.startCashBal || 0) + paid1 + paid2,
+    rothAfterTransfer1:(row.startRoth1 || 0) - paid1,
+    rothAfterTransfer2:(row.startRoth2 || 0) - paid2,
+  };
+}
+
 function renderCashFlowPlanningSummary(acaRows, scheduledRows) {
   const root = document.getElementById('cf-fixed-ira-summary');
   if (!root) return;
@@ -7311,6 +7364,9 @@ function renderCashFlowPlanningSummary(acaRows, scheduledRows) {
   } else if (hasSchedule && firstAcaIndex >= 0) {
     parts.push('Check the fixed withdrawal’s IRA funding option in Strategy Builder to see whether the plan can make additional draws.');
   }
+  if (proj.some(row => row.rothCashRequested1 > 0 || row.rothCashRequested2 > 0)) {
+    parts.push('Cash After Roth Transfer is used to check the cash floor. The Roth balances reflect the same transfer. Red amounts show a transfer limited by the available Roth balance.');
+  }
   root.innerHTML = parts.join(' ');
   root.hidden = !parts.length;
 }
@@ -7344,6 +7400,7 @@ function renderCF(){
   if (acaNote) acaNote.hidden = !showAcaTargets;
   const scheduledRows = proj.filter(row => row.scheduledIraRequested > 0);
   const fixedIraOwners = [1,2].filter(owner => scheduledRows.some(row => row['scheduledIraRequested'+owner] > 0));
+  const rothCashOwners = [1,2].filter(owner => proj.some(row => row['rothCashRequested'+owner] > 0));
   renderCashFlowPlanningSummary(acaRows, scheduledRows);
 
   // Scrollable column groups
@@ -7381,6 +7438,10 @@ function renderCF(){
       ...(hp?[{f:'pre2020InhAddl2', h:n2+'\nInh Draw'}]:[]),
       {f:'post2020InhDiscretionary', h:'Post-2020\nInh Draw'},
     ]},
+    ...(rothCashOwners.length ? [{label:'ROTH TO CASH', bg:'#381a32', tc:'#d58bc9',
+      cols:rothCashOwners.map(owner => ({f:'rothCashPaid'+owner,
+        h:'From\n'+setupEsc(owner === 1 ? n1 : n2)+'’s Roth', bold:true, rothCashOwner:owner}))
+    }] : []),
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Annual\nSpending'},
       {f:'actualTax',     h:'Funded\nTax',        warn:true, ovr:'taxOvrActive'},
@@ -7435,7 +7496,11 @@ function renderCF(){
       {f:'restrictedTotal', h:'Restricted\nUnavailable'},
     ]},
     { label:'START OF YEAR BALANCES', bg:'#1a2a3a', tc:'#60a0d0', cols:[
-      {f:'startCashBal', h:'Cash'},
+      {f:'startCashBal', h:rothCashOwners.length ? 'Cash Before\nRoth Transfer' : 'Cash'},
+      ...(rothCashOwners.length ? [
+        {f:'cashAfterRothTransfer', h:'Cash After\nRoth Transfer', bold:true, showZero:true},
+        {f:'cashFloor', h:'Cash\nFloor', showZero:true},
+      ] : []),
       {f:'startSec',     h:'Securities\nTotal'},
       {f:'startSecTaxableBal', h:'Taxable\nBrokerage'},
       {f:'startSecTreasuryBal', h:'U.S.\nTreasuries'},
@@ -7443,8 +7508,8 @@ function renderCF(){
       {f:'startSecOtherMuniBal', h:'Other Muni\nBonds'},
       {f:'startIRA1',    h:n1+'\nIRA'},
       ...(hp?[{f:'startIRA2', h:n2+'\nIRA'}]:[]),
-      {f:'startRoth1',   h:n1+'\nRoth'},
-      ...(hp?[{f:'startRoth2', h:n2+'\nRoth'}]:[]),
+      ...(hp ? [1,2] : [1]).map(owner => ({f:'rothAfterTransfer'+owner,
+        h:(owner === 1 ? n1 : n2)+'\nRoth', showZero:rothCashOwners.includes(owner)})),
       {f:'startHSA',     h:'HSA'},
       {f:'startPre2020Inh', h:'Pre-2020\nInherited IRA', showZero:true},
       {f:'startPost2020Inh', h:'Post-2020\nInherited IRA', showZero:true},
@@ -7576,6 +7641,7 @@ function renderCF(){
     const aca = acaRows[ri];
     const difference = aca ? Math.round(aca.difference * 100) / 100 : null;
     const derived = {taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
+      ...balancesAfterRothCashTransfer(r),
       acaHousehold:showAcaTargets ? acaHouseholdLabel(r) : null,
       acaMagi:aca ? f$(aca.magi) : null,
       acaTarget:aca ? f$(aca.target) + (aca.projected ? ' (Projected)' : '') : null,
@@ -7609,6 +7675,13 @@ function renderCF(){
           const type = isSepp ? '72(t) SEPP' : 'Regular';
           val = requested > 0 ? payment(raw) + (short ? ' of ' + payment(requested) : '') + ' · ' + type : '—';
           if (short) color='color:#8b0000;';
+        }
+        if (col.rothCashOwner) {
+          const requested = r['rothCashRequested'+col.rothCashOwner] || 0;
+          if (requested - raw > 0.005) {
+            val = f$(raw) + '<br><span style="font-size:9px">of ' + f$(requested) + '</span>';
+            color = 'color:#8b0000;';
+          }
         }
         if(col.f==='shortfall'  && raw>0) color='color:#8b0000;font-weight:700;';
         if(col.f==='totalTax') color='color:#8b0000;';
@@ -8084,6 +8157,9 @@ function renderYD(){
           (requested > gift + 0.01 ? '<p class="note">Requested '+f$(requested)+'. Check the donor’s age, annual IRS limit and available IRA balance.</p>' : '');
       }).join('')}
       <div class="sh">Roth Activity</div>
+      ${r.rothCashRequested1 > 0 ? dr(p1()+' Roth to Cash',f$(r.rothCashPaid1)+(r.rothCashPaid1 < r.rothCashRequested1 ? ' of '+f$(r.rothCashRequested1) : '')) : ''}
+      ${r.rothCashRequested2 > 0 ? dr(p2()+' Roth to Cash',f$(r.rothCashPaid2)+(r.rothCashPaid2 < r.rothCashRequested2 ? ' of '+f$(r.rothCashRequested2) : '')) : ''}
+      ${r.rothCashCarried > 0 ? dr('Roth Cash Left at Year-End',f$(r.rothCashCarried)) : ''}
       ${r.rothConv>0?dr('Gross Roth Conversion (taxable)',f$(r.rothConv)):''}
       ${r.rothConv>0?dr('Conversion Tax Funding',setupEsc(r.rothConvTaxFundingLabel||'Use Normal Funding Rules')):''}
       ${(r.rothConvTax||0)>0?dr('Conversion-Related Income Tax',f$(r.rothConvTax)):''}
@@ -10151,6 +10227,10 @@ function buildReportPayload(){
     ira1Addl:r.ira1Addl||0, ira2Addl:r.ira2Addl||0,
     hsaWith:r.hsaWith||0,
     rothDraw1:r.rothDraw1||0, rothDraw2:r.rothDraw2||0,
+    ...(r.rothCashRequested1 != null ? {
+      cashFloor:r.cashFloor, rothCashRequested1:r.rothCashRequested1, rothCashRequested2:r.rothCashRequested2,
+      rothCashPaid1:r.rothCashPaid1, rothCashPaid2:r.rothCashPaid2
+    } : {}),
     stkSales:r.stkSales||0,
     spending:r.spending||0, totalFunding:r.totalFunding||0,
     fundingTax:r.fundingTax||0, taxOvrActive:!!r.taxOvrActive,
@@ -10253,6 +10333,7 @@ function generateReport(){
   const P = buildReportPayload();
   const A = P.assumptions, rows = P.rows, ap = P.apRows||rows.slice(0,3);
   const has2 = !!(A.name2||'').trim();
+  const showRothCashTransfers = rows.some(r => r.rothCashRequested1 > 0 || r.rothCashRequested2 > 0);
   const names = has2 ? `${A.name1} & ${A.name2}` : A.name1;
   const filingMap = {MFJ:'Married Filing Jointly',SINGLE:'Single',HOH:'Head of Household'};
   const today = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
@@ -10686,6 +10767,8 @@ function generateReport(){
     const cash_s=full.startCashBal||0, sec_s=full.startSec||0;
     const ira_s=(full.startIRA1||0)+(full.startIRA2||0);
     const roth_s=(full.startRoth1||0)+(full.startRoth2||0);
+    const hasRothCashTransfer = full.rothCashRequested1 > 0 || full.rothCashRequested2 > 0;
+    const afterTransfer = balancesAfterRothCashTransfer(full);
     const hsa_s=full.startHSA||0, preinh_s=(full.startPre2020Inh1||0)+(full.startPre2020Inh2||0), postinh_s=full.startPost2020Inh||0;
     let nw_s=cash_s+sec_s+ira_s+roth_s+hsa_s+preinh_s+postinh_s;
     if(!nw_s){ // fallback to prior EOY
@@ -10714,8 +10797,11 @@ function generateReport(){
     const convSrc = convParts.length ? convParts.join(' / ') : (full.rothConvSourceLabel||'IRA');
 
     // Three-panel table
-    const bals=[['Cash',cash_s],['Securities',sec_s],['IRA (combined)',ira_s],
-                ['Roth (combined)',roth_s],...(hsa_s?[['HSA',hsa_s]]:[]),...(postinh_s?[['Post-2020 Inh IRA Lots',postinh_s]]:[]),...(preinh_s?[['Pre-2020 Inh IRA',preinh_s]]:[]),
+    const bals=[...(hasRothCashTransfer ? [['Cash Before Roth Transfer',cash_s], ['Cash After Roth Transfer',afterTransfer.cashAfterRothTransfer], ['Cash Floor',full.cashFloor]] : [['Cash',cash_s]]),
+                ['Securities',sec_s],['IRA (combined)',ira_s],
+                ...(hasRothCashTransfer ? [[setupEsc(A.name1)+' Roth',afterTransfer.rothAfterTransfer1],
+                  ...(has2 ? [[setupEsc(A.name2)+' Roth',afterTransfer.rothAfterTransfer2]] : [])] : [['Roth (combined)',roth_s]]),
+                ...(hsa_s?[['HSA',hsa_s]]:[]),...(postinh_s?[['Post-2020 Inh IRA Lots',postinh_s]]:[]),...(preinh_s?[['Pre-2020 Inh IRA',preinh_s]]:[]),
                 ['Net Worth',nw_s]];
     const funds=[];
     const pt=(full.ptWages1||0)+(full.ptWages2||0);
@@ -10797,6 +10883,8 @@ function generateReport(){
     if(hsaW)   acts.push(`HSA Withdrawal: ${fd(hsaW)}`);
     if(rDraw1) acts.push(`${A.name1} Roth Withdrawal: ${fd(rDraw1)}`);
     if(rDraw2) acts.push(`${A.name2||'Spouse/Partner'} Roth Withdrawal: ${fd(rDraw2)}`);
+    if(full.rothCashPaid1>0) acts.push(`Move ${fd(full.rothCashPaid1)} from ${setupEsc(A.name1)}’s Roth to cash.`);
+    if(full.rothCashPaid2>0) acts.push(`Move ${fd(full.rothCashPaid2)} from ${setupEsc(A.name2||'Spouse/Partner')}’s Roth to cash.`);
     if((full.excessFunds||0)>50) acts.push(`Invest Surplus → Securities: ${fd(full.excessFunds)}`);
     if((full.cashSweep||0)>50) acts.push(`Cash Sweep → Securities: ${fd(full.cashSweep)}`);
     if((full.margRate||0)>=0.32) acts.push(`Marginal rate ${fp(full.margRate)} — consider pre-tax deductions`);
@@ -10853,11 +10941,23 @@ function generateReport(){
     const cashGap=r.cashGapNeeded||0;
     const fundingRequired=r.totalRequired || ((r.spending||0)+taxFunding+cashGap);
     const sf=(r.unfunded||0)>0;
-    return {r,wages,ss,divs,rc,roth_wd,hsa_inh,hsaW,preInhD,postInhD,allInhD,totalFunded,ira_tot,ira_soy,roth_soy,hsa_inh_soy,sec_soy,cash_soy,nw_soy,nw_soy_today,taxFunding,cashGap,fundingRequired,sf,stkS,cashD,stkCash:stkS+cashD};
+    return {r,wages,ss,divs,rc,roth_wd,hsa_inh,hsaW,preInhD,postInhD,allInhD,totalFunded,ira_tot,ira_soy,roth_soy,hsa_inh_soy,sec_soy,cash_soy,nw_soy,nw_soy_today,taxFunding,cashGap,fundingRequired,sf,stkS,cashD,stkCash:stkS+cashD,
+      ...balancesAfterRothCashTransfer(r)};
   };
   const dzGap=(v)=>Math.abs(v||0)>=50?fd(v,true):'—';
   const cfValueRows=rows.map(r=>({r,v:cfVals(r)}));
   const cfAny = (getter, min=50) => cfValueRows.some(({r,v}) => Math.abs(getter(r,v)||0) >= min);
+  const cfCashCols = [
+    {group:'Start-of-Year Balances',label:showRothCashTransfers ? 'Cash Before\nRoth Transfer' : 'Cash',cell:(r,v)=>td(fd(v.cash_soy,true),'r')},
+    ...(showRothCashTransfers ? [
+      {group:'Start-of-Year Balances',label:'Cash After\nRoth Transfer',cell:(r,v)=>td(fd(v.cashAfterRothTransfer,true),'r bold')},
+      {group:'Start-of-Year Balances',label:'Cash\nFloor',cell:r=>td(fd(r.cashFloor,true),'r')},
+    ] : []),
+  ];
+  const cfRothCols = showRothCashTransfers
+    ? [{group:'Start-of-Year Balances',label:setupEsc(A.name1)+'\nRoth',cell:(r,v)=>td(fd(v.rothAfterTransfer1,true),'r')},
+       ...(has2 ? [{group:'Start-of-Year Balances',label:setupEsc(A.name2)+'\nRoth',cell:(r,v)=>td(fd(v.rothAfterTransfer2,true),'r')}] : [])]
+    : [{group:'Start-of-Year Balances',label:'Roth',show:cfAny((r,v)=>v.roth_soy),cell:(r,v)=>td(fd(v.roth_soy,true),'r')}];
   const cfCols=[
     {group:'Year',label:'Year',cell:(r,v)=>td((r.closeoutStatus&&r.closeoutStatus!=='projected'?'‡ ':'')+r.yr)},
     {group:'Year',label:'Ages',cell:(r,v)=>td(age(r))},
@@ -10882,10 +10982,10 @@ function generateReport(){
     {group:'Tax & Medicare',label:'Medicare\nPart B',show:cfAny((r,v)=>r.medicareBase),cell:(r,v)=>td(dz(r.medicareBase),'r')},
     {group:'Tax & Medicare',label:'Eff\nRate',cell:(r,v)=>td(fp(r.effRate),'r')},
     {group:'Tax & Medicare',label:'Marg\nRate',cell:(r,v)=>td(fp(r.margRate),'r')},
-    {group:'Start-of-Year Balances',label:'Cash',cell:(r,v)=>td(fd(v.cash_soy,true),'r')},
+    ...cfCashCols,
     {group:'Start-of-Year Balances',label:'Sec',show:cfAny((r,v)=>v.sec_soy),cell:(r,v)=>td(fd(v.sec_soy,true),'r')},
     {group:'Start-of-Year Balances',label:'IRA',show:cfAny((r,v)=>v.ira_soy),cell:(r,v)=>td(fd(v.ira_soy,true),'r')},
-    {group:'Start-of-Year Balances',label:'Roth',show:cfAny((r,v)=>v.roth_soy),cell:(r,v)=>td(fd(v.roth_soy,true),'r')},
+    ...cfRothCols,
     {group:'Start-of-Year Balances',label:'HSA +\nInh IRA',show:cfAny((r,v)=>v.hsa_inh_soy),cell:(r,v)=>td(fd(v.hsa_inh_soy,true),'r')},
     {group:'Start-of-Year Balances',label:'Net\nWorth',cell:(r,v)=>td(fd(v.nw_soy,true),v.sf?'r bold red':'r bold')},
     {group:'Start-of-Year Balances',label:'NW Today\n$(PV)',cell:(r,v)=>td(fd(v.nw_soy_today,true),v.sf?'r bold red':'r bold')},
@@ -10931,7 +11031,7 @@ function generateReport(){
     return `<tr>
       ${td((r.closeoutStatus&&r.closeoutStatus!=='projected'?'‡ ':'')+r.yr)}${td(age(r))}
       ${td((rowHasCloseoutIncomeTax(r)?'‡ ':'')+fd(r.incomeTax,true),'r')}${td(dz(r.irmaaTx),'r')}${td(dz(r.medicareBase),'r')}${td(fp(r.effRate),'r')}${td(fp(r.margRate),'r')}
-      ${td(fd(v.cash_soy,true),'r')}${td(fd(v.sec_soy,true),'r')}${td(fd(v.ira_soy,true),'r')}${td(fd(v.roth_soy,true),'r')}${td(fd(r.startHSA||0,true),'r')}${td(fd((r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0),true),'r')}${td(fd(v.nw_soy,true),v.sf?'r bold red':'r bold')}${td(fd(v.nw_soy_today,true),v.sf?'r bold red':'r bold')}
+      ${cfCashCols.map(c=>c.cell(r,v)).join('')}${td(fd(v.sec_soy,true),'r')}${td(fd(v.ira_soy,true),'r')}${cfRothCols.map(c=>c.cell(r,v)).join('')}${td(fd(r.startHSA||0,true),'r')}${td(fd((r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0),true),'r')}${td(fd(v.nw_soy,true),v.sf?'r bold red':'r bold')}${td(fd(v.nw_soy_today,true),v.sf?'r bold red':'r bold')}
     </tr>`;
   }).join('');
 
@@ -11176,10 +11276,11 @@ function generateReport(){
     </tr></thead><tbody>${cfRequiredRows}</tbody></table>
     <h3>Tax, Medicare &amp; Start-of-Year Balances</h3>
     <table class="cf-print-table"><thead><tr>
-      ${[th('Year'),th('Ages'),thr('Income\nTax'),thr('IRMAA'),thr('Medicare\nPart B'),thr('Eff\nRate'),thr('Marg\nRate'),thr('Cash'),thr('Sec'),thr('IRA'),thr('Roth'),thr('HSA'),thr('Inh IRA'),thr('Net\nWorth'),thr('NW Today\n$(PV)')].join('')}
+      ${[th('Year'),th('Ages'),thr('Income\nTax'),thr('IRMAA'),thr('Medicare\nPart B'),thr('Eff\nRate'),thr('Marg\nRate'),...cfCashCols.map(c=>thr(c.label)),thr('Sec'),thr('IRA'),...cfRothCols.map(c=>thr(c.label)),thr('HSA'),thr('Inh IRA'),thr('Net\nWorth'),thr('NW Today\n$(PV)')].join('')}
     </tr></thead><tbody>${cfTaxBalanceRows}</tbody></table>
   </div>
   <p class="note cf-screen-only">‡ = value or year updated through Year-End Closeout. Total Funded should generally match Total Required. Funded Taxes may differ from Income Tax when tax funding is overridden. Cash Gap is the amount needed to rebuild the cash floor. Start-of-Year Balances include Cash, Securities, IRA, Roth, HSA + Inherited IRA, and Net Worth. NW Today $ (PV) discounts start-of-year net worth back to the plan start year using spending inflation. Net Worth in red = shortfall year.</p>
+  ${showRothCashTransfers ? '<p class="note">Cash After Roth Transfer is used to check the cash floor. Roth balances are shown after scheduled transfers to cash.</p>' : ''}
   <p class="note cf-print-only">Print view uses a single landscape cash-flow table so funding sources, funding needs, tax/Medicare, and start-of-year balances can be audited together. NW Today $ (PV) shows start-of-year net worth in plan-start-year purchasing power.</p>
   </div>
 
@@ -13777,7 +13878,7 @@ function setupReadiness(){
     add(has401kDefault ? 'done' : 'warn', '401k defaults', has401kDefault ? 'Global 401k contribution defaults are set; Start of Year can still override specific years.' : 'If wages include 401k saving or employer match, set global defaults or leave zero intentionally.', 'Open 401k Defaults', 'interview-savings');
   }
   add(S.growthRate != null && S.spendInfl != null ? 'done' : 'warn', 'Core assumptions', 'Growth, inflation, dividend, and cash interest assumptions are using defaults unless you change them.', 'Open Assumptions', 'interview-assumptions');
-  const overrideCount = ['ovSpending','ovIRMAA','ovIncomeLevel','ovAcaIncomeTarget','ovFixedIraWithdrawals','ovTaxFill','ovRothSource','ovRothTaxFunding','ovGrowth','ovIncomeRates','ovStkGainPct','ovWageGrowth','ovSSStress','ovInflation','ovFundingOrder','ovCashFloor','ovHSADeposit','ovStateTax','ovDeductions','ovQcd'].reduce((n,k)=>n+((S[k]||[]).length),0);
+  const overrideCount = ['ovSpending','ovIRMAA','ovIncomeLevel','ovAcaIncomeTarget','ovFixedIraWithdrawals','ovRothCashTransfers','ovTaxFill','ovRothSource','ovRothTaxFunding','ovGrowth','ovIncomeRates','ovStkGainPct','ovWageGrowth','ovSSStress','ovInflation','ovFundingOrder','ovCashFloor','ovHSADeposit','ovStateTax','ovDeductions','ovQcd'].reduce((n,k)=>n+((S[k]||[]).length),0);
   add(overrideCount ? 'done' : 'warn', 'Future strategies', overrideCount ? overrideCount+' strategy/override row(s) are active.' : 'No future changes are active yet. Add only the life events you actually want to model.', 'Strategy builder', 'strategy');
   const done = items.filter(i => i.status === 'done').length;
   const missing = items.filter(i => i.status === 'missing').length;
@@ -14692,6 +14793,7 @@ function setupStrategyOptions(){
     ['income-level','MAGI income ceiling'],
     ['aca-income-target','ACA Income Target'],
     ['fixed-ira-withdrawal','Fixed Annual IRA Withdrawal'],
+    ['roth-withdrawal-to-cash','Roth Withdrawal to Cash'],
     ['tax-fill','Tax bracket fill'],
     ['income-rates','Dividend / interest rates'],
     ['stock-gain','Stock sale gain rate'],
@@ -14761,6 +14863,10 @@ function setupStrategyDescription(){
     'fixed-ira-withdrawal': {
       title:'Fixed Annual IRA Withdrawal',
       body:'Schedule a regular annual withdrawal for spending or model a 72(t) SEPP, a series of substantially equal periodic payments. The model uses the selected owner’s combined Traditional IRA / 401(k) balance and applies the taxable payment to spending before other account draws.'
+    },
+    'roth-withdrawal-to-cash': {
+      title:'Roth Withdrawal to Cash',
+      body:'Schedule a tax-free Roth withdrawal to build up your cash reserve or fund spending. The model applies the cash interest rate from the start of the selected year and keeps unused proceeds in cash for later years.'
     },
     'tax-fill': {
       title:'Tax bracket fill',
@@ -15250,6 +15356,10 @@ function renderStrategyForm(){
   else if (setupStrategyType === 'income-level') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('magi','MAGI Target ($)',val('magiTarget',''),{min:0})+stratText('notes','Notes',val('notes','MAGI ceiling'));
   else if (setupStrategyType === 'aca-income-target') fields = renderSetupAcaIncomeTargetFields(row);
   else if (setupStrategyType === 'fixed-ira-withdrawal') fields = renderSetupFixedIraWithdrawalFields(row);
+  else if (setupStrategyType === 'roth-withdrawal-to-cash') fields =
+    stratSelect('owner','Whose Roth',val('owner','1'),[['1',p1()],...(hasP2() ? [['2',p2()]] : [])])+
+    stratInput('year','Withdrawal Year',val('startYear',''),{min:yr,max:end,step:'1',note:'Choose the year the money leaves the Roth.'})+
+    stratInput('amount','Amount to Move to Cash ($)',val('amount',''),{min:0.01,step:'0.01'});
   else if (setupStrategyType === 'tax-fill') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratSelect('active','Tax Fill',val('active','T'),[['T','Active'],['off','Off']])+stratInput('headroom','Headroom ($)',val('headroom',''),{min:0})+stratText('notes','Notes',val('notes','Tax bracket fill'));
   else if (setupStrategyType === 'income-rates') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('div','Brokerage Dividend Rate (%)',val('divRate',''),{step:'0.01',min:0})+stratInput('reinvest','Dividend Reinvest (%)',val('divReinvestPct',''),{step:'1',min:0})+stratInput('interest','Cash Interest Rate (%)',val('intRate',''),{step:'0.01',min:0})+stratText('notes','Notes',val('notes','Income rate change'));
   else if (setupStrategyType === 'stock-gain') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('rate','Taxable Gain on Stock Sales (%)',val('rate',''),{step:'1',min:0})+stratText('notes','Notes',val('notes','Stock sale gain change'));
@@ -15331,6 +15441,21 @@ function applySetupStrategy(){
   else if (setupStrategyType === 'roth-source') writeOv('ovRothSource', {source:normalizeRothConvSource(stratVal('source')), p1Pct:clampPct(stratVal('p1Pct'), S.rothConvP1Pct ?? 50), startYear:start, endYear:end, notes:notes});
   else if (setupStrategyType === 'roth-tax-funding') writeOv('ovRothTaxFunding', {method:normalizeRothTaxFunding(stratVal('method')), startYear:start, endYear:end, notes:notes});
   else if (setupStrategyType === 'income-level') writeOv('ovIncomeLevel', {magiTarget:stratVal('magi'), startYear:start, endYear:end, notes:notes});
+  else if (setupStrategyType === 'roth-withdrawal-to-cash') {
+    const transfer = normalizeRothCashTransfer({owner:stratVal('owner'), startYear:stratVal('year'), amount:stratVal('amount')});
+    if (!transfer || transfer.startYear < yr || transfer.startYear > S.endYear || (transfer.owner === '2' && !hasP2())) {
+      alert('Choose a Roth owner, a year within the plan, and a positive withdrawal amount.');
+      return false;
+    }
+    const duplicate = (S.ovRothCashTransfers || []).some((row, index) =>
+      !(editing === 'ovRothCashTransfers' && index === setupEditingStrategy.rowIndex) &&
+      row.owner === transfer.owner && row.startYear === transfer.startYear);
+    if (duplicate) {
+      alert('A withdrawal to cash is already scheduled for that Roth owner and year. Edit the existing strategy to change the amount.');
+      return false;
+    }
+    writeOv('ovRothCashTransfers', transfer);
+  }
   else if (setupStrategyType === 'aca-income-target') {
     const strategy = readSetupAcaIncomeTarget();
     const firstRow = strategy && proj.find(row => row.yr === strategy.startYear);
@@ -15535,6 +15660,10 @@ function setupCollectStrategyRows(filterType){
     }
     add('Fixed Annual IRA Withdrawal', row, parts, ['fixed-ira-withdrawal'], {tableKey:'ovFixedIraWithdrawals', rowIndex:idx, editType:'fixed-ira-withdrawal'});
   });
+  (S.ovRothCashTransfers || []).forEach((row, idx) => {
+    const parts = [(row.owner === '2' ? p2() : p1())+' Roth', f$(row.amount)+' to cash'];
+    add('Roth Withdrawal to Cash', row, parts, ['roth-withdrawal-to-cash'], {tableKey:'ovRothCashTransfers', rowIndex:idx, editType:'roth-withdrawal-to-cash'});
+  });
   (S.ovTaxFill || []).forEach((row, idx) => {
     const parts = [];
     if (row.active === 'T') parts.push('Tax bracket fill active');
@@ -15653,7 +15782,7 @@ function renderSelectedStrategyOverrides(){
   const label = setupStrategyLabel(setupStrategyType);
   const rows = setupCollectStrategyRows(setupStrategyType);
   return '<div style="margin-top:14px"><div class="sh">Current '+setupEsc(label)+' Rows</div>'+setupRenderStrategyRows(rows, 'No current rows for '+label+'. Add one above'+
-    (['aca-income-target','fixed-ira-withdrawal'].includes(setupStrategyType) ? '.' : ' or use the expert Override Tables if needed.'))+'</div>';
+    (['aca-income-target','fixed-ira-withdrawal','roth-withdrawal-to-cash'].includes(setupStrategyType) ? '.' : ' or use the expert Override Tables if needed.'))+'</div>';
 }
 function renderActiveStrategies(){
   const rows = setupCollectStrategyRows();
