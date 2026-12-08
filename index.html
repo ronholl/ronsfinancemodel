@@ -683,6 +683,11 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .setup-field input,.setup-field select{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:4px;background:var(--cream);color:var(--ink);font-family:'Lora',serif;font-size:13px;outline:none}
 .setup-field input:focus,.setup-field select:focus{border-color:var(--ink2);box-shadow:0 0 0 2px rgba(180,130,30,.18)}
 .setup-field-note{font-size:11px;color:var(--ink2);font-style:italic;line-height:1.4;margin-top:4px}
+.check-in-source{display:block;font-size:11px;color:var(--ink2);margin-top:4px}
+.check-in-toolbar{margin:12px 0;padding:12px;border:1px solid var(--cream3);border-radius:5px}
+.check-in-toolbar .setup-mini-actions{margin-top:6px}
+.check-in-status{font-size:13px;color:var(--ink2)}
+.check-in-status[data-pending="true"]{font-weight:bold;color:var(--warn)}
 .setup-actions{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px}
 .setup-mini-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .setup-list{display:flex;flex-direction:column;gap:8px}
@@ -2816,7 +2821,9 @@ function restrictedInvestmentAmount(accountKey, year, state){
     return yr<availableAtStart;
   }).reduce((sum,lot)=>sum+Math.max(0,parseFloat(lot.value)||0),0);
 }
-function runProjection(S) {
+const SOY_BROKERAGE_BUCKETS = ['secTaxableBal','secTreasuryBal','secCAMuniBal','secOtherMuniBal'];
+
+function runProjection(S, checkIn) {
   // A withholding election changes how a conversion's tax is paid, not the
   // conversion target itself. Build a normal-funding counterfactual once and
   // use its gross conversion for WITHHOLD years. The private guard prevents
@@ -2852,7 +2859,8 @@ function runProjection(S) {
   const pre2020Lots = getPre2020InhLots(S).map((lot, idx)=>Object.assign({idx, bal:0, active:false}, lot, {id:normalizeLotId(lot.id) || createInheritedLotId('pre2020', lot, idx)}));
   const post2020Lots = (S.post2020InhLots||[]).map((lot, idx)=>Object.assign({idx, bal:0, active:false}, lot, {id:normalizeLotId(lot.id) || createInheritedLotId('post2020', lot, idx)}));
 
-  for (let yr = S.startYear; yr <= S.endYear; yr++) {
+  const projectionEnd = checkIn ? Math.min(S.endYear, checkIn.year) : S.endYear;
+  for (let yr = S.startYear; yr <= projectionEnd; yr++) {
     const by1Eff = calcBirthYearForPlan(S.by1, yr), by2Eff = calcBirthYearForPlan(S.by2, yr);
     const age1 = calcAgeForPlanYear(S.by1, yr), age2 = calcAgeForPlanYear(S.by2, yr); // age during the year (before birthday)
     const soy  = S.soy[yr] || {};
@@ -2881,13 +2889,17 @@ function runProjection(S) {
 
     // ── SOY balance overrides (override-and-resume) ──────────────────────
     if (soy.cash  != null && soy.cash  !== '') cash  = parseF(soy.cash);
-    const secBucketFields = ['secTaxableBal','secTreasuryBal','secCAMuniBal','secOtherMuniBal'];
-    const hasManualSecBuckets = secBucketFields.some(k => soy[k] != null && soy[k] !== '');
+    const legacySec = parseF(soy.sec);
+    const hasManualSecBuckets = SOY_BROKERAGE_BUCKETS.some(k => soy[k] != null && soy[k] !== '');
     if (hasManualSecBuckets) {
-      const secTaxableBal = Math.max(0, parseF(soy.secTaxableBal) || 0);
-      const secTreasuryBal = Math.max(0, parseF(soy.secTreasuryBal) || 0);
-      const secCAMuniBal = Math.max(0, parseF(soy.secCAMuniBal) || 0);
-      const secOtherMuniBal = Math.max(0, parseF(soy.secOtherMuniBal) || 0);
+      // New Check-In entries can override one bucket while letting the others carry forward.
+      // Older rows keep their interpretation of an unspecified bucket as zero.
+      const projectedTotal = soy.secUseProjectedBalances === true ? (legacySec ?? sec) : 0;
+      const bucket = (key, mix) => Math.max(0, parseF(soy[key]) ?? projectedTotal * mix);
+      const secTaxableBal = bucket('secTaxableBal', secBalanceMix.taxable);
+      const secTreasuryBal = bucket('secTreasuryBal', secBalanceMix.treasury);
+      const secCAMuniBal = bucket('secCAMuniBal', secBalanceMix.caMuni);
+      const secOtherMuniBal = bucket('secOtherMuniBal', secBalanceMix.otherMuni);
       const secBucketTotal = secTaxableBal + secTreasuryBal + secCAMuniBal + secOtherMuniBal;
       sec = secBucketTotal;
       secBalanceMix = secBucketTotal > 0 ? {
@@ -2928,6 +2940,11 @@ function runProjection(S) {
         if (currentTotal > 0) activeLots.forEach(l=>{ l.bal = (l.bal||0) * targetTotal / currentTotal; });
         else activeLots.forEach(l=>{ l.bal = targetTotal / activeLots.length; });
       }
+    }
+
+    if (checkIn?.year === yr) {
+      checkIn.values = {ira1, ira2, roth1, roth2,
+        pre2020Inh1:sumPre2020Lots(pre2020Lots, '1'), pre2020Inh2:sumPre2020Lots(pre2020Lots, '2')};
     }
 
     // Survivor override: the selected share of the deceased spouse's regular
@@ -3083,6 +3100,7 @@ function runProjection(S) {
       if (p1Survivor) { grossSS1 = survivorBenefit; grossSS2 = 0; }
       else if (p2Survivor) { grossSS1 = 0; grossSS2 = survivorBenefit; }
     }
+    if (checkIn?.year === yr) Object.assign(checkIn.values, {ss1:grossSS1 / 12, ss2:grossSS2 / 12});
     const ssStressLegacyPct = Math.max(0, Math.min(100, parseF(S.ssStressPct || 0)));
     const ssStressLegacyStart = parseInt(S.ssStressStartYear, 10) || 0;
     let ssStressPctApplied = 0;
@@ -4058,6 +4076,19 @@ function runProjection(S) {
     const endSecCAMuniBal = sec * secBalanceMix.caMuni;
     const endSecOtherMuniBal = sec * secBalanceMix.otherMuni;
     const allCashOut = spending + fundingTax;
+
+    if (checkIn?.year === yr) {
+      Object.assign(checkIn.values, {
+        grossWages:grossWages1, grossWages2, preTaxDed1:0, preTaxDed2:0, ptWages:ptWages1, ptWages2,
+        withholdPct:100 * (explicitWp1 ?? (grossWages1 > 0 ? (withheld1 + ficaSdi(grossWages1)) / grossWages1 : 0)),
+        withholdPct2:100 * (explicitWp2 ?? (grossWages2 > 0 ? (withheld2 + ficaSdi(grossWages2)) / grossWages2 : 0)),
+        spending, hsaDep, hsaWith, cash:startCashBal, hsa:startHSABal, post2020Inh:startPost2020Inh,
+        secTaxableBal:startSecTaxableBal, secTreasuryBal:startSecTreasuryBal,
+        secCAMuniBal:startSecCAMuniBal, secOtherMuniBal:startSecOtherMuniBal,
+        k401Trad1:100 * S.k401Trad1, k401Roth1:100 * S.k401Roth1, k401Emp1:100 * S.k401Emp1,
+        k401Trad2:100 * S.k401Trad2, k401Roth2:100 * S.k401Roth2, k401Emp2:100 * S.k401Emp2
+      });
+    }
 
     const endPost2020Inh = post2020Lots.reduce((sum, lot)=>sum+(lot.active?(lot.bal||0):0),0);
     const netWorth = cash + sec + ira1 + ira2 + roth1 + roth2 + hsa + pre2020Inh1 + pre2020Inh2 + endPost2020Inh;
@@ -5870,6 +5901,7 @@ async function initGitHubLoad() {
     loadUI();
     proj = runProjection(S);
     renderAll();
+    if (setupView === 'annual' && document.getElementById('pane-setup').classList.contains('active')) renderSetupGuide();
     updateSyncStatus('saved');
   } else {
     // GitHub reachable but no file yet (first time) — that's fine, data will be pushed on next save
@@ -5933,7 +5965,7 @@ function applyMigrations(merged) {
   };
   if (!Array.isArray(merged.ovSSStress)) merged.ovSSStress = [];
   if (!Array.isArray(merged.ovQcd)) merged.ovQcd = [];
-  for (const key of ['taxPaymentChecks','caTaxPaymentChecks']) {
+  for (const key of ['taxPaymentChecks','caTaxPaymentChecks','annualCheckInHistory']) {
     if (!merged[key] || typeof merged[key] !== 'object' || Array.isArray(merged[key])) merged[key] = {};
   }
   if (!merged.yearEndCloseouts || typeof merged.yearEndCloseouts !== 'object' || Array.isArray(merged.yearEndCloseouts)) merged.yearEndCloseouts = {};
@@ -6246,7 +6278,7 @@ function appPreserveScroll(fn){
   }
 }
 function ST(name){
-  if (!setupSaveStrategyEdits()) return;
+  if (!setupLeaveAnnual() || !setupSaveStrategyEdits()) return;
   if (isAdvancedView(name) && !advancedMode) {
     advancedMode = true;
     applyAdvancedMode();
@@ -13200,7 +13232,7 @@ function showWelcomeModal() {
         ${[
           ['1️⃣','Guided Interview','<strong>Setup Guide → Interview:</strong> Enter names, birth years, filing status, plan years, assumptions, income, Social Security, Medicare, and savings defaults in one guided flow.'],
           ['2️⃣','Readiness Checks','<strong>Setup Guide → Readiness:</strong> See what is complete, what is missing, and which defaults should be reviewed before relying on a report.'],
-          ['3️⃣','Opening Balances & Annual Check-In','<strong>Setup Guide → Annual Check-In:</strong> Confirm wages, spending, Social Security, and starting balances. Entered values become actuals; blank values continue from the projection where applicable.'],
+          ['3️⃣','Opening Balances & Annual Check-In','<strong>Setup Guide → Annual Check-In:</strong> Select the year, review projected wages, spending, Social Security, and starting balances, then save the actual values you enter.'],
           ['4️⃣','Optional Year-End Closeout','<strong>Setup Guide → Year-End Closeout:</strong> Compare the completed year with the plan, preserve final AGI and Medicare MAGI, and carry actual MAGI into the IRMAA calculation two years later.'],
           ['5️⃣','Strategy Builder','<strong>Setup Guide → Strategy Builder:</strong> Add future events like retirement, one-year spending changes, tax funding timing, state moves, cash floor changes, Roth conversion targets, or portfolio growth changes.'],
           ['6️⃣','Review Results & Expert Views','<strong>Dashboard</strong> shows net worth trajectory and a 3-year action plan. <strong>Cash Flow</strong> shows every year in detail. Inputs, Start of Year, and Override Tables remain available for expert editing.'],
@@ -13335,6 +13367,7 @@ function showWelcomePage2() {
 let setupView = 'interview';
 let setupStep = 0;
 let setupCheckYear = null;
+let setupAnnualSaved = null;
 let setupCloseoutYear = null;
 let setupStrategyType = 'spending-onetime';
 let setupFixedIraStartYear = null;
@@ -13390,7 +13423,8 @@ function setupYear(){
   return parseInt(S.startYear) || new Date().getFullYear();
 }
 function setupCheckYearValue(){
-  if (!setupCheckYear) setupCheckYear = Math.max(S.startYear || setupYear(), Math.min(new Date().getFullYear(), S.endYear || setupYear()));
+  const requested = setupCheckYear ?? new Date().getFullYear();
+  setupCheckYear = Math.max(setupYear(), Math.min(requested, S.endYear || setupYear()));
   return setupCheckYear;
 }
 function setupHasSOYValue(yr, key){
@@ -13553,19 +13587,6 @@ function setupSOYInput(label, yr, key, kind, opts){
   const control = "<input type='number' value='"+setupEsc(value)+"'"+step+min+max+placeholder+" onchange=\"setupSetSOY("+yr+",'"+key+"','"+kind+"',this.value,"+rerender+")\">";
   return setupField(label, control, opts.note || '');
 }
-function setupSOYPctInput(label, yr, key, defaultPct, opts){
-  opts = opts || {};
-  const raw = setupSOYValue(yr, key);
-  const value = setupHasValue(raw) ? setupPct(raw) : '';
-  const globalTxt = setupHasValue(defaultPct) ? setupPct(defaultPct) : '';
-  const placeholder = opts.placeholder || (globalTxt !== '' ? 'Global '+globalTxt+'%' : 'Global default');
-  const note = opts.note || (globalTxt !== '' ? 'Leave blank to use global default '+globalTxt+'%.' : 'Leave blank to use the global default.');
-  const step = opts.step || '0.1';
-  const min = opts.min != null ? " min='"+setupEsc(opts.min)+"'" : " min='0'";
-  const max = opts.max != null ? " max='"+setupEsc(opts.max)+"'" : " max='100'";
-  const control = "<input type='number' value='"+setupEsc(value)+"' step='"+setupEsc(step)+"'"+min+max+" placeholder='"+setupEsc(placeholder)+"' onchange=\"setupSetSOY("+yr+",'"+key+"','pct-decimal',this.value,false)\">";
-  return setupField(label, control, note);
-}
 function setupPlanLengthField(){
   const years = (S.endYear && S.startYear) ? Math.max(1, S.endYear - S.startYear + 1) : 30;
   const start = parseInt(S.startYear) || setupYear();
@@ -13670,7 +13691,7 @@ function setupAfterChange(rerender){
   }
 }
 function setupSetView(view){
-  if (view === setupView || !setupSaveStrategyEdits()) return;
+  if (view === setupView || !setupLeaveAnnual() || !setupSaveStrategyEdits()) return;
   setupView = view;
   renderSetupGuide();
 }
@@ -13680,7 +13701,7 @@ function setupSetStep(step){
   renderSetupGuide();
 }
 function setupOpenInterviewStep(id){
-  if (!setupSaveStrategyEdits()) return;
+  if (!setupLeaveAnnual() || !setupSaveStrategyEdits()) return;
   const steps = setupVisibleSteps();
   const idx = steps.findIndex(st => st.id === id);
   setupView = 'interview';
@@ -13785,9 +13806,9 @@ function setupReadinessList(limit){
   return '<div class="setup-list">'+rows+'</div>';
 }
 
-function renderSetupGuide(){
+function renderSetupGuide(forceAnnual = false){
   const root = document.getElementById('setup-guide-root');
-  if (!root || setupStrategyHasEdits()) return;
+  if (!root || setupStrategyHasEdits() || (!forceAnnual && setupAnnualHasEdits())) return;
   const r = setupReadiness();
   root.innerHTML =
     '<div class="setup-shell">' +
@@ -13806,6 +13827,7 @@ function renderSetupGuide(){
     '</div>';
   setupStrategyInitialValues = setupView === 'strategy' && setupStrategyEditing() ? setupStrategyFieldValues() : null;
   setupRefreshStrategySaveStatus();
+  setupAnnualRefreshProjection();
 }
 function setupTopTab(id, label){
   return '<button class="setup-tab '+(setupView === id ? 'active' : '')+'" onclick="setupSetView(\''+id+'\')">'+setupEsc(label)+'</button>';
@@ -14334,55 +14356,240 @@ function renderSetupInheritedStep(){
 function renderSetupReadinessView(){
   return '<div class="setup-grid"><div class="setup-main"><div class="setup-section-title">Readiness Checks</div><div class="setup-section-copy">This does not judge the plan. It checks whether the model has enough information to produce a projection a new user can trust.</div>'+setupReadinessList()+'</div><div class="setup-side"><div class="setup-section-title" style="font-size:18px">Next Best Steps</div><div class="setup-list"><div class="setup-check warn"><div class="setup-check-title">Start here</div><div class="setup-check-body">Fix missing items first, then review warnings. Defaults are acceptable when they are intentional.</div></div></div><div class="setup-mini-actions"><button class="btn btn-dark" onclick="setupOpenInterviewStep(\'review\')">Open Review Interview</button><button class="btn btn-light" onclick="generateReport()">Report</button></div></div></div>';
 }
+
+function setupAnnualFieldValue(row, key, kind){
+  const value = parseF(row[key]);
+  if (value == null) return '';
+  return String(kind === 'pct-decimal' ? Number((value * 100).toPrecision(14)) : value);
+}
+function setupAnnualField(label, key, opts = {}){
+  const kind = opts.kind || 'money';
+  const value = setupAnnualFieldValue(setupAnnualSaved.row, key, kind);
+  const id = 'check-in-' + key;
+  return `<div class="setup-field">
+    <label for="${id}">${setupEsc(label)}</label>
+    <input id="${id}" data-check-in-key="${key}" data-kind="${kind}" type="number" min="0"
+      ${kind !== 'money' ? 'max="100"' : ''} step="any" value="${setupEsc(value)}" aria-describedby="${id}-source"
+      oninput="setupAnnualRefreshStatus()" onchange="setupAnnualRefreshProjection()">
+    <span id="${id}-source" class="check-in-source"></span>
+    ${opts.note ? `<div class="setup-field-note">${setupEsc(opts.note)}</div>` : ''}
+  </div>`;
+}
+function setupAnnualDraft(){
+  const form = document.getElementById('setup-annual-check-in');
+  if (!form || !setupAnnualSaved) return null;
+  const original = setupAnnualSaved.row;
+  const row = {...original};
+  const fields = Array.from(form.querySelectorAll('[data-check-in-key]'));
+  const edits = fields.filter(field => {
+    const {checkInKey:key, kind} = field.dataset;
+    const changed = field.validity.badInput || parseF(field.value) !== parseF(setupAnnualFieldValue(original, key, kind));
+    if (changed) {
+      if (field.value === '') delete row[key];
+      else row[key] = kind === 'pct-decimal' ? String(Number(field.value) / 100) : field.value;
+    }
+    return changed;
+  });
+  const hasBuckets = data => SOY_BROKERAGE_BUCKETS.some(key => setupHasValue(data[key]));
+  if (form.dataset.brokerageBasis) {
+    if (form.dataset.brokerageBasis === 'projected' && hasBuckets(row)) row.secUseProjectedBalances = true;
+    else delete row.secUseProjectedBalances;
+  } else if (hasBuckets(row) && !hasBuckets(original)) {
+    row.secUseProjectedBalances = true;
+  } else if (!hasBuckets(row)) {
+    delete row.secUseProjectedBalances;
+  }
+  return {row, fields, edits, pending:edits.length > 0 || row.secUseProjectedBalances !== original.secUseProjectedBalances};
+}
+function setupAnnualHasEdits(){
+  return setupAnnualDraft()?.pending === true;
+}
+function setupAnnualBeforeUnload(event){
+  event.preventDefault();
+  event.returnValue = '';
+}
+function setupAnnualRefreshStatus(draft = setupAnnualDraft(), message){
+  const pending = draft?.pending === true;
+  const status = document.getElementById('check-in-status');
+  if (status && draft) {
+    const year = setupAnnualSaved.year;
+    status.textContent = message || (pending ? 'Unsaved changes for '+year : 'No unsaved changes for '+year);
+    status.dataset.pending = pending;
+    document.querySelectorAll('[data-check-in-save], [data-check-in-cancel]').forEach(btn => btn.disabled = !pending);
+    draft.fields.forEach(field => {
+      const source = document.getElementById(field.id + '-source');
+      const edited = draft.edits.includes(field);
+      source.textContent = field.value === '' ? (edited ? 'Use projection on save' : 'Projected') : (edited ? 'Unsaved actual' : 'Saved actual');
+    });
+  }
+  if (pending) window.addEventListener('beforeunload', setupAnnualBeforeUnload);
+  else window.removeEventListener('beforeunload', setupAnnualBeforeUnload);
+}
+function setupAnnualRefreshProjection(message){
+  const draft = setupAnnualDraft();
+  setupAnnualRefreshStatus(draft, message);
+  if (!draft || draft.edits.some(field => !field.validity.valid)) return;
+  const checkIn = {year:setupAnnualSaved.year};
+  const preview = JSON.parse(JSON.stringify(S));
+  preview.soy[checkIn.year] = draft.row;
+  runProjection(preview, checkIn);
+  draft.fields.forEach(field => {
+    const value = checkIn.values?.[field.dataset.checkInKey] ?? 0;
+    const percent = field.dataset.kind !== 'money';
+    field.placeholder = value.toLocaleString('en-US', percent ? {maximumFractionDigits:2} : {
+      style:'currency', currency:'USD', minimumFractionDigits:0, maximumFractionDigits:2
+    }) + (percent ? '%' : '');
+  });
+}
+function setupLeaveAnnual(){
+  if (setupAnnualHasEdits() && !confirm('Discard the unsaved Annual Check-In changes for '+setupAnnualSaved.year+'?')) return false;
+  setupAnnualSaved = null;
+  setupAnnualRefreshStatus(null);
+  return true;
+}
+function setupChangeAnnualYear(select){
+  if (!setupLeaveAnnual()) {
+    select.value = setupCheckYear;
+    return;
+  }
+  setupCheckYear = Number(select.value);
+  renderSetupGuide();
+}
+function setupStageAnnualRestore(action){
+  const draft = setupAnnualDraft();
+  if (!draft) return;
+  const year = setupAnnualSaved.year;
+  const history = S.annualCheckInHistory?.[year];
+  const restored = action === 'projection' ? {} : history?.[action];
+  if (!restored) return;
+  if (draft.pending) {
+    const next = action === 'projection' ? 'show projections' : 'show the restored values';
+    if (!confirm('Discard your unsaved '+year+' Annual Check-In changes and '+next+'? Click Cancel to keep editing or save your draft first.')) return;
+  }
+  document.getElementById('setup-annual-check-in').dataset.brokerageBasis = restored.secUseProjectedBalances === true ? 'projected' : 'legacy';
+  draft.fields.forEach(field => field.value = setupAnnualFieldValue(restored, field.dataset.checkInKey, field.dataset.kind));
+  const message = action === 'projection' ? 'Review the '+year+' projections and save to use them in the plan.'
+    : 'Review the restored '+year+' values and save to apply them to the plan.';
+  setupAnnualRefreshProjection(setupAnnualHasEdits() ? message : 'These values are already in use for '+year+'.');
+}
+function setupSaveAnnual(){
+  const draft = setupAnnualDraft();
+  if (!draft?.pending || !draft.edits.every(field => field.reportValidity())) return;
+  const {year, plan, row:previous} = setupAnnualSaved;
+  if (plan !== S) {
+    setupAnnualRefreshStatus(draft, 'The saved plan changed. Cancel these edits to reload the latest values.');
+    return;
+  }
+  S.annualCheckInHistory ??= {};
+  const history = S.annualCheckInHistory[year] || {};
+  if (year === setupYear() && !history.opening) history.opening = previous;
+  history.previous = previous;
+  S.annualCheckInHistory[year] = history;
+  if (Object.keys(draft.row).length) S.soy[year] = draft.row;
+  else delete S.soy[year];
+  setupAfterChange(false);
+  renderSetupGuide(true);
+  setupAnnualRefreshStatus(undefined, 'Saved Annual Check-In for '+year+'.');
+  showSaved();
+}
+
 function renderSetupAnnualView(){
   const yr = setupCheckYearValue();
+  setupAnnualSaved = {year:yr, plan:S, row:{...S.soy[yr]}};
+  const history = S.annualCheckInHistory?.[yr];
   const opts = [];
-  for (let y = S.startYear; y <= S.endYear; y++) opts.push('<option value="'+y+'" '+(y===yr?'selected':'')+'>'+y+'</option>');
+  for (let y = S.startYear; y <= S.endYear; y++) opts.push('<option value="'+y+'" '+(y===yr?'selected':'')+'>'+y+(y===new Date().getFullYear()?' (current year)':'')+'</option>');
   const has2 = hasP2();
   const ss1Info = socialSecurityEntryInfo(1,yr,'annual');
   const ss2Info = has2 ? socialSecurityEntryInfo(2,yr,'annual') : null;
   const income = [
-    setupSOYInput(p1()+' W-2 Gross Wages ($)',yr,'grossWages','number',{min:0,note:'Gross means annual W-2 pay before anything is taken out: tax withholding, payroll taxes, 401k, health insurance, FSA, or other paycheck deductions.'}),
-    setupSOYInput(p1()+' Pre-Tax Payroll Deductions ($)',yr,'preTaxDed1','number',{min:0,note:'Optional annual amount: health premiums, FSA, cafeteria-plan deductions, or other pre-tax payroll items.'}),
-    setupSOYInput(p1()+' Optional W-2 Withholding Override %',yr,'withholdPct','number',{step:'0.1',min:0,max:100,note:'Optional. Leave blank for Auto. Enter only if actual W-2 paycheck withholding is different from the model estimate.'}),
-    setupSOYInput(p1()+' Non-Wage Taxable Income ($)',yr,'ptWages','number',{min:0,note:'Annual taxable income outside a W-2 paycheck: self-employment, consulting, 1099, pension, gambling, or other taxable income.'}),
-    has2 ? setupSOYInput(p2()+' W-2 Gross Wages ($)',yr,'grossWages2','number',{min:0,note:'Gross means annual W-2 pay before anything is taken out: tax withholding, payroll taxes, 401k, health insurance, FSA, or other paycheck deductions.'}) : '',
-    has2 ? setupSOYInput(p2()+' Pre-Tax Payroll Deductions ($)',yr,'preTaxDed2','number',{min:0,note:'Optional annual amount: health premiums, FSA, cafeteria-plan deductions, or other pre-tax payroll items.'}) : '',
-    has2 ? setupSOYInput(p2()+' Optional W-2 Withholding Override %',yr,'withholdPct2','number',{step:'0.1',min:0,max:100,note:'Optional. Leave blank for Auto. Enter only if actual W-2 paycheck withholding is different from the model estimate.'}) : '',
-    has2 ? setupSOYInput(p2()+' Non-Wage Taxable Income ($)',yr,'ptWages2','number',{min:0,note:'Annual taxable income outside a W-2 paycheck: self-employment, consulting, 1099, pension, gambling, or other taxable income.'}) : '',
-    setupSOYInput(ss1Info.actualLabel,yr,'ss1','number',{min:0,note:ss1Info.actualNote}),
-    has2 ? setupSOYInput(ss2Info.actualLabel,yr,'ss2','number',{min:0,note:ss2Info.actualNote}) : '',
-    setupSOYInput('Annual Spending ($)',yr,'spending','number',{min:0,note:'Normal household spending for this check-in year before income taxes. Include Medicare premiums and regular healthcare costs here if they are part of the household budget.'}),
-    setupSOYInput('HSA Deposit ($)',yr,'hsaDep','number',{min:0}),
-    setupSOYInput('HSA Withdrawal ($)',yr,'hsaWith','number',{min:0})
+    setupAnnualField(p1()+' W-2 Gross Wages ($)','grossWages',{note:'Gross means annual W-2 pay before anything is taken out: tax withholding, payroll taxes, 401k, health insurance, FSA, or other paycheck deductions.'}),
+    setupAnnualField(p1()+' Pre-Tax Payroll Deductions ($)','preTaxDed1',{note:'Optional annual amount: health premiums, FSA, cafeteria-plan deductions, or other pre-tax payroll items.'}),
+    setupAnnualField(p1()+' Optional W-2 Withholding Override %','withholdPct',{kind:'percent',note:'Leave blank to carry forward the last withholding override or use the model estimate.'}),
+    setupAnnualField(p1()+' Non-Wage Taxable Income ($)','ptWages',{note:'Annual taxable income outside a W-2 paycheck: self-employment, consulting, 1099, pension, gambling, or other taxable income.'}),
+    has2 ? setupAnnualField(p2()+' W-2 Gross Wages ($)','grossWages2',{note:'Gross means annual W-2 pay before anything is taken out: tax withholding, payroll taxes, 401k, health insurance, FSA, or other paycheck deductions.'}) : '',
+    has2 ? setupAnnualField(p2()+' Pre-Tax Payroll Deductions ($)','preTaxDed2',{note:'Optional annual amount: health premiums, FSA, cafeteria-plan deductions, or other pre-tax payroll items.'}) : '',
+    has2 ? setupAnnualField(p2()+' Optional W-2 Withholding Override %','withholdPct2',{kind:'percent',note:'Leave blank to carry forward the last withholding override or use the model estimate.'}) : '',
+    has2 ? setupAnnualField(p2()+' Non-Wage Taxable Income ($)','ptWages2',{note:'Annual taxable income outside a W-2 paycheck: self-employment, consulting, 1099, pension, gambling, or other taxable income.'}) : '',
+    setupAnnualField(ss1Info.actualLabel,'ss1',{note:ss1Info.actualNote}),
+    has2 ? setupAnnualField(ss2Info.actualLabel,'ss2',{note:ss2Info.actualNote}) : '',
+    setupAnnualField('Annual Spending ($)','spending',{note:'Normal household spending for this check-in year before income taxes. Include Medicare premiums and regular healthcare costs here if they are part of the household budget.'}),
+    setupAnnualField('HSA Deposit ($)','hsaDep'),
+    setupAnnualField('HSA Withdrawal ($)','hsaWith')
   ].join('');
   const taxableAccountBalances = [
-    setupSOYInput('Taxable Stocks/Funds Balance ($)',yr,'secTaxableBal','number',{min:0,note:'Regular taxable brokerage investments: stocks, ETFs, mutual funds, CDs, corporate bonds, or cash-like securities not broken out below.'}),
-    setupSOYInput('U.S. Treasury / Federal Obligation Balance ($)',yr,'secTreasuryBal','number',{min:0,note:'Taxable federally; exempt from CA/state tax. Use the Treasury/federal-obligation portion of a fund if known.'}),
-    setupSOYInput('CA Municipal Bond Balance ($)',yr,'secCAMuniBal','number',{min:0,note:'Exempt from regular federal and CA tax; included for Social Security provisional income and Medicare MAGI.'}),
-    setupSOYInput('Other-State Municipal Bond Balance ($)',yr,'secOtherMuniBal','number',{min:0,note:'Federally tax-exempt; taxable by California.'})
+    setupAnnualField('Taxable Stocks/Funds Balance ($)','secTaxableBal',{note:'Regular taxable brokerage investments: stocks, ETFs, mutual funds, CDs, corporate bonds, or cash-like securities not broken out below.'}),
+    setupAnnualField('U.S. Treasury / Federal Obligation Balance ($)','secTreasuryBal',{note:'Taxable federally; exempt from CA/state tax. Use the Treasury/federal-obligation portion of a fund if known.'}),
+    setupAnnualField('CA Municipal Bond Balance ($)','secCAMuniBal',{note:'Exempt from regular federal and CA tax; included for Social Security provisional income and Medicare MAGI.'}),
+    setupAnnualField('Other-State Municipal Bond Balance ($)','secOtherMuniBal',{note:'Federally tax-exempt; taxable by California.'})
   ].join('');
   const k401 = [
-    setupSOYPctInput(p1()+' Trad 401k % Override',yr,'k401Trad1',S.k401Trad1),
-    setupSOYPctInput(p1()+' Roth 401k % Override',yr,'k401Roth1',S.k401Roth1),
-    setupSOYPctInput(p1()+' Employer 401k % Override',yr,'k401Emp1',S.k401Emp1),
-    has2 ? setupSOYPctInput(p2()+' Trad 401k % Override',yr,'k401Trad2',S.k401Trad2) : '',
-    has2 ? setupSOYPctInput(p2()+' Roth 401k % Override',yr,'k401Roth2',S.k401Roth2) : '',
-    has2 ? setupSOYPctInput(p2()+' Employer 401k % Override',yr,'k401Emp2',S.k401Emp2) : ''
+    setupAnnualField(p1()+' Trad 401k % Override','k401Trad1',{kind:'pct-decimal'}),
+    setupAnnualField(p1()+' Roth 401k % Override','k401Roth1',{kind:'pct-decimal'}),
+    setupAnnualField(p1()+' Employer 401k % Override','k401Emp1',{kind:'pct-decimal'}),
+    has2 ? setupAnnualField(p2()+' Trad 401k % Override','k401Trad2',{kind:'pct-decimal'}) : '',
+    has2 ? setupAnnualField(p2()+' Roth 401k % Override','k401Roth2',{kind:'pct-decimal'}) : '',
+    has2 ? setupAnnualField(p2()+' Employer 401k % Override','k401Emp2',{kind:'pct-decimal'}) : ''
   ].join('');
   const bals = [
-    setupSOYInput('Non-Retirement Cash / Bank ($)',yr,'cash','number',{min:0,note:'Checking, savings, money market, CDs, or similar cash-like accounts outside IRA, 401k, Roth, and HSA.'}),
-    setupSOYInput(p1()+' IRA ($)',yr,'ira1','number',{min:0}),
-    has2 ? setupSOYInput(p2()+' IRA ($)',yr,'ira2','number',{min:0}) : '',
-    setupSOYInput(p1()+' Roth ($)',yr,'roth1','number',{min:0}),
-    has2 ? setupSOYInput(p2()+' Roth ($)',yr,'roth2','number',{min:0}) : '',
-    setupSOYInput('HSA ($)',yr,'hsa','number',{min:0}),
-    setupSOYInput(p1()+' Pre-2020 Inherited IRA(s) ($)',yr,'pre2020Inh1','number',{min:0,note:'Optional total reset for active pre-2020 inherited IRA lots for '+p1()+'. The app allocates the reset across that person\'s active lots.'}),
-    has2 ? setupSOYInput(p2()+' Pre-2020 Inherited IRA(s) ($)',yr,'pre2020Inh2','number',{min:0,note:'Optional total reset for active pre-2020 inherited IRA lots for '+p2()+'. The app allocates the reset across that person\'s active lots.'}) : '',
-    setupSOYInput('Post-2020 Inherited IRA Active-Lot Reset ($)',yr,'post2020Inh','number',{min:0,note:'Optional total reset for lots active in this check-in year; add new lots in Inherited IRA Setup.'})
+    setupAnnualField('Non-Retirement Cash / Bank ($)','cash',{note:'Checking, savings, money market, CDs, or similar cash-like accounts outside IRA, 401k, Roth, and HSA.'}),
+    setupAnnualField(p1()+' IRA ($)','ira1'),
+    has2 ? setupAnnualField(p2()+' IRA ($)','ira2') : '',
+    setupAnnualField(p1()+' Roth ($)','roth1'),
+    has2 ? setupAnnualField(p2()+' Roth ($)','roth2') : '',
+    setupAnnualField('HSA ($)','hsa'),
+    setupAnnualField(p1()+' Pre-2020 Inherited IRA(s) ($)','pre2020Inh1',{note:'Optional total reset for active pre-2020 inherited IRA lots for '+p1()+'. The app allocates the reset across that person\'s active lots.'}),
+    has2 ? setupAnnualField(p2()+' Pre-2020 Inherited IRA(s) ($)','pre2020Inh2',{note:'Optional total reset for active pre-2020 inherited IRA lots for '+p2()+'. The app allocates the reset across that person\'s active lots.'}) : '',
+    setupAnnualField('Post-2020 Inherited IRA Active-Lot Reset ($)','post2020Inh',{note:'Optional total reset for lots active in this check-in year; add new lots in Inherited IRA Setup.'})
   ].join('');
-  const inheritedNote = '<div class="setup-check warn" style="margin:12px 0"><div class="setup-check-title">Inherited IRA changes</div><div class="setup-check-body">If a new inherited IRA appears, or if the death year / beneficiary / draw strategy needs correction, update the Inherited IRAs setup. This Annual Check-In only resets balances.</div><div class="setup-mini-actions"><button class="btn btn-light btn-sm" onclick="setupOpenInterviewStep(\'inherited\')">Open Inherited IRA Setup</button></div></div>';
-  return '<div class="setup-main"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end"><div><div class="setup-section-title">Annual Check-In</div><div class="setup-section-copy">Confirm reality for a plan year. Entered values become actuals; blank fields continue using projected values where the existing Start of Year logic supports defaults.</div></div><div class="setup-field" style="min-width:180px"><label>Check-In Year</label><select onchange="setupCheckYear=parseInt(this.value);renderSetupGuide()">'+opts.join('')+'</select></div></div><div class="sh">Income & Spending</div><div class="setup-field-grid">'+income+'</div><div class="sh">Taxable Account Balances</div><div class="setup-section-copy">Enter balances, not income. The app applies the Brokerage Dividend / Interest Rate to these balances and taxes each bucket correctly.</div><div class="setup-field-grid">'+taxableAccountBalances+'</div><div class="sh">401k Overrides for This Year</div><div class="setup-section-copy">Leave these blank to use the global 401k defaults from the interview.</div><div class="setup-field-grid">'+k401+'</div><div class="sh">Starting Balances</div><div class="setup-field-grid">'+bals+restrictedInvestmentsSummaryHtml()+'</div>'+inheritedNote+'<div class="setup-mini-actions"><button class="btn btn-light" onclick="ST(\'soy\')">Open Expert SOY Table</button><button class="btn btn-dark" onclick="ST(\'dashboard\')">Review Dashboard</button></div></div>';
+  const inheritedNote = '<div class="setup-check warn" style="margin:12px 0"><div class="setup-check-title">Inherited IRA changes</div><div class="setup-check-body">If a new inherited IRA appears, or if the death year / beneficiary / draw strategy needs correction, update the Inherited IRAs setup. This Annual Check-In only resets balances.</div><div class="setup-mini-actions"><button type="button" class="btn btn-light btn-sm" onclick="setupOpenInterviewStep(\'inherited\')">Open Inherited IRA Setup</button></div></div>';
+  const firstYear = yr === setupYear();
+  const resetButton = firstYear
+    ? `<button type="button" class="btn btn-light" onclick="setupStageAnnualRestore('opening')" ${history?.opening ? '' : 'disabled'}>Restore ${yr} Opening Values</button>`
+    : `<button type="button" class="btn btn-light" onclick="setupStageAnnualRestore('projection')">Use ${yr} Projections</button>`;
+  const saveButton = `<button type="submit" class="btn btn-dark" data-check-in-save>Save ${yr} Check-In</button>`;
+  const cancelButton = '<button type="button" class="btn btn-light" data-check-in-cancel onclick="renderSetupGuide(true)">Cancel Changes</button>';
+  return `<form class="setup-main" id="setup-annual-check-in" onsubmit="event.preventDefault();setupSaveAnnual()" novalidate>
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div>
+        <div class="setup-section-title">Annual Check-In · ${yr}</div>
+        <div class="setup-section-copy">Confirm the year before entering actual values. Leave a field empty to use the projection shown. Enter 0 to record an actual zero.</div>
+      </div>
+      <div class="setup-field" style="min-width:180px">
+        <label for="check-in-year">Check-In Year</label>
+        <select id="check-in-year" onchange="setupChangeAnnualYear(this)">${opts.join('')}</select>
+      </div>
+    </div>
+    <div class="check-in-toolbar">
+      <div id="check-in-status" class="check-in-status" role="status"></div>
+      <div class="setup-mini-actions">
+        ${saveButton}
+        ${cancelButton}
+        <button type="button" class="btn btn-light" onclick="setupStageAnnualRestore('previous')" ${history?.previous ? '' : 'disabled'}>Restore Previous Saved Values</button>
+        ${resetButton}
+      </div>
+      <div class="setup-field-note">Restore Previous Saved Values brings back the values from before the last save. ${firstYear
+        ? 'Restore Opening Values brings back the first plan year’s values as they were before its first Check-In save.'
+        : 'Use Projections clears this year’s Check-In entries.'} Both take effect when you save.</div>
+    </div>
+    <div class="sh">Income &amp; Spending</div>
+    <div class="setup-field-grid">${income}</div>
+    <div class="sh">Taxable Account Balances</div>
+    <div class="setup-section-copy">Enter beginning balances. The app calculates interest and dividends from these balances.</div>
+    <div class="setup-field-grid">${taxableAccountBalances}</div>
+    <div class="sh">401k Overrides for This Year</div>
+    <div class="setup-section-copy">Leave these blank to use the global 401k defaults from the interview.</div>
+    <div class="setup-field-grid">${k401}</div>
+    <div class="sh">Starting Balances</div>
+    <div class="setup-field-grid">${bals}${restrictedInvestmentsSummaryHtml()}</div>
+    ${inheritedNote}
+    <div class="setup-mini-actions">
+      ${saveButton}
+      ${cancelButton}
+      <button type="button" class="btn btn-light" onclick="ST('soy')">Open Expert SOY Table</button>
+      <button type="button" class="btn btn-light" onclick="ST('cashflow')">Review Cash Flow</button>
+    </div>
+  </form>`;
 }
 function renderSetupCloseoutView(){
   const currentYear = new Date().getFullYear();
