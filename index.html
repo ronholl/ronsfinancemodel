@@ -2938,7 +2938,11 @@ function runProjection(S, checkIn) {
       }
     }
     if (soy.post2020Inh != null && soy.post2020Inh !== '') {
-      const activeLots = post2020Lots.filter(l=>l.active);
+      // A later balance reset cannot reopen a lot already emptied at its deadline.
+      const activeLots = post2020Lots.filter(lot => {
+        const deathYear = parseInt(lot.deathYear, 10);
+        return lot.active && (!deathYear || yr <= deathYear + 10 || lot.bal > 0);
+      });
       const targetTotal = Math.max(0, parseF(soy.post2020Inh)||0);
       const currentTotal = activeLots.reduce((sum,l)=>sum+(l.bal||0),0);
       if (activeLots.length) {
@@ -3711,37 +3715,25 @@ function runProjection(S, checkIn) {
             targetIncome = irmaaTarget != null ? Math.min(targetIncome, bracketTargetAsMagi) : bracketTargetAsMagi;
           }
 
-          for (let pass = 0; pass < 6; pass++) {
-            const tSS = calcTaxableSS(grossSS, agiExSS + rothConv + grossSS, taxFiling, taxExemptInterest);
-            const curAGI = agiExSS + tSS + rothConv;
-            const curMAGI = curAGI + taxExemptInterest;
-            const diff = targetIncome - curMAGI;
-
-            if (Math.abs(diff) < 10) break; // converged
-
-            if (curMAGI < targetIncome) {
-              // Under target — convert from IRA to Roth to fill up to target
-              // Cap: can't convert more than available IRA balance, and diff is the exact gap needed
-              rothConv = Math.min(rothConv + diff, rothConvAvailTotal);
-            } else if (fillMode === 'F' && !maxBracketCapActive) {
-              // Over target but uncapped Fill mode: push to next tier - headroom
-              // Fill to ceiling of next tier = start of tier after next
+          const magiBeforeConversion = agi + taxExemptInterest;
+          if (Math.abs(targetIncome - magiBeforeConversion) >= 10) {
+            if (magiBeforeConversion > targetIncome && fillMode === 'F' && !maxBracketCapActive) {
               const nextCeilIdx = Math.min(ceilIdx + 1, baseIRMAA.length - 1);
-              const nextMax = nextCeilIdx < baseIRMAA.length
-                ? baseIRMAA[nextCeilIdx]
-                : 1e9;
-              const fillTo   = nextMax - headroom;
-              const fillDiff = fillTo - curMAGI;
-              if (fillDiff > 0) rothConv = Math.min(rothConv + fillDiff, rothConvAvailTotal);
-              break;
-            } else if (fillMode === 'R') {
-              // Roth-above-target mode does not add conversions when income is already over target.
-              // Funding needs above the target are handled earlier in the waterfall as Roth draws.
-              rothConv = 0;
-              break;
-            } else {
-              // No-extra-fill / capped Fill mode: if already over the active target, do not add conversions.
-              break;
+              targetIncome = baseIRMAA[nextCeilIdx] - headroom;
+            }
+            rothConv = Math.min(rothConvAvailTotal, Math.max(0, targetIncome - magiBeforeConversion));
+            const magiAfterConversion = amount => agiExSS + amount + taxExemptInterest +
+              calcTaxableSS(grossSS, agiExSS + amount + grossSS, taxFiling, taxExemptInterest);
+            if (rothConv > 0 && magiAfterConversion(rothConv) > targetIncome) {
+              // The first estimate can make more Social Security taxable. Find the largest amount under the cap.
+              let lower = 0;
+              let upper = rothConv;
+              for (let pass = 0; pass < 40 && upper - lower > 0.01; pass++) {
+                const amount = (lower + upper) / 2;
+                if (magiAfterConversion(amount) <= targetIncome) lower = amount;
+                else upper = amount;
+              }
+              rothConv = lower;
             }
           }
           assignRothConversionDraws();
@@ -7443,7 +7435,8 @@ function renderCF(){
       {f:'startRoth1',   h:n1+'\nRoth'},
       ...(hp?[{f:'startRoth2', h:n2+'\nRoth'}]:[]),
       {f:'startHSA',     h:'HSA'},
-      {f:'startAllInh',  h:'Inherited\nIRA'},
+      {f:'startPre2020Inh', h:'Pre-2020\nInherited IRA', showZero:true},
+      {f:'startPost2020Inh', h:'Post-2020\nInherited IRA', showZero:true},
       {f:'sowNetWorth',  h:'SOY Net\nWorth', bold:true, green:true},
       {f:'sowNetWorthToday', h:'SOY NW\nToday $', bold:true},
     ]},
@@ -7461,10 +7454,11 @@ function renderCF(){
     'pre2020InhDraw1','pre2020InhDraw2','post2020InhRMD',
     'pre2020InhAddl1','pre2020InhAddl2','post2020InhDiscretionary',
     'restrictedTotal',
-    'startSecTaxableBal','startSecTreasuryBal','startSecCAMuniBal','startSecOtherMuniBal','startHSA','startAllInh'
+    'startSecTaxableBal','startSecTreasuryBal','startSecCAMuniBal','startSecOtherMuniBal','startHSA','startPre2020Inh','startPost2020Inh'
   ]);
   const hasColumnData = (field) => proj.some(r => {
-    if (field === 'startAllInh') return ((r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0)) > 0;
+    if (field === 'startPre2020Inh') return (r.startPre2020Inh1||0)+(r.startPre2020Inh2||0) > 0;
+    if (field === 'startPost2020Inh') return (r.startPost2020Inh||0) > 0;
     if (field === 'blended') return Math.abs(r.ltcg||0) > 0.49 || Math.abs(r.qualDivsForTax||0) > 0.49 || Math.abs(r.taxableStkGain||0) > 0.49;
     if (field === 'totalWages') return Math.abs((r.w2AGI||0)+(r.ptWages||0)) > 0.49;
     if (field === 'ira1Addl') return r.ira1Addl - (r.fixedIra1 || 0) > 0.49;
@@ -7562,14 +7556,15 @@ function renderCF(){
     const actualTax      = r.fundingTax||0; // what waterfall actually funded for taxes
     const iraSOY      = (r.startIRA1||0)+(r.startIRA2||0);
     const rothSOY     = (r.startRoth1||0)+(r.startRoth2||0);
-    const startAllInh = (r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0);
+    const startPre2020Inh = (r.startPre2020Inh1||0)+(r.startPre2020Inh2||0);
+    const startAllInh = startPre2020Inh + (r.startPost2020Inh||0);
     const sowNetWorth = (r.startCashBal||0)+(r.startSec||0)+iraSOY+rothSOY+startAllInh+(r.startHSA||0);
     const sowNetWorthToday = todayDollarValueForYear(sowNetWorth, r.yr);
     const totalWages  = (r.w2AGI||0) + (r.ptWages||0);   // taxable wages (for TAXABLE INCOME section)
     const fundingWages = (r.atWages||0) + (r.ptWages||0); // cash received (for MANDATORY FUNDING section)
     const aca = acaRows[ri];
     const difference = aca ? Math.round(aca.difference * 100) / 100 : null;
-    const derived = {taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startAllInh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
+    const derived = {taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
       acaHousehold:showAcaTargets ? acaHouseholdLabel(r) : null,
       acaMagi:aca ? f$(aca.magi) : null,
       acaTarget:aca ? f$(aca.target) + (aca.projected ? ' (Projected)' : '') : null,
@@ -7583,6 +7578,7 @@ function renderCF(){
         const bdr = ci===0 ? 'border-left:3px solid #ddd;' : '';
         const raw = derived[col.f] !== undefined ? derived[col.f] : r[col.f];
         let val = typeof raw === 'string' ? raw : (col.pct ? PCT(raw) : W(raw));
+        if (col.showZero && raw === 0) val = '0';
         const closeoutActuals = r.closeoutActuals || {};
         if (col.f==='agi' && closeoutActuals.agi !== null && closeoutActuals.agi !== undefined && closeoutActuals.agi !== '') val = '‡ '+val;
         if (col.f==='incomeTax' && rowHasCloseoutIncomeTax(r)) val = '‡ '+val;
@@ -14546,7 +14542,7 @@ function renderSetupAnnualView(){
     setupAnnualField('HSA ($)','hsa'),
     setupAnnualField(p1()+' Pre-2020 Inherited IRA(s) ($)','pre2020Inh1',{note:'Optional total reset for active pre-2020 inherited IRA lots for '+p1()+'. The app allocates the reset across that person\'s active lots.'}),
     has2 ? setupAnnualField(p2()+' Pre-2020 Inherited IRA(s) ($)','pre2020Inh2',{note:'Optional total reset for active pre-2020 inherited IRA lots for '+p2()+'. The app allocates the reset across that person\'s active lots.'}) : '',
-    setupAnnualField('Post-2020 Inherited IRA Active-Lot Reset ($)','post2020Inh',{note:'Optional total reset for lots active in this check-in year; add new lots in Inherited IRA Setup.'})
+    setupAnnualField('Post-2020 Inherited IRA Active-Lot Reset ($)','post2020Inh',{note:'Optional total for active lots. Lots emptied by their deadline stay at zero. Add new lots in Inherited IRA Setup.'})
   ].join('');
   const inheritedNote = '<div class="setup-check warn" style="margin:12px 0"><div class="setup-check-title">Inherited IRA changes</div><div class="setup-check-body">If a new inherited IRA appears, or if the death year / beneficiary / draw strategy needs correction, update the Inherited IRAs setup. This Annual Check-In only resets balances.</div><div class="setup-mini-actions"><button type="button" class="btn btn-light btn-sm" onclick="setupOpenInterviewStep(\'inherited\')">Open Inherited IRA Setup</button></div></div>';
   const firstYear = yr === setupYear();
