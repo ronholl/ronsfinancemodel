@@ -683,7 +683,12 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .setup-field input,.setup-field select{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:4px;background:var(--cream);color:var(--ink);font-family:'Lora',serif;font-size:13px;outline:none}
 .setup-field input:focus,.setup-field select:focus{border-color:var(--ink2);box-shadow:0 0 0 2px rgba(180,130,30,.18)}
 .setup-field-note{font-size:11px;color:var(--ink2);font-style:italic;line-height:1.4;margin-top:4px}
-.check-in-source{display:block;font-size:11px;color:var(--ink2);margin-top:4px}
+.check-in-year{max-width:240px;margin:12px 0}
+.check-in-year label{font-size:12px}
+.check-in-year select{font-size:16px;font-weight:700;border-color:var(--gold)}
+.check-in-source{display:inline-block;margin-top:5px;padding:2px 7px;border:1px solid #8aa4b7;border-radius:4px;background:#eef5fa;color:#254860;font:700 11px/1.4 'JetBrains Mono',monospace}
+.check-in-source[data-state="saved"]{border-color:#87b887;background:#eef8ee;color:var(--green)}
+.check-in-source[data-state="pending"]{border-color:#d5b46e;background:#fff7df;color:var(--warn)}
 .check-in-toolbar{margin:12px 0;padding:12px;border:1px solid var(--cream3);border-radius:5px}
 .check-in-toolbar .setup-mini-actions{margin-top:6px}
 .check-in-status{font-size:13px;color:var(--ink2)}
@@ -14419,6 +14424,7 @@ function setupAnnualRefreshStatus(draft = setupAnnualDraft(), message){
     draft.fields.forEach(field => {
       const source = document.getElementById(field.id + '-source');
       const edited = draft.edits.includes(field);
+      source.dataset.state = edited ? 'pending' : (field.value === '' ? 'projected' : 'saved');
       source.textContent = field.value === '' ? (edited ? 'Use projection on save' : 'Projected') : (edited ? 'Unsaved actual' : 'Saved actual');
     });
   }
@@ -14550,16 +14556,12 @@ function renderSetupAnnualView(){
   const saveButton = `<button type="submit" class="btn btn-dark" data-check-in-save>Save ${yr} Check-In</button>`;
   const cancelButton = '<button type="button" class="btn btn-light" data-check-in-cancel onclick="renderSetupGuide(true)">Cancel Changes</button>';
   return `<form class="setup-main" id="setup-annual-check-in" onsubmit="event.preventDefault();setupSaveAnnual()" novalidate>
-    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end">
-      <div>
-        <div class="setup-section-title">Annual Check-In · ${yr}</div>
-        <div class="setup-section-copy">Confirm the year before entering actual values. Leave a field empty to use the projection shown. Enter 0 to record an actual zero.</div>
-      </div>
-      <div class="setup-field" style="min-width:180px">
-        <label for="check-in-year">Check-In Year</label>
-        <select id="check-in-year" onchange="setupChangeAnnualYear(this)">${opts.join('')}</select>
-      </div>
+    <div class="setup-section-title">Annual Check-In · ${yr}</div>
+    <div class="setup-field check-in-year">
+      <label for="check-in-year">Check-In Year</label>
+      <select id="check-in-year" onchange="setupChangeAnnualYear(this)">${opts.join('')}</select>
     </div>
+    <div class="setup-section-copy">Leave a field empty to use the projection shown. Enter 0 to record an actual zero.</div>
     <div class="check-in-toolbar">
       <div id="check-in-status" class="check-in-status" role="status"></div>
       <div class="setup-mini-actions">
