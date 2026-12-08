@@ -689,6 +689,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .check-in-source{display:inline-block;margin-top:5px;padding:2px 7px;border:1px solid #8aa4b7;border-radius:4px;background:#eef5fa;color:#254860;font:700 11px/1.4 'JetBrains Mono',monospace}
 .check-in-source[data-state="saved"]{border-color:#87b887;background:#eef8ee;color:var(--green)}
 .check-in-source[data-state="pending"]{border-color:#d5b46e;background:#fff7df;color:var(--warn)}
+.check-in-warning{margin-top:6px;padding:6px 8px;border-left:3px solid var(--warn);background:#fff7df;color:var(--ink2);font-size:12px;line-height:1.4}
 .check-in-toolbar{margin:12px 0;padding:12px;border:1px solid var(--cream3);border-radius:5px}
 .check-in-toolbar .setup-mini-actions{margin-top:6px}
 .check-in-status{font-size:13px;color:var(--ink2)}
@@ -2627,6 +2628,10 @@ function resetPre2020LotTotals(lots, beneficiary, targetTotal, year) {
   if (current > 0) activeLots.forEach(lot => { lot.bal = (lot.bal || 0) * target / current; });
   else activeLots.forEach(lot => { lot.bal = target / activeLots.length; });
 }
+function canResetPost2020Lot(lot, yr) {
+  const deathYear = parseInt(lot.deathYear, 10);
+  return lot.active && (!deathYear || yr <= deathYear + 10 || lot.bal > 0);
+}
 function firstPre2020CalcFor(details, beneficiary) {
   const rows = (details || []).filter(d => d.beneficiary === beneficiary && (d.firstYear || d.divisor || d.ownerReachedRMD));
   if (!rows.length) return {firstYear:null, ownerReachedRMD:false, divisor:0};
@@ -2928,8 +2933,6 @@ function runProjection(S, checkIn) {
         lot.active = true;
       }
     }
-    if (soy.pre2020Inh1 != null && soy.pre2020Inh1 !== '') resetPre2020LotTotals(pre2020Lots, '1', soy.pre2020Inh1, yr);
-    if (soy.pre2020Inh2 != null && soy.pre2020Inh2 !== '') resetPre2020LotTotals(pre2020Lots, '2', soy.pre2020Inh2, yr);
     for (const lot of post2020Lots) {
       const startYear = parseInt(lot.startYear) || parseInt(lot.deathYear) + 1 || S.startYear;
       if (!lot.active && yr >= startYear) {
@@ -2937,12 +2940,20 @@ function runProjection(S, checkIn) {
         lot.active = true;
       }
     }
+    if (checkIn?.year === yr) {
+      const hasRules = lot => parseInt(lot.ownerBy, 10) > 0 && parseInt(lot.deathYear, 10) > 0;
+      const hasPre2020 = beneficiary => pre2020Lots.some(lot => lot.active && pre2020LotBeneficiary(lot) === beneficiary && hasRules(lot));
+      checkIn.inheritedAccounts = {
+        pre2020Inh1:hasPre2020('1'),
+        pre2020Inh2:hasPre2020('2'),
+        post2020Inh:post2020Lots.some(lot => canResetPost2020Lot(lot, yr) && hasRules(lot))
+      };
+    }
+    if (soy.pre2020Inh1 != null && soy.pre2020Inh1 !== '') resetPre2020LotTotals(pre2020Lots, '1', soy.pre2020Inh1, yr);
+    if (soy.pre2020Inh2 != null && soy.pre2020Inh2 !== '') resetPre2020LotTotals(pre2020Lots, '2', soy.pre2020Inh2, yr);
     if (soy.post2020Inh != null && soy.post2020Inh !== '') {
       // A later balance reset cannot reopen a lot already emptied at its deadline.
-      const activeLots = post2020Lots.filter(lot => {
-        const deathYear = parseInt(lot.deathYear, 10);
-        return lot.active && (!deathYear || yr <= deathYear + 10 || lot.bal > 0);
-      });
+      const activeLots = post2020Lots.filter(lot => canResetPost2020Lot(lot, yr));
       const targetTotal = Math.max(0, parseF(soy.post2020Inh)||0);
       const currentTotal = activeLots.reduce((sum,l)=>sum+(l.bal||0),0);
       if (activeLots.length) {
@@ -14367,12 +14378,14 @@ function setupAnnualField(label, key, opts = {}){
   const kind = opts.kind || 'money';
   const value = setupAnnualFieldValue(setupAnnualSaved.row, key, kind);
   const id = 'check-in-' + key;
+  const inherited = ['pre2020Inh1','pre2020Inh2','post2020Inh'].includes(key);
   return `<div class="setup-field">
     <label for="${id}">${setupEsc(label)}</label>
     <input id="${id}" data-check-in-key="${key}" data-kind="${kind}" type="number" min="0"
-      ${kind !== 'money' ? 'max="100"' : ''} step="any" value="${setupEsc(value)}" aria-describedby="${id}-source"
+      ${kind !== 'money' ? 'max="100"' : ''} step="any" value="${setupEsc(value)}" aria-describedby="${id}-source${inherited ? ' '+id+'-warning' : ''}"
       oninput="setupAnnualRefreshStatus()" onchange="setupAnnualRefreshProjection()">
     <span id="${id}-source" class="check-in-source"></span>
+    ${inherited ? `<div id="${id}-warning" class="check-in-warning" aria-live="polite" hidden></div>` : ''}
     ${opts.note ? `<div class="setup-field-note">${setupEsc(opts.note)}</div>` : ''}
   </div>`;
 }
@@ -14409,6 +14422,12 @@ function setupAnnualBeforeUnload(event){
   event.preventDefault();
   event.returnValue = '';
 }
+function setupAnnualInheritedWarning(field){
+  const key = field.dataset.checkInKey;
+  if (setupAnnualSaved.inheritedAccounts?.[key] !== false || Number(field.value) <= 0) return '';
+  const type = key === 'post2020Inh' ? 'post-2020 inherited IRA' : 'pre-2020 inherited IRA for '+(key === 'pre2020Inh2' ? p2() : p1());
+  return 'No active '+type+' is set up for '+setupAnnualSaved.year+'.';
+}
 function setupAnnualRefreshStatus(draft = setupAnnualDraft(), message){
   const pending = draft?.pending === true;
   const status = document.getElementById('check-in-status');
@@ -14422,6 +14441,13 @@ function setupAnnualRefreshStatus(draft = setupAnnualDraft(), message){
       const edited = draft.edits.includes(field);
       source.dataset.state = edited ? 'pending' : (field.value === '' ? 'projected' : 'saved');
       source.textContent = field.value === '' ? (edited ? 'Use projection on save' : 'Projected') : (edited ? 'Unsaved actual' : 'Saved actual');
+      const warning = document.getElementById(field.id + '-warning');
+      if (warning) {
+        const issue = setupAnnualInheritedWarning(field);
+        const text = issue ? issue+' Review Interview → Inherited IRAs, or clear this amount.' : '';
+        warning.hidden = !issue;
+        if (warning.textContent !== text) warning.textContent = text;
+      }
     });
   }
   if (pending) window.addEventListener('beforeunload', setupAnnualBeforeUnload);
@@ -14429,12 +14455,16 @@ function setupAnnualRefreshStatus(draft = setupAnnualDraft(), message){
 }
 function setupAnnualRefreshProjection(message){
   const draft = setupAnnualDraft();
-  setupAnnualRefreshStatus(draft, message);
-  if (!draft || draft.edits.some(field => !field.validity.valid)) return;
+  if (!draft || draft.edits.some(field => !field.validity.valid)) {
+    setupAnnualRefreshStatus(draft, message);
+    return;
+  }
   const checkIn = {year:setupAnnualSaved.year};
   const preview = JSON.parse(JSON.stringify(S));
   preview.soy[checkIn.year] = draft.row;
   runProjection(preview, checkIn);
+  setupAnnualSaved.inheritedAccounts = checkIn.inheritedAccounts;
+  setupAnnualRefreshStatus(draft, message);
   draft.fields.forEach(field => {
     const value = checkIn.values?.[field.dataset.checkInKey] ?? 0;
     const percent = field.dataset.kind !== 'money';
@@ -14482,6 +14512,8 @@ function setupSaveAnnual(){
     setupAnnualRefreshStatus(draft, 'The saved plan changed. Cancel these edits to reload the latest values.');
     return;
   }
+  const warnings = draft.edits.map(setupAnnualInheritedWarning).filter(Boolean);
+  if (warnings.length && !confirm(warnings.join('\n') + '\n\nSave the '+year+' Check-In anyway? Choose Cancel to keep your draft and review the amounts.')) return;
   S.annualCheckInHistory ??= {};
   const history = S.annualCheckInHistory[year] || {};
   if (year === setupYear() && !history.opening) history.opening = previous;
