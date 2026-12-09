@@ -1,54 +1,36 @@
 {
   "active": true,
-  "id": "message_2026_06_irmaa_report_pv_updates",
+  "id": "message_2026_12_version_1_5_insurance_roth_cash_checkin",
   "audience": "returning",
   "icon": "📣",
-  "title": "Medicare, Report, and PV Updates",
+  "title": "What's New in Version 1.5",
   "subtitle": "Message from Ron",
-  "intro": "This update clarifies Medicare/IRMAA inflation assumptions, adds portfolio-focused report details, and makes purchasing-power comparisons easier to see.",
+  "intro": "Version 1.5 adds optional life insurance planning and a Roth-to-Cash strategy. With year-end approaching, it is also a good time to review your plan for the coming year.",
   "items": [
     {
-      "icon": "🏥",
-      "title": "Medicare costs are separate from IRMAA MAGI thresholds",
-      "body": "The model now separates IRMAA MAGI Threshold Inflation from Medicare Cost Inflation. IRMAA MAGI Threshold Inflation controls how the income levels for IRMAA tiers grow; Medicare Cost Inflation controls standard Part B premiums and IRMAA surcharge dollar amounts."
-    },
-    {
-      "icon": "📊",
-      "title": "New 6-year portfolio implementation summary",
-      "body": "The general report now includes this year plus the next five years of planned HSA withdrawals, inherited IRA draws, traditional IRA draws, and Roth conversions by person. It is intended to help discuss how the portfolio should be positioned to support the plan."
-    },
-    {
-      "icon": "🧭",
-      "title": "Advisor review focus",
-      "body": "Use the new summary to discuss the traditional IRA safety sleeve, inherited IRA runway, and in-kind Roth conversion candidates. Roth conversions move assets; they are not spending."
+      "icon": "🛡️",
+      "title": "Optional life insurance planning",
+      "body": "Find it in Setup Guide → Interview → Life Insurance. Model term or universal life premiums, coverage dates, death benefits for a surviving spouse, and cash surrender choices. Leave it off if it does not apply to you. Enter insurer values when available; app planning estimates are clearly identified."
     },
     {
       "icon": "💵",
-      "title": "Today $ (PV) added for purchasing-power context",
-      "body": "Cash Flow now shows start-of-year net worth in Today $ (PV), discounted back to the plan start year using spending inflation. Roth Lab also includes a Future $ vs Today $ valuation view so scenarios can be compared without treating far-future dollars the same as current dollars."
+      "title": "Roth to Cash",
+      "body": "Go to Setup Guide → Strategy Builder and choose Roth Withdrawal to Cash. Schedule an amount from either person's Roth account to move into cash in a selected year, to build a cash reserve or fund planned spending. Review the transfer and resulting balances in Cash Flow."
+    },
+    {
+      "icon": "📅",
+      "title": "Year-end reminder: Annual Check-In",
+      "body": "Open Setup Guide → Annual Check-In as you prepare for the new year. Choose the year you are updating, review income and spending, and enter beginning-of-year account balances when they are known. Leave fields blank to use the displayed projections; enter 0 only for an actual zero. Save your changes when ready."
     }
   ],
   "actions": [
     {
-      "label": "Open Medicare & IRMAA",
-      "view": "setup",
-      "setupStep": "medicare"
-    },
-    {
-      "label": "Open Tax Tables",
-      "view": "taxtables"
+      "label": "Open Setup Guide",
+      "view": "setup"
     },
     {
       "label": "Open Cash Flow",
       "view": "cashflow"
-    },
-    {
-      "label": "Open Roth Lab",
-      "view": "rothlab"
-    },
-    {
-      "label": "Generate Report",
-      "action": "report"
     }
   ]
 }

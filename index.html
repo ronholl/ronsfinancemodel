@@ -11316,8 +11316,8 @@ function generateReport(){
     const roth_wd = rDraw1+rDraw2;
     const hsa_inh = hsaW+allInhD;  // HSA + Inherited IRA only (Roth now separate)
     const ira_tot=regularRmds+ira1a+ira2a;
-    const tot=wages+ss+ira_tot+divs+rc+stkS+cashD+hsaW+allInhD+rDraw1+rDraw2;
-    const totalFunded=r.totalFunding || tot;
+    const tot=wages+ss+ira_tot+divs+stkS+cashD+hsaW+allInhD+rDraw1+rDraw2+(r.insuranceDeathBenefit||0)+(r.insuranceSurrender||0);
+    const totalFunded=r.totalFunding ?? tot;
     const ira_soy=(r.startIRA1||0)+(r.startIRA2||0);
     const roth_soy=(r.startRoth1||0)+(r.startRoth2||0);
     const hsa_inh_soy=(r.startHSA||0)+(r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0);
@@ -11335,10 +11335,18 @@ function generateReport(){
   const dzGap=(v)=>Math.abs(v||0)>=50?fd(v,true):'—';
   const cfValueRows=rows.map(r=>({r,v:cfVals(r)}));
   const cfAny = (getter, min=50) => cfValueRows.some(({r,v}) => Math.abs(getter(r,v)||0) >= min);
+  const cfInsuranceCols=[
+    {group:'Sources',label:'Death\nBenefit',show:cfAny(r=>r.insuranceDeathBenefit,0.5),cell:r=>td(dz(r.insuranceDeathBenefit),'r')},
+    {group:'Sources',label:'Surrender',show:cfAny(r=>r.insuranceSurrender,0.5)||rows.some(r=>r.insuranceSurrenderPending),cell:r=>{
+      const value=r.insuranceSurrender||0;
+      const amount=value>0?(r.insurancePlanningEstimate?'~':'')+fd(value,true):'—';
+      return td(r.insuranceSurrenderPending?(value>0?amount+' + Pending':'Pending'):amount,'r');
+    }},
+  ].filter(c=>c.show!==false);
   const cfCashCols = [
-    {group:'Start-of-Year Balances',label:showRothCashTransfers ? 'Cash Before\nRoth Transfer' : 'Cash',cell:(r,v)=>td(fd(v.cash_soy,true),'r')},
+    {group:'Start-of-Year Balances',label:showRothCashTransfers ? 'Cash Before\nRoth' : 'Cash',cell:(r,v)=>td(fd(v.cash_soy,true),'r')},
     ...(showRothCashTransfers ? [
-      {group:'Start-of-Year Balances',label:'Cash After\nRoth Transfer',cell:(r,v)=>td(fd(v.cashAfterRothTransfer,true),'r bold')},
+      {group:'Start-of-Year Balances',label:'Cash After\nRoth',cell:(r,v)=>td(fd(v.cashAfterRothTransfer,true),'r bold')},
       {group:'Start-of-Year Balances',label:'Cash\nFloor',cell:r=>td(fd(r.cashFloor,true),'r')},
     ] : []),
   ];
@@ -11349,27 +11357,29 @@ function generateReport(){
   const cfCols=[
     {group:'Year',label:'Year',cell:(r,v)=>td((r.closeoutStatus&&r.closeoutStatus!=='projected'?'‡ ':'')+r.yr)},
     {group:'Year',label:'Ages',cell:(r,v)=>td(age(r))},
-    {group:'Funding Sources',label:'Wages',show:cfAny((r,v)=>v.wages),cell:(r,v)=>td(dz(v.wages),'r')},
-    {group:'Funding Sources',label:'Social\nSecurity',show:cfAny((r,v)=>v.ss),cell:(r,v)=>td(dz(v.ss),'r')},
-    {group:'Funding Sources',label:'IRA Draw\n(incl RMDs)',show:cfAny((r,v)=>v.ira_tot),cell:(r,v)=>td(dz(v.ira_tot),'r')},
-    {group:'Account Transfers',label:'Gross Roth\nConversion',show:cfAny((r,v)=>v.rc),cell:(r,v)=>td(dz(v.rc),'r')},
-    {group:'Account Transfers',label:'IRA Gift\n(QCD)',show:cfAny(r=>r.qcdTotal,0.5),cell:r=>td(dz(r.qcdTotal),'r')},
-    {group:'Account Transfers',label:'Net to\nRoth',show:cfAny((r,v)=>(r.rothConvTaxWithheld||0)>0),cell:(r,v)=>td(dz(r.rothConvNet),'r')},
-    {group:'Account Transfers',label:'Conv Tax\nWithheld',show:cfAny((r,v)=>r.rothConvTaxWithheld),cell:(r,v)=>td(dz(r.rothConvTaxWithheld),'r')},
-    {group:'Funding Sources',label:'Dividends\n& Interest',show:cfAny((r,v)=>v.divs),cell:(r,v)=>td(dz(v.divs),'r')},
-    {group:'Funding Sources',label:'HSA &\nInh Draw',show:cfAny((r,v)=>v.hsa_inh),cell:(r,v)=>td(dz(v.hsa_inh),'r')},
-    {group:'Funding Sources',label:'Roth\nWithdrawal',show:cfAny((r,v)=>v.roth_wd),cell:(r,v)=>td(dz(v.roth_wd),'r')},
-    {group:'Funding Sources',label:'Sec & Cash\nDraw',show:cfAny((r,v)=>v.stkCash),cell:(r,v)=>td(dz(v.stkCash),'r')},
-    {group:'Funding Sources',label:'Total\nFunded',cell:(r,v)=>td(fd(v.totalFunded,true),'r bold')},
-    {group:'Funding Required',label:'Spending\nBudget',cell:(r,v)=>td(fd(r.spending,true),'r')},
+    {group:'Sources',label:'Wages',show:cfAny((r,v)=>v.wages),cell:(r,v)=>td(dz(v.wages),'r')},
+    {group:'Sources',label:'Social\nSec.',show:cfAny((r,v)=>v.ss),cell:(r,v)=>td(dz(v.ss),'r')},
+    {group:'Sources',label:'IRA Draw\nw/ RMDs',show:cfAny((r,v)=>v.ira_tot),cell:(r,v)=>td(dz(v.ira_tot),'r')},
+    {group:'Transfers',label:'Roth Conv.\nGross',show:cfAny((r,v)=>v.rc),cell:(r,v)=>td(dz(v.rc),'r')},
+    {group:'Transfers',label:'IRA Gift\n(QCD)',show:cfAny(r=>r.qcdTotal,0.5),cell:r=>td(dz(r.qcdTotal),'r')},
+    {group:'Transfers',label:'Net to\nRoth',show:cfAny((r,v)=>(r.rothConvTaxWithheld||0)>0),cell:(r,v)=>td(dz(r.rothConvNet),'r')},
+    {group:'Transfers',label:'Conv Tax\nWithheld',show:cfAny((r,v)=>r.rothConvTaxWithheld),cell:(r,v)=>td(dz(r.rothConvTaxWithheld),'r')},
+    {group:'Sources',label:'Div. &\nInt.',show:cfAny((r,v)=>v.divs),cell:(r,v)=>td(dz(v.divs),'r')},
+    {group:'Sources',label:'HSA/Inh\nDraw',show:cfAny((r,v)=>v.hsa_inh),cell:(r,v)=>td(dz(v.hsa_inh),'r')},
+    {group:'Sources',label:'Roth\nDraw',show:cfAny((r,v)=>v.roth_wd),cell:(r,v)=>td(dz(v.roth_wd),'r')},
+    {group:'Sources',label:'Sec/Cash\nDraw',show:cfAny((r,v)=>v.stkCash),cell:(r,v)=>td(dz(v.stkCash),'r')},
+    ...cfInsuranceCols,
+    {group:'Sources',label:'Total\nFunded',cell:(r,v)=>td(fd(v.totalFunded,true),'r bold')},
+    {group:'Required',label:'Spend.\nBudget',cell:(r,v)=>td(fd(r.spending,true),'r')},
+    ...(cfAny(r=>r.insurancePremiumsAdded,0.5)?[{group:'Required',label:'Ins. Prem.\nAdded',cell:r=>td(dz(r.insurancePremiumsAdded),'r')}]:[]),
     ...(rows.some(r=>r.medicareFundingMode==='separate')?[
-      {group:'Funding Required',label:'Medicare\nFunded',cell:r=>td(dz(r.medicareFunded),'r')}
+      {group:'Required',label:'Med.\nFunded',cell:r=>td(dz(r.medicareFunded),'r')}
     ]:[]),
-    {group:'Funding Required',label:'Funded\nTaxes',show:cfAny((r,v)=>v.taxFunding),cell:(r,v)=>td(dz(v.taxFunding),'r')},
-    {group:'Funding Required',label:'Cash\nGap',show:cfAny((r,v)=>v.cashGap),cell:(r,v)=>td(dzGap(v.cashGap),'r')},
-    {group:'Funding Required',label:'Total\nRequired',cell:(r,v)=>td(fd(v.fundingRequired,true),'r bold')},
+    {group:'Required',label:'Funded\nTaxes',show:cfAny((r,v)=>v.taxFunding),cell:(r,v)=>td(dz(v.taxFunding),'r')},
+    {group:'Required',label:'Cash\nGap',show:cfAny((r,v)=>v.cashGap),cell:(r,v)=>td(dzGap(v.cashGap),'r')},
+    {group:'Required',label:'Total\nReq.',cell:(r,v)=>td(fd(v.fundingRequired,true),'r bold')},
     {group:'Tax & Medicare',label:'Income\nTax',cell:(r,v)=>td((rowHasCloseoutIncomeTax(r)?'‡ ':'')+fd(r.incomeTax,true),'r')},
-    {group:'Tax & Medicare',label:'IRMAA\nSurcharge',show:cfAny((r,v)=>r.irmaaTx),cell:(r,v)=>td(dz(r.irmaaTx),'r')},
+    {group:'Tax & Medicare',label:'IRMAA',show:cfAny((r,v)=>r.irmaaTx),cell:(r,v)=>td(dz(r.irmaaTx),'r')},
     {group:'Tax & Medicare',label:'Medicare\nPart B',show:cfAny((r,v)=>r.medicareBase),cell:(r,v)=>td(dz(r.medicareBase),'r')},
     {group:'Tax & Medicare',label:'Eff\nRate',cell:(r,v)=>td(fp(r.effRate),'r')},
     {group:'Tax & Medicare',label:'Marg\nRate',cell:(r,v)=>td(fp(r.margRate),'r')},
@@ -11407,7 +11417,7 @@ function generateReport(){
     return `<tr>
       ${td(r.yr)}${td(age(r))}
       ${td(dz(v.wages),'r')}${td(dz(v.ss),'r')}${td(dz(v.ira_tot),'r')}${td(dz(v.rc),'r')}${td(dz(v.divs),'r')}
-      ${td(dz(v.hsaW),'r')}${td(dz(v.allInhD),'r')}${td(dz(v.roth_wd),'r')}${td(dz(v.cashD),'r')}${td(dz(v.stkS),'r')}${td(fd(v.totalFunded,true),'r bold')}
+      ${td(dz(v.hsaW),'r')}${td(dz(v.allInhD),'r')}${td(dz(v.roth_wd),'r')}${td(dz(v.cashD),'r')}${td(dz(v.stkS),'r')}${cfInsuranceCols.map(c=>c.cell(r,v)).join('')}${td(fd(v.totalFunded,true),'r bold')}
     </tr>`;
   }).join('');
   const cfRequiredRows=rows.map(r=>{
@@ -11661,7 +11671,7 @@ function generateReport(){
   <div class="cf-print-only">
     <h3>Funding Sources</h3>
     <table class="cf-print-table"><thead><tr>
-      ${[th('Year'),th('Ages'),thr('Wages'),thr('Social\nSecurity'),thr('IRA Draw\n(incl RMDs)'),thr('Roth\nConv'),thr('Div &\nInterest'),thr('HSA\nWd'),thr('Inh IRA\nDraw'),thr('Roth\nWd'),thr('Cash\nDraw'),thr('Sec\nDraw'),thr('Total\nFunded')].join('')}
+      ${[th('Year'),th('Ages'),thr('Wages'),thr('Social\nSecurity'),thr('IRA Draw\n(incl RMDs)'),thr('Roth\nConv'),thr('Div &\nInterest'),thr('HSA\nWd'),thr('Inh IRA\nDraw'),thr('Roth\nWd'),thr('Cash\nDraw'),thr('Sec\nDraw'),...cfInsuranceCols.map(c=>thr(c.label)),thr('Total\nFunded')].join('')}
     </tr></thead><tbody>${cfSourceRows}</tbody></table>
     <h3>Funding Required</h3>
     <table class="cf-print-table"><thead><tr>
@@ -11673,6 +11683,7 @@ function generateReport(){
     </tr></thead><tbody>${cfTaxBalanceRows}</tbody></table>
   </div>
   <p class="note cf-screen-only">‡ = value or year updated through Year-End Closeout. Total Funded should generally match Total Required. Funded Taxes may differ from Income Tax when tax funding is overridden. Cash Gap is the amount needed to rebuild the cash floor. Start-of-Year Balances include Cash, Securities, IRA, Roth, HSA + Inherited IRA, and Net Worth. NW Today $ (PV) discounts start-of-year net worth back to the plan start year using spending inflation. Net Worth in red = shortfall year.</p>
+  ${cfInsuranceCols.length ? '<p class="note">Insurance cash receipts are included in Total Funded. ~ marks a planning estimate; Pending amounts are excluded from funding. Surrender tax is included in Income Tax.</p>' : ''}
   ${showRothCashTransfers ? '<p class="note">Cash After Roth Transfer is used to check the cash floor. Roth balances are shown after scheduled transfers to cash.</p>' : ''}
   <p class="note cf-print-only">Print view uses a single landscape cash-flow table so funding sources, funding needs, tax/Medicare, and start-of-year balances can be audited together. NW Today $ (PV) shows start-of-year net worth in plan-start-year purchasing power.</p>
   </div>
