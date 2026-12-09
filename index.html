@@ -7494,10 +7494,6 @@ function renderCF(){
       ...(hp?[{f:'pre2020InhAddl2', h:n2+'\nInh Draw'}]:[]),
       {f:'post2020InhDiscretionary', h:'Post-2020\nInh Draw'},
     ]},
-    ...(rothCashOwners.length ? [{label:'ROTH TO CASH', bg:'#381a32', tc:'#d58bc9',
-      cols:rothCashOwners.map(owner => ({f:'rothCashPaid'+owner,
-        h:'From\n'+setupEsc(owner === 1 ? n1 : n2)+'’s Roth', bold:true, rothCashOwner:owner}))
-    }] : []),
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Spending\nBudget'},
       ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'},{f:'spendingCash',h:'Spending\nCash Total'}]:[]),
@@ -7552,6 +7548,10 @@ function renderCF(){
     { label:'LIQUIDITY', bg:'#303018', tc:'#c8a930', cols:[
       {f:'restrictedTotal', h:'Restricted\nUnavailable'},
     ]},
+    ...(rothCashOwners.length ? [{label:'ROTH TO CASH', bg:'#381a32', tc:'#d58bc9',
+      cols:rothCashOwners.map(owner => ({f:'rothCashPaid'+owner,
+        h:'From\n'+setupEsc(owner === 1 ? n1 : n2)+'’s Roth', bold:true, rothCashOwner:owner}))
+    }] : []),
     { label:'START OF YEAR BALANCES', bg:'#1a2a3a', tc:'#60a0d0', cols:[
       {f:'startCashBal', h:rothCashOwners.length ? 'Cash Before\nRoth Transfer' : 'Cash'},
       ...(rothCashOwners.length ? [
