@@ -7133,10 +7133,11 @@ function toggleSummary(){
 
 function renderSummaryTable(){
   const n1=p1(), n2=p2(), hp=hasP2();
-  const W   = n => {
+  const showRothCashTransfers = proj.some(r => r.rothCashRequested1 > 0 || r.rothCashRequested2 > 0);
+  const W   = (n, showZero) => {
     if(n==null||isNaN(n)) return '—';
     const rounded = Math.round(n);
-    return rounded===0 ? '—' : rounded.toLocaleString('en-US');
+    return rounded===0 && !showZero ? '—' : rounded.toLocaleString('en-US');
   };
   const PCT = n => n==null||isNaN(n) ? '—' : (n*100).toFixed(1)+'%';
   const ssa44YearMarker = r => r && r.irmaaSurvivorRelief ? '<span class="ssa44-year-marker" title="SSA-44 IRMAA relief assumed for this year">†</span>' : '';
@@ -7192,10 +7193,16 @@ function renderSummaryTable(){
       {f:'restrictedTotal', h:'Restricted\nUnavailable'},
     ]},
     { label:'START OF YEAR BALANCES', bg:'#1a2a3a', tc:'#60a0d0', cols:[
-      {f:'startCashBal',  h:'Cash'},
+      ...(showRothCashTransfers ? [
+        {f:'rothCashPaid', h:'Roth to\nCash'},
+        {f:'cashAfterRothTransfer', h:'Cash After\nRoth Transfer', bold:true, showZero:true},
+        {f:'cashFloor', h:'Cash\nFloor', showZero:true},
+      ] : [{f:'startCashBal', h:'Cash'}]),
       {f:'startSec',      h:'Securities'},
       {f:'iraSOY',        h:'IRA\n(combined)'},
-      {f:'rothSOY',       h:'Roth\n(combined)'},
+      ...(showRothCashTransfers
+        ? [{f:'rothAfterTransfer', h:'Combined Roth\nAfter Transfer', showZero:true}]
+        : [{f:'rothSOY', h:'Roth\n(combined)'}]),
       
       {f:'startHSA',      h:'HSA'},
       {f:'startAllInh',   h:'Inherited\nIRA'},
@@ -7217,8 +7224,8 @@ function renderSummaryTable(){
     if (field === 'actualTax') return Math.abs(r.fundingTax||0) > 0.49;
     return Math.abs(r[field]||0) > 0.49;
   });
-  const alwaysSummaryCols = new Set(['medicareFunded','spendingCash','yr','age1','age2','spending','totalRequired','totalFunding','agi','incomeTax','effRate','margRate','sowNetWorth','sowNetWorthToday']);
-  groups = groups.map(g => Object.assign({}, g, {cols:g.cols.filter(c => alwaysSummaryCols.has(c.f) || hasSummaryColumnData(c.f))}))
+  const alwaysSummaryCols = new Set(['medicareFunded','spendingCash','yr','age1','age2','spending','totalRequired','totalFunding','agi','incomeTax','effRate','margRate','sowNetWorth','sowNetWorthToday','rothCashPaid']);
+  groups = groups.map(g => Object.assign({}, g, {cols:g.cols.filter(c => c.showZero || alwaysSummaryCols.has(c.f) || hasSummaryColumnData(c.f))}))
                  .filter(g => g.cols.length);
 
   // thead: 2 rows — group labels + col headers
@@ -7270,7 +7277,14 @@ function renderSummaryTable(){
     const sowNetWorthToday = todayDollarValueForYear(sowNetWorth, r.yr);
     const cashDraw      = r.cashDraw || 0;
     const fundingWages   = (r.atWages||0) + (r.ptWages||0);
-    const derived       = {spendingCash:r.spendingCash??r.spending,rmdTotal, iraTotal, inhDrawTotal, rothDrawTotal, cashDraw, actualTax, iraSOY, rothSOY, startAllInh, sowNetWorth, sowNetWorthToday, fundingWages};
+    const afterTransfer = balancesAfterRothCashTransfer(r);
+    const derived = {
+      spendingCash:r.spendingCash??r.spending, rmdTotal, iraTotal, inhDrawTotal, rothDrawTotal, cashDraw,
+      actualTax, iraSOY, rothSOY, startAllInh, sowNetWorth, sowNetWorthToday, fundingWages,
+      rothCashPaid:(r.rothCashPaid1 || 0) + (r.rothCashPaid2 || 0),
+      cashAfterRothTransfer:afterTransfer.cashAfterRothTransfer,
+      rothAfterTransfer:afterTransfer.rothAfterTransfer1 + afterTransfer.rothAfterTransfer2,
+    };
     let cells = '';
     groups.forEach((g, gi) => {
       g.cols.forEach((col, ci) => {
@@ -7285,7 +7299,7 @@ function renderSummaryTable(){
         const isYr  = col.f==='yr';
         const raw  = isAge && hideAgeField(r, col.f) ? null
                    : derived[col.f]!==undefined ? derived[col.f] : r[col.f];
-        let val    = typeof raw==='string'?raw:col.pct ? PCT(raw) : isYr ? raw : isAge && (raw==null||raw<=0) ? '—' : W(raw);
+        let val    = typeof raw==='string'?raw:col.pct ? PCT(raw) : isYr ? raw : isAge && (raw==null||raw<=0) ? '—' : W(raw, col.showZero);
         if(col.f==='irmaaTx' && r.irmaaSurvivorRelief) val = String(val) + ssa44YearMarker(r);
         if(col.ovr && r[col.ovr]) val = '✦ ' + val; // override active marker (thin space)
         let extra  = '';
