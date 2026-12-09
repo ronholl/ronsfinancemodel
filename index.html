@@ -716,6 +716,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .p2-field{transition:opacity .2s;}
 .p2-hidden{display:none!important;}
 </style>
+<style>.life-table{border-collapse:collapse;width:100%;font-size:12px}.life-table th,.life-table td{padding:7px 9px;border-bottom:1px solid #dbe2ea;text-align:left;vertical-align:top}.life-table th{background:#edf4f6;white-space:nowrap}.life-table input{box-sizing:border-box}.life-entry-sections{display:grid;gap:12px;margin-top:12px}.life-entry-section{grid-column:1/-1;border:1px solid var(--border);border-radius:6px;padding:12px}.life-entry-section>summary{font-weight:700;cursor:pointer;color:var(--ink)}.life-entry-note{font-size:13px;line-height:1.5;color:var(--ink2);margin:8px 0 12px}.life-entry-section details>summary{cursor:pointer}.life-entry-section textarea{box-sizing:border-box;margin:6px 0}</style>
 </head>
 <body>
 
@@ -1363,6 +1364,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 <div id="pane-cashflow" class="pane">
   <div class="sh">Complete Year-by-Year Cash Flow</div>
   <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied; <strong>‡</strong> = year or value updated through Year-End Closeout. A ‡ Total Tax may not equal the still-projected federal/state component columns. An IRA gift (QCD) goes directly to charity. Regular RMD columns show the cash still payable after the gift.</div>
+  <div id="cf-insurance-summary"></div>
   <div class="marker-legend" id="cf-aca-note" hidden>Household shows the tax household size and the ages claimed dependents turn that year. ACA targets reflect any cushion entered in Strategy Builder. ACA household MAGI uses projected federal AGI, tax-exempt interest, nontaxable Social Security, and any additional ACA income entered. Future guidelines marked Projected use the plan's spending inflation rate.</div>
   <div class="marker-legend" id="cf-fixed-ira-summary" hidden></div>
   <div id="cf-wrap" style="overflow-x:auto;overflow-y:auto;max-height:75vh;position:relative;isolation:isolate;background:#fffdf5">
@@ -2877,6 +2879,263 @@ function renderMedicareFundingInputs() {
   if(root)root.innerHTML=medicareFundingControlsHtml('inputs');
 }
 
+// Optional life insurance. Pure schedule builder shared by the projection and previews.
+function liNumber(v) {
+  if (v == null || String(v).trim() === '') return null;
+  const n = Number(String(v).replace(/[$,]/g,''));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+const LI_YEAR_KEYS=['premiumStartYear','premiumSeparateStartYear','stopYear','stopIllustrationYear','surrenderYear'];
+function liYear(v){
+  const text=String(v??'').trim();
+  return /^\d{4}$/.test(text)&&Number(text)>=1900&&Number(text)<=2200?Number(text):null;
+}
+function liYearWarnings(p){
+  const labels={premiumStartYear:'Premium schedule start year',premiumSeparateStartYear:'Separate-funding start year',stopYear:'Premium stop year',stopIllustrationYear:'Insurer illustration stop year',surrenderYear:'Surrender year'};
+  const needed=new Set(['premiumStartYear']);
+  if(p.premiumFundingMode==='separate')needed.add('premiumSeparateStartYear');
+  if(p.stopMode==='year')needed.add('stopYear');
+  if(p.type!=='term'&&p.surrenderMode==='year')needed.add('surrenderYear');
+  const warnings=[];
+  LI_YEAR_KEYS.forEach(key=>{
+    if(liYear(p[key])!==null)return;
+    if(String(p[key]??'').trim())warnings.push(labels[key]+': enter a whole four-digit year from 1900 to 2200.');
+    else if(needed.has(key))warnings.push(labels[key]+' is required for the selected payment or action choice.');
+  });
+  if(p.premiumOverrides.some(r=>liYear(r.year)===null))warnings.push('A premium override has an invalid year; enter a whole four-digit year from 1900 to 2200. Invalid rows are excluded.');
+  return warnings;
+}
+function liDate(v) {
+  const s = String(v || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  const year=Number(s.slice(0,4));
+  if(year<1900||year>2200)return '';
+  const d = new Date(s+'T00:00:00Z');
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === s ? s : '';
+}
+function liPolicy(raw, index) {
+  const p = Object.assign({id:'life-'+index, enabled:true, name:'Life policy', type:'universal', insured:'1', owner:'1',
+    spousePct:100, deathBenefit:0, premium:0, premiumStartYear:2026, premiumOverrides:[], annualValues:[],
+    premiumFundingMode:'included', premiumSeparateStartYear:2027,
+    taxBasisAmount:'',taxBasisDate:'',taxBasisRemainingPremiums:0,
+    basis:'current', stopMode:'none', stopYear:'', stopDelay:1, stopIllustrationYear:'',
+    coverageStart:'', coverageEndCurrent:'', coverageEndGuaranteed:'', stopEndCurrent:'', stopEndGuaranteed:'',
+    surrenderMode:'none', surrenderYear:'', surrenderDelay:1, valueDate:'', value:'',
+    estimateEnabled:false, estimateMethod:'conservative', planningCreditRate:4.5, planningCostGrowth:10, planningCapPct:80,
+    creditRate:4.8, fees:400, insuranceCost:2122.68, costGrowth:5,
+    valuesNeedReview:false,planningReviewSignature:''}, raw || {});
+  p.annualValues = (Array.isArray(p.annualValues)?p.annualValues:[]).filter(r=>r && typeof r==='object');
+  p.premiumOverrides = (Array.isArray(p.premiumOverrides)?p.premiumOverrides:[]).filter(r=>r && typeof r==='object');
+  return p;
+}
+function liPolicies(state) {
+  const cfg = state.lifeInsurance || {};
+  return (Array.isArray(cfg.policies)?cfg.policies:[]).map(liPolicy);
+}
+function liDeath(state) {
+  const couple = state.householdMode !== 'single' && !!String(state.name2 || '').trim();
+  const mode = state.widowMode;
+  const year = parseInt(state.widowDeathYear,10);
+  if (!couple || !['p1Survives','p2Survives'].includes(mode) || !year) return null;
+  const entered = liDate(state.lifeInsurance && state.lifeInsurance.deathDate);
+  return {year, person:mode==='p1Survives'?'2':'1', date:entered && Number(entered.slice(0,4))===year?entered:year+'-12-31'};
+}
+function liStopYear(p, state) {
+  if(p.stopMode==='year') return liYear(p.stopYear);
+  const death=liDeath(state);
+  if(p.stopMode==='survivor' && death && death.person!==String(p.insured)) return death.year+Math.max(1,parseInt(p.stopDelay,10)||1);
+  return null;
+}
+function liSurrenderYear(p, state) {
+  if(p.surrenderMode==='year') return liYear(p.surrenderYear);
+  const death=liDeath(state);
+  if(p.surrenderMode==='survivor' && death && death.person!==String(p.insured)) return death.year+Math.max(1,parseInt(p.surrenderDelay,10)||1);
+  return null;
+}
+function liPayment(p, year, stopYear) {
+  const overrides=p.premiumOverrides.filter(r=>liYear(r.year)===year && liNumber(r.amount)!==null);
+  // Explicit final-year payments take priority, including a partial payment in the stop year.
+  if(overrides.length) return liNumber(overrides[overrides.length-1].amount);
+  return liYear(p.premiumStartYear)!==null && year >= liYear(p.premiumStartYear) && (!stopYear || year<stopYear) ? (liNumber(p.premium)||0) : 0;
+}
+function liAddedPremium(p,year,premium){
+  // Included is the safe default for existing spending anchors. Changes to the
+  // household funding source do not change premiums paid into the policy.
+  return p.premiumFundingMode==='separate' && liYear(p.premiumSeparateStartYear)!==null && year>=liYear(p.premiumSeparateStartYear)?premium:0;
+}
+function liPremiumSignature(p){
+  return JSON.stringify([liNumber(p.premium)||0,Number(p.premiumStartYear),
+    (p.premiumOverrides||[]).map(r=>[Number(r.year),liNumber(r.amount)]).sort((a,b)=>a[0]-b[0])]);
+}
+function liAnnualUsable(p,row,key){
+  const signature=row[key+'PremiumSignature'];
+  return signature?signature===liPremiumSignature(p):!p.valuesNeedReview;
+}
+function liPlanningSignature(p,state){
+  return JSON.stringify([liPremiumSignature(p),p.insured,liNumber(p.deathBenefit),liStopYear(p,state),p.basis,
+    p.coverageEndCurrent,p.coverageEndGuaranteed,p.stopIllustrationYear,p.stopEndCurrent,p.stopEndGuaranteed,
+    p.valueDate,liNumber(p.value),p.estimateMethod,liNumber(p.creditRate),liNumber(p.fees),liNumber(p.insuranceCost),liNumber(p.costGrowth),
+    liNumber(p.planningCreditRate),liNumber(p.planningCostGrowth),liNumber(p.planningCapPct)]);
+}
+function liPlanningConfirmed(p,state){return p.planningReviewSignature===liPlanningSignature(p,state);}
+function liProjectedTaxBasis(p,year,state,surrenderDate,finalYearPremium){
+  const initial=liNumber(p.taxBasisAmount),asOf=liDate(p.taxBasisDate),end=liDate(surrenderDate);
+  if(initial===null)return {basis:null,reason:'Enter current tax basis and its as-of date, or an annual basis/gain override.'};
+  if(!asOf)return {basis:null,reason:'The current tax basis needs a valid as-of date.'};
+  if(!end || Number(end.slice(0,4))!==Number(year))return {basis:null,reason:'The surrender value date needs to match the selected surrender year.'};
+  if(asOf>end)return {basis:null,reason:'The tax-basis date is after this surrender; enter an earlier basis or an annual override.'};
+  const basisYear=Number(asOf.slice(0,4)),stop=liStopYear(p,state),start=liDate(p.coverageStart);
+  const applicable=y=>!start||y>=Number(start.slice(0,4));
+  const finalOverride=p.premiumOverrides.filter(r=>liYear(r.year)===year&&liNumber(r.amount)!==null);
+  const final=finalYearPremium??(finalOverride.length?liNumber(finalOverride[finalOverride.length-1].amount):0);
+  // Annual model: the dated starting basis already includes all earlier payments.
+  // Enter the uncounted remainder of its year explicitly; later full years use
+  // the same premium schedule as cash flow. No interest or policy fees enter basis.
+  const basisYearPaid=applicable(basisYear)?(basisYear===year?final:liPayment(p,basisYear,stop)):0;
+  let premiums=asOf===end?0:Math.min(liNumber(p.taxBasisRemainingPremiums)||0,basisYearPaid);
+  for(let y=basisYear+1;y<year;y++)if(applicable(y))premiums+=liPayment(p,y,stop);
+  if(year>basisYear && applicable(year))premiums+=final;
+  return {basis:initial+premiums,initial,asOf,premiums,source:'Projected from current basis'};
+}
+function liSurrenderTax(p,year,state,value,finalYearPremium){
+  const proceeds=value.value,raw=value.row||{};
+  const gainOverride=liAnnualUsable(p,raw,'taxableGain')?liNumber(raw.taxableGain):null;
+  const basisOverride=liAnnualUsable(p,raw,'taxBasis')?liNumber(raw.taxBasis):null;
+  if(gainOverride!==null)return {gain:proceeds===null?null:Math.min(proceeds,gainOverride),basis:basisOverride,source:'Annual taxable-gain override',gainCapped:proceeds!==null&&gainOverride>proceeds};
+  if(basisOverride!==null)return {gain:proceeds===null?null:Math.max(0,proceeds-basisOverride),basis:basisOverride,source:'Annual tax-basis override'};
+  const projected=liProjectedTaxBasis(p,year,state,value.date,finalYearPremium);
+  if(projected.basis!==null)return {...projected,gain:proceeds===null?null:Math.max(0,proceeds-projected.basis),estimated:true};
+  return {gain:proceeds,basis:null,source:'Provisional full receipt',reason:projected.reason};
+}
+function liSpendingReduction(insurance,year,anchorYear,explicitBudget,spendInfl,factor){
+  if(!insurance || explicitBudget)return 0;
+  return insurance.insuranceDetails.reduce((sum,p)=>{
+    // A later SOY/continuing dollar budget is a new, already-adjusted anchor.
+    // A one-year dollar override wins for that year without changing later years.
+    if(!p.budgetReleaseYear || anchorYear>=p.budgetReleaseYear || !p.budgetReleaseEligible)return sum;
+    const allowance=p.budgetPremium*Math.pow(1+spendInfl,year-p.budgetReleaseYear);
+    return sum+Math.max(0,allowance-p.premium)*Math.max(0,factor);
+  },0);
+}
+function liValue(p, year, state) {
+  const stop=liStopYear(p,state), activeStop=stop && stop<=year?stop:null;
+  const rows=p.annualValues.filter(r=>Number(r.year)===year && (parseInt(r.stopYear,10)||null)===activeStop);
+  const r=rows[rows.length-1] || {};
+  const date=liDate(r.date) || liDate(year+'-'+(liDate(p.valueDate)?p.valueDate.slice(5):'01-01')) || year+'-01-01';
+  const key=p.basis==='guaranteed'?'guaranteed':'current';
+  const entered=liNumber(r[key]);
+  if(liAnnualUsable(p,r,key) && entered!==null) return {value:entered,source:key==='guaranteed'?'Insurer guaranteed':'Insurer current',date,row:r};
+  const anchor=liDate(p.valueDate), baseYear=Number(anchor.slice(0,4));
+  // Premium edits do not invalidate the observed statement-date cash value.
+  if(anchor && year===baseYear && liNumber(p.value)!==null) return {value:liNumber(p.value),source:'Statement',date:anchor,row:r};
+  if(p.basis==='guaranteed' || !p.estimateEnabled || !anchor || year<baseYear || liNumber(p.value)===null) return {value:null,source:p.valuesNeedReview?'Values need review':'Missing value',date,row:r};
+  let value=liNumber(p.value);
+  const conservative=p.estimateMethod!=='illustrative';
+  if(conservative && !(liNumber(p.deathBenefit)>0))return {value:null,source:'Enter the death benefit to set the planning ceiling',date,row:r};
+  const credit=Math.min(100,liNumber(p.creditRate)||0),costGrowth=Math.min(100,liNumber(p.costGrowth)||0);
+  const rate=(conservative?Math.min(credit,liNumber(p.planningCreditRate)??4.5):credit)/100;
+  const growth=(conservative?Math.max(costGrowth,Math.min(100,liNumber(p.planningCostGrowth)??10)):costGrowth)/100;
+  const capPct=Math.min(100,liNumber(p.planningCapPct)??80),ceiling=(liNumber(p.deathBenefit)||0)*capPct/100;
+  for(let y=baseYear;y<year;y++) {
+    const charges=(liNumber(p.fees)||0)+(liNumber(p.insuranceCost)||0)*Math.pow(1+growth,y-baseYear);
+    value=Math.max(0,value*(1+rate)+(liPayment(p,y,stop)-charges)*Math.sqrt(1+rate));
+    if(!conservative && (liNumber(p.deathBenefit)||0)>0 && value>=liNumber(p.deathBenefit))return {value:null,source:'Insurer value required — estimate reaches stated death benefit',date,row:r};
+  }
+  if(conservative)return {value:Math.min(value,ceiling),source:'Conservative planning estimate (not guaranteed)',date,row:r,
+    assumptions:{creditedRate:rate*100,costGrowth:growth*100,fees:liNumber(p.fees)||0,initialCost:liNumber(p.insuranceCost)||0,capPct,ceiling}};
+  return {value,source:'App estimate (not guaranteed)',date,row:r};
+}
+function liCoverageEnd(p,state,eventDate) {
+  if(p.valuesNeedReview && (p.basis==='guaranteed'||!liPlanningConfirmed(p,state)))return '';
+  const stop=liStopYear(p,state), guaranteed=p.basis==='guaranteed';
+  const regular=liDate(guaranteed?p.coverageEndGuaranteed:p.coverageEndCurrent);
+  if(stop && (!eventDate || eventDate>=stop+'-01-01')) {
+    if(p.type==='term')return regular?(regular<stop+'-01-01'?regular:stop+'-01-01'):'';
+    return liYear(p.stopIllustrationYear)===stop ? liDate(guaranteed?p.stopEndGuaranteed:p.stopEndCurrent) : '';
+  }
+  return regular;
+}
+function liBuildSchedule(state) {
+  const result=new Map(), cfg=state.lifeInsurance || {};
+  if(cfg.enabled!==true) return result;
+  const policies=liPolicies(state).filter(p=>p.enabled!==false), death=liDeath(state);
+  for(let year=state.startYear;year<=state.endYear;year++) {
+    const row={yr:year,insurancePremiums:0,insurancePremiumsAdded:0,insurancePremiumsIncluded:0,insuranceDeathBenefit:0,insuranceSurrender:0,insuranceSurrenderPending:false,insurancePendingSurrenders:[],insurancePlanningEstimate:false,insurancePlanningNotes:[],insuranceTaxBasisNotes:[],insuranceGain:0,insuranceIncomplete:false,insuranceWarnings:[],insuranceDetails:[]};
+    if(!policies.length){row.insuranceIncomplete=true;row.insuranceWarnings.push('Add a policy or turn life insurance off.');}
+    for(const p of policies) {
+      const warnings=liYearWarnings(p), stop=liStopYear(p,state), end=liCoverageEnd(p,state,year+'-12-31'), start=liDate(p.coverageStart);
+      const surrenderYear=liSurrenderYear(p,state), value=surrenderYear?liValue(p,surrenderYear,state):null;
+      const surrenderDate=value&&p.type!=='term'?value.date:'';
+      const insuredDeath=death && death.person===String(p.insured)?death:null;
+      const invalidPerson=!['1','2'].includes(String(p.insured)) || (String(p.insured)==='2' && (state.householdMode==='single'||!String(state.name2||'').trim()));
+      if(invalidPerson) warnings.push('Insured person is not in this household; policy excluded.');
+      if(!end && (!p.valuesNeedReview||liPlanningConfirmed(p,state))) warnings.push(stop?'Enter coverage ending dates for an illustration matching premium stop year '+stop+'.':'Coverage ending date is missing for the selected projection.');
+      if(p.valuesNeedReview && !liPlanningConfirmed(p,state)) warnings.push('Premiums changed: check the payment schedule and coverage dates, then choose Use these planning assumptions. Confirm older insurer values only if they still match those payments.');
+      if(value && /estimate reaches/.test(value.source))warnings.push(value.source+'. The estimate cannot establish a higher death benefit.');
+      if(value && value.value!==null && value.value>(liNumber(p.deathBenefit)||0))warnings.push('Entered surrender value exceeds the stated death benefit; confirm the insurer benefit illustration.');
+      if(death && cfg.deathDate && liDate(cfg.deathDate)!==death.date) warnings.push('Insurance death date does not match the Survivor Plan year; December 31 is used.');
+      if(!death && (p.stopMode==='survivor'||p.surrenderMode==='survivor')) warnings.push('Enable a death scenario in Survivor Plan to resolve the spouse-death action.');
+      if(p.type==='term' && p.surrenderMode!=='none') warnings.push('Term surrender is not supported; no cash surrender payment modeled.');
+      const deathBeforeSurrender=insuredDeath && (!surrenderDate || insuredDeath.date<=surrenderDate);
+      const surrenderBeforeDeath=surrenderDate && (!insuredDeath || surrenderDate<insuredDeath.date);
+      const surrenderEnd=surrenderDate?liCoverageEnd(p,state,surrenderDate):end;
+      const surrenderEligible=p.type!=='term' && surrenderBeforeDeath && (!surrenderEnd || surrenderDate<surrenderEnd) && (!start || surrenderDate>=start);
+      const terminatedByDeath=insuredDeath && insuredDeath.year<year;
+      const terminatedBySurrender=surrenderEligible && surrenderYear<year;
+      let premium=0,benefit=0,proceeds=0,gain=0,taxInfo=null,status='Active';
+      if(!invalidPerson && !terminatedByDeath && !terminatedBySurrender && (!start||year>=Number(start.slice(0,4))) && (!end||year<=Number(end.slice(0,4)))) premium=liPayment(p,year,stop);
+      // A surrender ends scheduled payments in its selected year. An explicit
+      // annual override records any premium actually paid before surrender.
+      if((surrenderEligible && surrenderYear===year) || end===year+'-01-01'){
+        const final=p.premiumOverrides.filter(r=>liYear(r.year)===year && liNumber(r.amount)!==null);
+        premium=final.length?liNumber(final[final.length-1].amount):0;
+      }
+      if(terminatedByDeath) status='Insured died';
+      else if(terminatedBySurrender) status='Surrendered';
+      else if(end && year>Number(end.slice(0,4))) status='Coverage ended';
+      else if(stop && year>=stop) status='No scheduled premiums';
+      if(!invalidPerson && insuredDeath && insuredDeath.year===year && deathBeforeSurrender) {
+        const deathEnd=liCoverageEnd(p,state,insuredDeath.date);
+        const covered=deathEnd && insuredDeath.date<deathEnd && (!start || insuredDeath.date>=start);
+        benefit=covered?(liNumber(p.deathBenefit)||0)*Math.min(100,liNumber(p.spousePct)??100)/100:0;
+        status=covered?'Death benefit paid':'No death benefit: coverage unavailable or ended';
+      }
+      if(!invalidPerson && surrenderEligible && surrenderYear===year) {
+        if(value.value===null) {
+          warnings.push('Surrender value missing; receipt pending until a usable value is entered.');status='Surrender pending';
+          row.insuranceSurrenderPending=true;
+          row.insurancePendingSurrenders.push({policyId:p.id,name:p.name,year,reason:value.source});
+        }
+        else {
+          proceeds=value.value;
+          if(value.assumptions){row.insurancePlanningEstimate=true;row.insurancePlanningNotes.push({policyId:p.id,name:p.name,year,value:proceeds,assumptions:value.assumptions});}
+          taxInfo=liSurrenderTax(p,year,state,value,premium);gain=taxInfo.gain;
+          if(taxInfo.gainCapped)warnings.push('Taxable gain exceeds cash proceeds; capped to proceeds for this no-loan model. Review this input.');
+          if(taxInfo.basis===null && taxInfo.source==='Provisional full receipt' && proceeds>0)warnings.push('Tax basis/gain missing: full surrender proceeds provisionally taxed. '+taxInfo.reason);
+          row.insuranceTaxBasisNotes.push({policyId:p.id,name:p.name,year,...taxInfo});
+          status='Surrendered';
+        }
+      }
+      if(surrenderYear===year && surrenderEnd && surrenderDate>=surrenderEnd && !terminatedByDeath) warnings.push('Surrender falls on or after coverage end; no receipt modeled.');
+      const premiumAdded=liAddedPremium(p,year,premium), premiumIncluded=premium-premiumAdded;
+      const releaseYears=[];
+      if(stop)releaseYears.push(stop);
+      if(surrenderEligible)releaseYears.push(surrenderYear);
+      if(insuredDeath)releaseYears.push(insuredDeath.year+1);
+      if(end)releaseYears.push(Number(end.slice(0,4))+(end.slice(5)==='01-01'?0:1));
+      const budgetReleaseYear=releaseYears.length?Math.min(...releaseYears):null;
+      const budgetReleaseEligible=!invalidPerson && budgetReleaseYear && year>=budgetReleaseYear &&
+        liYear(p.premiumStartYear)!==null && year>=liYear(p.premiumStartYear) && !(p.premiumFundingMode==='separate' && (liYear(p.premiumSeparateStartYear)===null||budgetReleaseYear>=liYear(p.premiumSeparateStartYear)));
+      if(!invalidPerson){row.insurancePremiums+=premium;row.insurancePremiumsAdded+=premiumAdded;row.insurancePremiumsIncluded+=premiumIncluded;row.insuranceDeathBenefit+=benefit;row.insuranceSurrender+=proceeds;row.insuranceGain+=gain;}
+      row.insuranceIncomplete ||= warnings.length>0;
+      row.insuranceWarnings.push(...warnings.map(w=>p.name+': '+w));
+      row.insuranceDetails.push({policyId:p.id,name:p.name,insured:p.insured,status,premium,premiumAdded,premiumIncluded,budgetReleaseYear,budgetReleaseEligible,budgetPremium:liNumber(p.premium)||0,benefit,proceeds,gain,surrenderTaxBasis:taxInfo?.basis??null,taxBasisSource:taxInfo?.source||'',premiumsAddedToBasis:taxInfo?.premiums??null,coverageEnd:end,coveragePlanningAssumption:!!(p.valuesNeedReview&&liPlanningConfirmed(p,state)),stopYear:stop,surrenderYear,source:value?value.source:'',planningAssumptions:value?.assumptions||null,warnings});
+    }
+    result.set(year,row);
+  }
+  return result;
+}
+
 function runProjection(S, checkIn) {
   // A withholding election changes how a conversion's tax is paid, not the
   // conversion target itself. Build a normal-funding counterfactual once and
@@ -2899,6 +3158,7 @@ function runProjection(S, checkIn) {
   const rows = [];
   const hp2 = S.householdMode !== 'single' && !!(S.name2 && S.name2.trim());
 
+  const insuranceSchedule = liBuildSchedule(S);
   const fixedIraSchedules = S.ovFixedIraWithdrawals || [];
   const rothCashTransfers = new Map((S.ovRothCashTransfers || []).map(normalizeRothCashTransfer)
     .filter(row => row && (row.owner === '1' || hp2))
@@ -2922,6 +3182,10 @@ function runProjection(S, checkIn) {
     const by1Eff = calcBirthYearForPlan(S.by1, yr), by2Eff = calcBirthYearForPlan(S.by2, yr);
     const age1 = calcAgeForPlanYear(S.by1, yr), age2 = calcAgeForPlanYear(S.by2, yr); // age during the year (before birthday)
     const soy  = S.soy[yr] || {};
+    const insurance = insuranceSchedule.get(yr);
+    const insurancePremiums = insurance?.insurancePremiumsAdded || 0;
+    const insuranceReceipts = (insurance?.insuranceDeathBenefit || 0) + (insurance?.insuranceSurrender || 0);
+    const insuranceGain = insurance?.insuranceGain || 0;
     const tables = getScaledTables(S, yr); // inflation-scaled tax tables for this year
     const stateOverrides = S.ovStateTax || [];
     const hasStateOverride = stateOverrides.some(row =>
@@ -3148,14 +3412,18 @@ function runProjection(S, checkIn) {
     const survivorSpendAdj = afterDeathYear && ovSpend == null && ovSpendPct == null
       ? (parseF(S.widowSpendPct) || 0) / 100
       : 0;
-    const spending = baseSpending * (1 + survivorSpendAdj);
+    const spendingBeforeInsurance=baseSpending*(1+survivorSpendAdj);
+    const insuranceBudgetReduction=Math.min(Math.max(0,spendingBeforeInsurance),liSpendingReduction(
+      insurance,yr,spendBaseYr,ovSpend!=null,S.spendInfl,
+      (1+survivorSpendAdj)*(ovSpendPct!=null?1+parseF(ovSpendPct)/100:1)));
+    const spending=spendingBeforeInsurance-insuranceBudgetReduction;
     const separateMedicare=medicareFundingMode(S,yr)==='separate';
     const householdSpending=spending;
     const initialMedicareMagi=yr===S.startYear?(S.medicareMagi2||0):yr===S.startYear+1?(S.medicareMagi1||0):
       (rows[rows.length-2]?.magi??0);
     const initialMedicareCost=separateMedicare?
       (tables.partBBase||2220)*medicarePeopleForYear(S,yr)+calcIRMAA(initialMedicareMagi,taxFiling,taxAge1,taxAge2,taxHasP2,tables):0;
-    let spendingCash=separateMedicare?householdSpending+initialMedicareCost:spending;
+    let spendingCash=(separateMedicare?householdSpending+initialMedicareCost:spending)+insurancePremiums;
     // ── Iterative tax solver: run waterfall up to 4 passes until tax converges ─
     // Pass 0 seed: use prior year actual tax if available, else 0
     let taxEst = rows.length > 0 ? (rows[rows.length-1].netTaxNeeded || 0) : 0;
@@ -3518,7 +3786,7 @@ function runProjection(S, checkIn) {
 
     // ── Mandatory funding (step 1 of waterfall) ───────────────────────────
     // Scheduled IRA payments join RMDs, Social Security, wages and cash dividends before other funding.
-    const mandatoryFunding = grossSS + regularIraCash + pre2020InhDraw + post2020InhDraw + divs + netAtWages + ptWages;
+    const mandatoryFunding = grossSS + regularIraCash + pre2020InhDraw + post2020InhDraw + divs + netAtWages + ptWages + insuranceReceipts;
 
     // ── Required funding ──────────────────────────────────────────────────
     const step1Total = mandatoryFunding + hsaWith;
@@ -3529,7 +3797,7 @@ function runProjection(S, checkIn) {
     // sum to the same amount even when a taxable draw changes their split.
     const acaMagiBeforeOptional = acaFundingTarget ? w2AGIFunding + ptWages + regularIraCash +
       pre2020InhDraw + post2020InhDraw + fedTaxableDivInt + grossSS + taxExemptInterest +
-      acaStrategy.additionalMagi : null;
+      acaStrategy.additionalMagi + insuranceGain : null;
     const cashGapNeeded = Math.max(0, cashFloor - cash);
     const restrictedSec = restrictedInvestmentAmount('sec',yr,S);
     const restrictedHsa = restrictedInvestmentAmount('hsa',yr,S);
@@ -3610,7 +3878,7 @@ function runProjection(S, checkIn) {
       let acaConversionCapacity = 0;
       for (let taxPass = 0; taxPass < TAX_SOLVER_MAX_PASSES; taxPass++) {
         const normalTaxEstimate = normalTaxFunding ? taxEstimate : baseTaxFundingEst;
-        spendingCash=separateMedicare?householdSpending+medicareEstimate:spending;
+        spendingCash=(separateMedicare?householdSpending+medicareEstimate:spending)+insurancePremiums;
         const totalRequired = spendingCash + normalTaxEstimate + cashGapNeeded + scheduledEarlyIraTax;
 
         // ── Excess / shortfall_inner ────────────────────────────────────────────────
@@ -3636,7 +3904,7 @@ function runProjection(S, checkIn) {
         const estimateAGIForFundingDraws = (ira1Extra, ira2Extra, preAddl1, preAddl2, secExtra) => {
           const taxableStkGainEst = Math.max(0, secExtra || 0) * stkGainPct;
           const taxableRMDsEst = regularIraCash + pre2020InhDraw + (preAddl1 || 0) + (preAddl2 || 0) + post2020InhDraw + (ira1Extra || 0) + (ira2Extra || 0) + qualDivsForFunding;
-          const agiExSSEst = w2AGIFunding + ptWages + taxableRMDsEst + taxableStkGainEst;
+          const agiExSSEst = w2AGIFunding + ptWages + taxableRMDsEst + taxableStkGainEst + insuranceGain;
           const tSSEst = calcTaxableSS(grossSS, agiExSSEst + grossSS, taxFiling, taxExemptInterest);
           return agiExSSEst + tSSEst;
         };
@@ -3758,7 +4026,7 @@ function runProjection(S, checkIn) {
         const cashInt    = cashInterest;                        // cash interest (always ordinary)
         const qualDivs   = fedTaxableDivInt;                    // federal-taxable dividends & interest
         let taxableRMDs    = regularIraCash + pre2020InhDraw + pre2020InhAddl1_inner + pre2020InhAddl2_inner + post2020InhDraw + ira1Addl + ira2Addl + qualDivs;
-        let agiExSS        = w2AGIFunding + ptWages + taxableRMDs + taxableStkGain; // qualDivs already inside taxableRMDs
+        let agiExSS        = w2AGIFunding + ptWages + taxableRMDs + taxableStkGain + insuranceGain; // qualDivs already inside taxableRMDs
         const tSS0           = calcTaxableSS(grossSS, agiExSS + grossSS, taxFiling, taxExemptInterest);
         let agi              = agiExSS + tSS0;
 
@@ -3911,7 +4179,7 @@ function runProjection(S, checkIn) {
           ira2Addl = ira2Draw_inner;
           taxableStkGain = secDraw_inner * stkGainPct;
           taxableRMDs = regularIraCash + pre2020InhDraw + pre2020InhAddl1_inner + pre2020InhAddl2_inner + post2020InhDraw + ira1Addl + ira2Addl + qualDivs;
-          agiExSS = w2AGIFunding + ptWages + taxableRMDs + taxableStkGain;
+          agiExSS = w2AGIFunding + ptWages + taxableRMDs + taxableStkGain + insuranceGain;
         }
 
         // Final AGI with conversion
@@ -3935,7 +4203,7 @@ function runProjection(S, checkIn) {
         // CA: if no CA entry, default to CA standard (no itemizing for CA)
         const caItemized  = ovDedCA  != null ? parseF(ovDedCA)  : null;
         const fedRes  = calcFedTax(agi, ltcgIncome, taxFiling, taxAge1, taxAge2, taxHasP2, tables, fedItemized, charityCash, dependents);
-        const netInvestmentIncome = Math.max(0, fedTaxableDivInt + taxableStkGain);
+        const netInvestmentIncome = Math.max(0, fedTaxableDivInt + taxableStkGain + insuranceGain);
         const niitRes = calcNIIT(agi, netInvestmentIncome, taxFiling);
         // CA does not tax Social Security, does not tax U.S. Treasury interest, and taxes non-CA muni interest.
         const caAGI   = agi - tSSfinal_inner - treasuryInterest + caTaxableMuniInterest;
@@ -3948,7 +4216,7 @@ function runProjection(S, checkIn) {
         const baselineQualDivsForTax = (S.qualDivsMode||'ordinary')==='qualified' ? taxableSecDivs : 0;
         const baselineLtcgIncome = baselineQualDivsForTax + baselineTaxableStkGain;
         const baselineFedRes = calcFedTax(baselineAGI, baselineLtcgIncome, taxFiling, taxAge1, taxAge2, taxHasP2, tables, fedItemized, charityCash, dependents);
-        const baselineNetInvestmentIncome = Math.max(0, fedTaxableDivInt + baselineTaxableStkGain);
+        const baselineNetInvestmentIncome = Math.max(0, fedTaxableDivInt + baselineTaxableStkGain + insuranceGain);
         const baselineNIIT = calcNIIT(baselineAGI, baselineNetInvestmentIncome, taxFiling).tax;
         const baselineCaAGI = baselineAGI - baselineTSS - treasuryInterest + caTaxableMuniInterest;
         const baselineStTax = calcStateTax(baselineCaAGI, taxFiling, effectiveState, tables, caItemized, {federalAgi:baselineAGI, seniorCount:caSeniorCount, dependentCount}).tax;
@@ -4139,7 +4407,7 @@ function runProjection(S, checkIn) {
     // HSA: growth on start balance, then deposit/withdrawal (matches Excel)
     hsa = Math.max(0, hsa * (1 + gRate) + hsaDep - hsaWith);
 
-    const rawCash = cash + netAtWages + ptWages + grossSS + divs + hsaWith
+    const rawCash = cash + insuranceReceipts + netAtWages + ptWages + grossSS + divs + hsaWith
                   + rmd1 + rmd2 + pre2020InhDraw + pre2020InhAddl + post2020InhDraw + ira1Addl + ira2Addl
                   + secDraw + rothDraw1 + rothDraw2 + rothModeWith1 + rothModeWith2
                   - (spendingCash + fundingTax);
@@ -4160,7 +4428,7 @@ function runProjection(S, checkIn) {
     cashSweep = (cashFloor > 0 && rawCashNetOfExcess > cashSweepLimit)
       ? rawCashNetOfExcess - cashSweepLimit : 0;
     // A surplus from scheduled payments is already deposited in securities above.
-    const cashAfterSweep = fixedIraCash > 0 || hasCashFromRoth ? rawCashNetOfExcess : rawCash;
+    const cashAfterSweep = fixedIraCash > 0 || hasCashFromRoth || insuranceReceipts > 0 ? rawCashNetOfExcess : rawCash;
     cash = Math.max(0, cashFloor > 0 ? Math.min(cashSweepLimit, cashAfterSweep) : cashAfterSweep);
     if (hasCashFromRoth) cashFromRoth = Math.min(cash, cashFromRoth);
     if (cashSweep > 0) sec = Math.max(0, sec + cashSweep);
@@ -4190,6 +4458,7 @@ function runProjection(S, checkIn) {
 
     rows.push({
       yr, age1, age2,
+      ...(insurance ? {...insurance, insuranceBudgetReduction, spendingBeforeInsurance, spendingCash, householdSpending} : {}),
       cashDraw,
       ...(rothCashTransfers.size ? {rothCashRequested1, rothCashRequested2, rothCashPaid1, rothCashPaid2,
         rothCashCarried:cashFromRoth} : {}),
@@ -4218,8 +4487,8 @@ function runProjection(S, checkIn) {
       // Spending / cash
       spending, spendWithTax: spendingCash + fundingTax, cashFloor, cashGapNeeded, totalRequired: spendingCash + fundingTax + cashGapNeeded,
       ...(separateMedicare?{medicareFundingMode:'separate',householdSpending,spendingCash,
-        medicareFunded:spendingCash-householdSpending,
-        medicareFundingUnresolved:Math.abs(spendingCash-householdSpending-medicareBase-irmaaTx)>0.005}:{}),
+        medicareFunded:spendingCash-householdSpending-insurancePremiums,
+        medicareFundingUnresolved:Math.abs(spendingCash-householdSpending-insurancePremiums-medicareBase-irmaaTx)>0.005}:{}),
       excessFunds, cashSweep, shortfall, unfunded:unfunded+rothConvTaxFundingShortfall, fundingChoice, fundingOrder,
       restrictedSec, restrictedIra1, restrictedIra2, restrictedRoth1, restrictedRoth2, restrictedHsa,
       restrictedTotal:restrictedSec+restrictedIra1+restrictedIra2+restrictedRoth1+restrictedRoth2+restrictedHsa,
@@ -5083,11 +5352,12 @@ function openRestrictedInvestmentsEditor(editId,defaultAccountKey){
   const list=restrictedInvestmentLots(S).map(lot=>'<div class="bucket-fixed-lot" style="cursor:default"><div class="bucket-fixed-lot-title">'+setupEsc(lot.description||'Restricted investment')+'</div><div class="bucket-fixed-lot-meta">'+setupEsc(restrictedInvestmentAccountLabel(lot.accountKey))+' · '+f$(lot.value,true)+' · Available '+setupEsc(bucketFundingDateText(lot.availableDate)||'date needed')+'</div><div class="setup-mini-actions" style="margin-top:6px"><button type="button" class="btn btn-light btn-sm" onclick="openRestrictedInvestmentsEditor(&quot;'+setupEsc(lot.id)+'&quot;)">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteRestrictedInvestment(&quot;'+setupEsc(lot.id)+'&quot;)">Delete</button></div></div>').join('');
   const html='<div id="restricted-investments-modal" class="bucket-modal-backdrop" onclick="if(event.target===this)closeRestrictedInvestmentsEditor()"><div class="bucket-modal" role="dialog" aria-modal="true"><div class="bucket-modal-head"><div><h3>Restricted Until Maturity</h3><div class="bucket-impl-sub">Optional. These values are already included in the account balances and are not added again.</div></div><button type="button" class="btn btn-light btn-sm" onclick="closeRestrictedInvestmentsEditor()">Close</button></div>'+
     (list?'<div class="bucket-fixed-list" style="margin-bottom:14px">'+list+'</div>':'')+
-    '<input type="hidden" id="ri-id" value="'+setupEsc(current.id||'')+'"><div class="bucket-form-grid"><div class="field"><label>Account</label><select id="ri-account">'+restrictedInvestmentAccountOptions(current.accountKey)+'</select></div><div class="field span2"><label>Description</label><input id="ri-description" value="'+setupEsc(current.description||'')+'" placeholder="e.g., Fixed annuity batch 1"></div><div class="field"><label>Restricted Value</label><input id="ri-value" type="number" min="0" step="0.01" value="'+setupEsc(current.value||'')+'"></div><div class="field"><label>Maturity / Availability Date</label><input id="ri-date" type="date" value="'+setupEsc(current.availableDate||'')+'"></div></div><div class="bucket-impl-sub" style="margin-top:8px">A maturity during a calendar year becomes available for funding at the start of the following year. A January 1 date is available that year.</div><div id="ri-warning" class="bucket-impl-warning"></div><div class="bucket-modal-actions"><button type="button" class="btn btn-light" onclick="closeRestrictedInvestmentsEditor()">Cancel</button><button type="button" class="btn btn-light" onclick="saveRestrictedInvestment(true)">Save &amp; Add Another</button><button type="button" class="btn btn-dark" onclick="saveRestrictedInvestment()">Save Restriction</button></div></div></div>';
+    '<input type="hidden" id="ri-id" value="'+setupEsc(current.id||'')+'"><div class="bucket-form-grid"><div class="field"><label>Account</label><select id="ri-account">'+restrictedInvestmentAccountOptions(current.accountKey)+'</select></div><div class="field span2"><label>Description</label><input id="ri-description" value="'+setupEsc(current.description||'')+'" placeholder="e.g., Fixed annuity batch 1"></div><div class="field"><label>Restricted Value</label><input id="ri-value" type="number" min="0" step="0.01" value="'+setupEsc(current.value||'')+'"></div><div class="field"><label>Maturity / Availability Date</label><input id="ri-date" type="date" min="1900-01-01" max="2200-12-31" value="'+setupEsc(current.availableDate||'')+'"></div></div><div class="bucket-impl-sub" style="margin-top:8px">A maturity during a calendar year becomes available for funding at the start of the following year. A January 1 date is available that year.</div><div id="ri-warning" class="bucket-impl-warning"></div><div class="bucket-modal-actions"><button type="button" class="btn btn-light" onclick="closeRestrictedInvestmentsEditor()">Cancel</button><button type="button" class="btn btn-light" onclick="saveRestrictedInvestment(true)">Save &amp; Add Another</button><button type="button" class="btn btn-dark" onclick="saveRestrictedInvestment()">Save Restriction</button></div></div></div>';
   document.body.insertAdjacentHTML('beforeend',html);
 }
 function closeRestrictedInvestmentsEditor(){const el=document.getElementById('restricted-investments-modal');if(el)el.remove();}
 function saveRestrictedInvestment(addAnother){
+  if(!liValidateDialogDate('ri-date','ri-warning',false))return;
   const id=(document.getElementById('ri-id')||{}).value||bucketFundingId('restricted'),accountKey=document.getElementById('ri-account').value,description=document.getElementById('ri-description').value.trim(),value=Math.max(0,parseFloat(document.getElementById('ri-value').value)||0),availableDate=document.getElementById('ri-date').value;
   if(!description||value<=0||!availableDate){document.getElementById('ri-warning').textContent='Enter a description, restricted value, and maturity or availability date.';return;}
   if(!Array.isArray(S.restrictedInvestments))S.restrictedInvestments=[];
@@ -5194,7 +5464,7 @@ function openBucketFundingEditor(accountKey, year, holdingId, stage){
     '<div class="field"><label>Account to Fund</label><select id="bf-plan-account" onchange="bucketFundingRefreshAllAllocations(true)">'+bucketFundingAccountOptions(plan,h.accountKey||'')+'</select></div>'+
     '<div class="field"><label>Funding Vehicle</label><select id="bf-vehicle" onchange="bucketFundingUpdateVehicleFields()">'+vehicleTypes.map(v=>'<option '+(h.vehicleType===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
     '<div class="field span2"><label>Name or Description</label><input id="bf-security" value="'+setupEsc(h.security||'')+'" placeholder="e.g., FZDXX or 2028 Treasury"></div>'+
-    '<div id="bf-fixed-fields" class="span3 bucket-form-grid"><div class="field"><label>Purchase Date <span style="font-weight:400">(optional)</span></label><input id="bf-purchase-date" type="date" value="'+setupEsc(h.purchaseDate||'')+'"></div><div class="field"><label>Maturity / Availability Date</label><input id="bf-availability-date" type="date" value="'+setupEsc(h.availabilityDate||'')+'"></div><div class="field"><label>Face / Maturity Value</label><input id="bf-face" type="number" min="0" step="0.01" value="'+setupEsc(h.faceValue||'')+'"></div></div>'+
+    '<div id="bf-fixed-fields" class="span3 bucket-form-grid"><div class="field"><label>Purchase Date <span style="font-weight:400">(optional)</span></label><input id="bf-purchase-date" type="date" min="1900-01-01" max="2200-12-31" value="'+setupEsc(h.purchaseDate||'')+'"></div><div class="field"><label>Maturity / Availability Date</label><input id="bf-availability-date" type="date" min="1900-01-01" max="2200-12-31" value="'+setupEsc(h.availabilityDate||'')+'"></div><div class="field"><label>Face / Maturity Value</label><input id="bf-face" type="number" min="0" step="0.01" value="'+setupEsc(h.faceValue||'')+'"></div></div>'+
     '<input id="bf-symbol" type="hidden" value="'+setupEsc(h.symbol||'')+'"><input id="bf-cost" type="hidden" value="'+setupEsc(h.purchaseCost||'')+'">'+
     '<input id="bf-value" type="hidden" value="'+setupEsc(h.fundingValue||'')+'"><input id="bf-account" type="hidden" value=""><input id="bf-lifecycle" type="hidden" value="funded"><input id="bf-counts" type="hidden" value="yes">'+
     '<div class="field span3"><label>Notes</label><textarea id="bf-notes" rows="2">'+setupEsc(h.notes||'')+'</textarea></div>'+
@@ -5216,6 +5486,7 @@ function bucketFundingAddAllocation(){
 }
 function bucketFundingRemoveAllocation(button){const row=button.closest('[data-bucket-allocation]');if(row)row.remove();}
 function bucketFundingSaveHolding(){
+  if(!liValidateDialogDate('bf-purchase-date','bf-form-warning',true)||!liValidateDialogDate('bf-availability-date','bf-form-warning',true))return;
   const val=id=>document.getElementById(id).value, num=id=>{const n=parseFloat(val(id));return isNaN(n)?'':n;};
   const accountKey=val('bf-plan-account');
   if(!accountKey){document.getElementById('bf-form-warning').textContent='Choose the IRA, HSA, taxable, or other account this holding funds.';return;}
@@ -6008,6 +6279,7 @@ async function initGitHubLoad() {
 }
 
 function applyMigrations(merged) {
+  if (merged.lifeInsurance && typeof merged.lifeInsurance === "object") merged.lifeInsurance = {...merged.lifeInsurance, enabled:merged.lifeInsurance.enabled===true, policies:liPolicies(merged)};
   merged.medicareFundingMode=medicareFundingMode(merged);
   merged.ovMedicareFunding=(Array.isArray(merged.ovMedicareFunding)?merged.ovMedicareFunding:[])
     .filter(row=>row && ['included','separate'].includes(row.mode)).map(row=>({...row}));
@@ -7165,11 +7437,14 @@ function renderSummaryTable(){
     ]},
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Spending\nBudget'},
-      ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'},{f:'spendingCash',h:'Spending\nCash Total'}]:[]),
+      ...(proj.some(r=>(r.insurancePremiumsAdded||0)>.49) ? [{f:'insurancePremiumsAdded',h:'Ins. Prem.\nAdded'}] : []),
+      ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'}]:[]),
+      ...(proj.some(r=>r.medicareFundingMode==='separate'||(r.insurancePremiumsAdded||0)>.49)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
       {f:'actualTax',     h:'Funded Tax',   warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',    warn:true},
       {f:'totalRequired', h:'Total\nRequired', bold:true},
     ]},
+    ...(proj.some(r=>(r.insuranceDeathBenefit||0)>.49||(r.insuranceSurrender||0)>.49||r.insuranceSurrenderPending) ? [{label:'INSURANCE',bg:'#173b41',tc:'#8ed8d1',cols:[{f:'insuranceDeathBenefit',h:'Death\nBenefit'},{f:'insuranceSurrender',h:'Surrender'}]}] : []),
     { label:'FUNDING', bg:'#1a1a3a', tc:'#8080e0', cols:[
       {f:'totalFunding',  h:'Total\nFunded',   bold:true},
       {f:'excessFunds',   h:'Excess\u2192\nSec', green:true},
@@ -7212,6 +7487,7 @@ function renderSummaryTable(){
   ];
 
   const hasSummaryColumnData = (field) => proj.some(r => {
+    if(field==='insuranceSurrender' && r.insuranceSurrenderPending)return true;
     if (field === 'rothConvNet') return (r.rothConvTaxWithheld||0) > 0.49;
     if (field === 'rmdTotal') return Math.abs((r.rmd1||0)+(r.rmd2||0)+(r.pre2020InhDraw||0)+(r.post2020InhRMD||0)) > 0.49;
     if (field === 'iraTotal') return Math.abs((r.ira1Addl||0)+(r.ira2Addl||0)) > 0.49;
@@ -7278,7 +7554,7 @@ function renderSummaryTable(){
     const cashDraw      = r.cashDraw || 0;
     const fundingWages   = (r.atWages||0) + (r.ptWages||0);
     const afterTransfer = balancesAfterRothCashTransfer(r);
-    const derived = {
+    const derived = {insuranceSurrender:liSurrenderDisplay(r),
       spendingCash:r.spendingCash??r.spending, rmdTotal, iraTotal, inhDrawTotal, rothDrawTotal, cashDraw,
       actualTax, iraSOY, rothSOY, startAllInh, sowNetWorth, sowNetWorthToday, fundingWages,
       rothCashPaid:(r.rothCashPaid1 || 0) + (r.rothCashPaid2 || 0),
@@ -7472,6 +7748,8 @@ function renderCF(){
   const fixedIraOwners = [1,2].filter(owner => scheduledRows.some(row => row['scheduledIraRequested'+owner] > 0));
   const rothCashOwners = [1,2].filter(owner => proj.some(row => row['rothCashRequested'+owner] > 0));
   renderCashFlowPlanningSummary(acaRows, scheduledRows);
+  const insuranceRoot = document.getElementById("cf-insurance-summary");
+  if (insuranceRoot) insuranceRoot.innerHTML=liCashFlowNotice(S,proj);
 
   // Scrollable column groups
   let groups = [
@@ -7510,11 +7788,14 @@ function renderCF(){
     ]},
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Spending\nBudget'},
-      ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'},{f:'spendingCash',h:'Spending\nCash Total'}]:[]),
+      ...(proj.some(r=>(r.insurancePremiumsAdded||0)>.49) ? [{f:'insurancePremiumsAdded',h:'Ins. Prem.\nAdded'}] : []),
+      ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'}]:[]),
+      ...(proj.some(r=>r.medicareFundingMode==='separate'||(r.insurancePremiumsAdded||0)>.49)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
       {f:'actualTax',     h:'Funded\nTax',        warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',         warn:true},
       {f:'totalRequired', h:'Total\nRequired',   bold:true},
     ]},
+    ...(proj.some(r=>(r.insuranceDeathBenefit||0)>.49||(r.insuranceSurrender||0)>.49||r.insuranceSurrenderPending) ? [{label:'INSURANCE',bg:'#173b41',tc:'#8ed8d1',cols:[{f:'insuranceDeathBenefit',h:'Death\nBenefit'},{f:'insuranceSurrender',h:'Surrender'}]}] : []),
     { label:'FUNDING', bg:'#1a1a3a', tc:'#8080e0', cols:[
       {f:'totalFunding',  h:'Total\nFunded',       bold:true},
       {f:'excessFunds',   h:'Excess Income\n→ Securities', green:true},
@@ -7543,6 +7824,7 @@ function renderCF(){
       {f:'caTaxableMuniInterest', h:'CA Taxable\nMuni Int'},
       {f:'taxableStkGain',h:'Taxable\nStk Sales'},
       {f:'taxableSS',     h:'Taxable\nSoc Sec'},
+      ...(proj.some(r=>(r.insuranceGain||0)>.49)?[{f:'insuranceGain',h:'Ins.\nGain'}]:[]),
     ]},
     { label:'TAX', bg:'#3a1a1a', tc:'#e08080', cols:[
       {f:'taxFiling', h:'Filing'},
@@ -7592,6 +7874,7 @@ function renderCF(){
   const hasBondIncomeDetail = proj.some(r => Math.abs(r.treasuryInterest||0) > 0.49 || Math.abs(r.caMuniInterest||0) > 0.49 || Math.abs(r.otherMuniInterest||0) > 0.49);
   const hasBondBalanceDetail = proj.some(r => Math.abs(r.startSecTreasuryBal||0) > 0.49 || Math.abs(r.startSecCAMuniBal||0) > 0.49 || Math.abs(r.startSecOtherMuniBal||0) > 0.49);
   const hideWhenEmptyCols = new Set([
+    'insuranceDeathBenefit','insuranceSurrender','insuranceGain','insurancePremiumsAdded','insurancePremiumsIncluded','insuranceBudgetReduction',
     'atWages','ptWages','grossSS1','grossSS2','rmd1','rmd2','divs',
     'cashDraw','ira1Addl','ira2Addl','stkSales','rothDraw1','rothDraw2','hsaWith',
     'cashGapNeeded',
@@ -7604,6 +7887,7 @@ function renderCF(){
     'startSecTaxableBal','startSecTreasuryBal','startSecCAMuniBal','startSecOtherMuniBal','startHSA','startPre2020Inh','startPost2020Inh'
   ]);
   const hasColumnData = (field) => proj.some(r => {
+    if(field==='insuranceSurrender' && r.insuranceSurrenderPending)return true;
     if (field === 'startPre2020Inh') return (r.startPre2020Inh1||0)+(r.startPre2020Inh2||0) > 0;
     if (field === 'startPost2020Inh') return (r.startPost2020Inh||0) > 0;
     if (field === 'blended') return Math.abs(r.ltcg||0) > 0.49 || Math.abs(r.qualDivsForTax||0) > 0.49 || Math.abs(r.taxableStkGain||0) > 0.49;
@@ -7711,7 +7995,7 @@ function renderCF(){
     const fundingWages = (r.atWages||0) + (r.ptWages||0); // cash received (for MANDATORY FUNDING section)
     const aca = acaRows[ri];
     const difference = aca ? Math.round(aca.difference * 100) / 100 : null;
-    const derived = {spendingCash:r.spendingCash??r.spending,taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
+    const derived = {insuranceSurrender:liSurrenderDisplay(r),spendingCash:r.spendingCash??r.spending,taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
       ...balancesAfterRothCashTransfer(r),
       acaHousehold:showAcaTargets ? acaHouseholdLabel(r) : null,
       acaMagi:aca ? f$(aca.magi) : null,
@@ -8094,7 +8378,7 @@ function renderYD(){
   const caTaxableMuniInterest = r.caTaxableMuniInterest || 0;
   const agiStkGain = r.taxableStkGain || 0;
   const agiTaxableSS = r.tSS || 0;
-  const agiPartsTotal = agiWages + agiIRADraws + agiRothConv + agiDivInt + agiStkGain + agiTaxableSS;
+  const agiPartsTotal = agiWages + agiIRADraws + agiRothConv + agiDivInt + agiStkGain + agiTaxableSS + (r.insuranceGain||0);
   const agiResidual = (r.agi || 0) - agiPartsTotal;
   const autoFunding = (r.mandatoryFunding||0) + (r.hsaWith||0);
   const discretionaryIra1 = (r.ira1Addl || 0) - (r.fixedIra1 || 0);
@@ -8113,6 +8397,7 @@ function renderYD(){
     ['Taxable Wages & Self-Employ', agiWages],
     ['Taxable Stock Sale Gains', agiStkGain],
     ['Taxable Social Security', agiTaxableSS],
+    ...(r.insuranceDetails ? [['Insurance Surrender Gain',r.insuranceGain||0]] : []),
   ].filter(([,v]) => Math.abs(v||0) > 1).sort((a,b) => Math.abs(b[1])-Math.abs(a[1]));
   const agiDriverRows = agiDrivers.map(([label,val],idx) => dr((idx+1)+'. '+label, f$(val))).join('');
   const agiAlertLines = [
@@ -8134,6 +8419,7 @@ function renderYD(){
     seedYear:bucketSeedYear
   }) : '';
   document.getElementById('yd-grid').innerHTML=`
+    ${r.insuranceDetails?liSummaryHtml(S,[r]):''}
     <div class="yd-panel">
       <div class="sh">Funding Sources</div>
       <div class="sh" style="font-size:8px;color:#a07830;border:none;margin-bottom:4px;margin-top:-8px">STEP 1 — AUTOMATIC INFLOWS</div>
@@ -8150,6 +8436,8 @@ function renderYD(){
       ${r.post2020InhRMD>0?dr('Post-2020 Inh IRA Required RMD',f$(r.post2020InhRMD)):''}
       ${r.post2020InhExtra>0?dr('Post-2020 Inh IRA Draw',f$(r.post2020InhExtra)):''}
 
+      ${r.insuranceDeathBenefit>0?dr('Life insurance death benefit',f$(r.insuranceDeathBenefit)):''}
+      ${r.insuranceSurrender>0?dr('Policy surrender proceeds',f$(r.insuranceSurrender)):''}
       ${dr('Dividends & Interest',f$(r.divs))}
       ${r.fedTaxableDivInt>0?dr('Fed Taxable Div/Int',f$(r.fedTaxableDivInt)):''}
       ${r.treasuryInterest>0?dr('U.S. Treasury Interest',f$(r.treasuryInterest)):''}
@@ -8174,6 +8462,9 @@ function renderYD(){
     <div class="yd-panel">
       <div class="sh">Spending &amp; Cash</div>
       ${dr('Spending Budget',f$(r.spending))}
+      ${r.insuranceBudgetReduction>0?dr('Premiums removed from budget',f$(r.insuranceBudgetReduction)):''}
+      ${r.insurancePremiumsIncluded>0?dr('Insurance premiums (already in budget)',f$(r.insurancePremiumsIncluded)):''}
+      ${r.insurancePremiumsAdded>0?dr('Insurance premiums added',f$(r.insurancePremiumsAdded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
       ${dr('Medicare included in spending?',r.medicareFundingMode==='separate'?'No':'Yes')}
       ${r.medicareFundingMode==='separate'?dr('Medicare funded separately',f$(r.medicareFunded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
       ${dr('Income Tax'+(r.taxOvrActive?' (✦ override active)':''),f$(r.incomeTax))}
@@ -8196,6 +8487,9 @@ function renderYD(){
       ${(r.restrictedRmdWarning1||r.restrictedRmdWarning2)?'<div style="font-size:10px;line-height:1.5;color:#8b0000;background:#fff0f0;border-left:3px solid #8b0000;padding:5px 8px;margin-top:6px">Restricted IRA value leaves insufficient accessible funds for the modeled RMD. Review the restriction, contract distribution options, or other IRA liquidity.</div>':''}
       <div class="sh">Tax Funding Loop</div>
       ${dr('Spending Budget',f$(r.spending))}
+      ${r.insuranceBudgetReduction>0?dr('Premiums removed from budget',f$(r.insuranceBudgetReduction)):''}
+      ${r.insurancePremiumsIncluded>0?dr('Insurance premiums (already in budget)',f$(r.insurancePremiumsIncluded)):''}
+      ${r.insurancePremiumsAdded>0?dr('Insurance premiums added',f$(r.insurancePremiumsAdded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
       ${dr('Medicare included in spending?',r.medicareFundingMode==='separate'?'No':'Yes')}
       ${r.medicareFundingMode==='separate'?dr('Medicare funded separately',f$(r.medicareFunded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
       ${dr('Funded Tax',f$(fundingTax))}
@@ -10258,6 +10552,7 @@ function buildReportPayload(){
     spendInfl: S.spendInfl, ssCola: S.ssCola, wageGrowth: S.wageGrowth,
     bracketInfl: S.bracketInfl, irmaaInfl: S.irmaaInfl, medicareCostInfl: S.medicareCostInfl ?? S.irmaaInfl,
     medicareFundingMode:medicareFundingMode(S),
+    ...(S.lifeInsurance?.enabled ? {lifeInsurance:JSON.parse(JSON.stringify(S.lifeInsurance))}:{}),
     stkGainPct: S.stkGainPct, cashFloor: S.cashFloor,
     bucketShortYears:S.bucketShortYears, bucketIntermediateYears:S.bucketIntermediateYears, bucketPlanYear:S.bucketPlanYear||0, bucketSeedYear:S.bucketSeedYear||0, bucketReportYears:S.bucketReportYears != null ? S.bucketReportYears : 3, bucketPolicies:S.bucketPolicies||{},
     fundingOrder: normalizeFundingOrder(S.fundingOrder1||'SEC', S.fundingOrder2||'IRA', S.fundingOrder3||'ROTH'),
@@ -10317,6 +10612,7 @@ function buildReportPayload(){
     } : {}),
     stkSales:r.stkSales||0,
     spending:r.spending||0, totalFunding:r.totalFunding||0,
+    ...(r.insuranceDetails ? {insurancePremiums:r.insurancePremiums,insurancePremiumsAdded:r.insurancePremiumsAdded,insurancePremiumsIncluded:r.insurancePremiumsIncluded,insuranceBudgetReduction:r.insuranceBudgetReduction,spendingBeforeInsurance:r.spendingBeforeInsurance,insuranceDeathBenefit:r.insuranceDeathBenefit,insuranceSurrender:r.insuranceSurrender,insuranceSurrenderPending:r.insuranceSurrenderPending,insurancePendingSurrenders:r.insurancePendingSurrenders,insurancePlanningEstimate:r.insurancePlanningEstimate,insurancePlanningNotes:r.insurancePlanningNotes,insuranceTaxBasisNotes:r.insuranceTaxBasisNotes,insuranceGain:r.insuranceGain,insuranceIncomplete:r.insuranceIncomplete,insuranceWarnings:r.insuranceWarnings,insuranceDetails:r.insuranceDetails,spendingCash:r.spendingCash}:{}),
     ...(r.medicareFundingMode==='separate'?{medicareFundingMode:r.medicareFundingMode,
       medicareFunded:r.medicareFunded,householdSpending:r.householdSpending,spendingCash:r.spendingCash,
       medicareFundingUnresolved:r.medicareFundingUnresolved}:{}),
@@ -11268,6 +11564,7 @@ function generateReport(){
     <div><table><thead><tr>${th('Tax & Funding Setting')}<th class="r">Value</th></tr></thead><tbody>${rightRates}</tbody></table>${rothRatesHtml}</div>
   </div>
   ${survivorHtml}
+  ${S.lifeInsurance?.enabled ? '<h2>Life Insurance</h2>'+liSummaryHtml(S,proj)+liReportTable(proj) : ''}
   ${restrictedHtml}
 
   ${(()=>{
@@ -11620,7 +11917,8 @@ function importJSON(e){
 function exportCSV(){
   if(!proj.length)return;
   const keys=[...new Set(proj.flatMap(row=>Object.keys(row)))];
-  const csv=[keys.join(','),...proj.map(r=>keys.map(k=>r[k]??0).join(','))].join('\n');
+  const csvCell=v=>{const t=typeof v==='object'?JSON.stringify(v):String(v??0);return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+  const csv=[keys.join(','),...proj.map(r=>keys.map(k=>csvCell(r[k]??0)).join(','))].join('\n');
   const blob=new Blob([csv],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=exportFileName('finance_projection','csv');a.click();
@@ -13586,6 +13884,7 @@ let advancedMode = false;
 
 const SETUP_STEPS = [
   {id:'household', title:'Household', copy:'Start with the people, filing setup, and plan timeline. The app uses this to calculate ages, tax filing, RMD timing, Social Security, and Medicare logic.'},
+  {id:'insurance', title:'Life Insurance', copy:'Optional policies: premiums, coverage, annual insurer values, and surrender choices.'},
   {id:'survivor', title:'Survivor Plan', copy:'Default is simple: both people live through the plan end. Use this only when you want to test what changes after one spouse dies.'},
   {id:'assumptions', title:'Assumptions', copy:'These are plain-English defaults for growth, inflation, taxes, and account draw order. Strategy Builder can override most of them for specific years.'},
   {id:'balances', title:'Opening Year', copy:'Enter the account balances and spending base at the start of the first plan year. Use zero or blank only for accounts that do not exist.'},
@@ -13976,6 +14275,11 @@ function setupReadiness(){
   add(S.growthRate != null && S.spendInfl != null ? 'done' : 'warn', 'Core assumptions', 'Growth, inflation, dividend, and cash interest assumptions are using defaults unless you change them.', 'Open Assumptions', 'interview-assumptions');
   const overrideCount = ['ovSpending','ovMedicareFunding','ovIRMAA','ovIncomeLevel','ovAcaIncomeTarget','ovFixedIraWithdrawals','ovRothCashTransfers','ovTaxFill','ovRothSource','ovRothTaxFunding','ovGrowth','ovIncomeRates','ovStkGainPct','ovWageGrowth','ovSSStress','ovInflation','ovFundingOrder','ovCashFloor','ovHSADeposit','ovStateTax','ovDeductions','ovQcd'].reduce((n,k)=>n+((S[k]||[]).length),0);
   add(overrideCount ? 'done' : 'warn', 'Future strategies', overrideCount ? overrideCount+' strategy/override row(s) are active.' : 'No future changes are active yet. Add only the life events you actually want to model.', 'Strategy builder', 'strategy');
+  if(S.lifeInsurance?.enabled){
+    const insuranceRows=Array.from(liBuildSchedule(S).values());
+    const warnings=[...new Set(insuranceRows.flatMap(r=>r.insuranceWarnings||[]))];
+    add(warnings.length?'warn':'done','Life insurance',warnings.length?warnings.join(' '):'Policy premiums, coverage and events are included. Review insurer assumptions and final-year payments.','Open Life Insurance','interview-insurance');
+  }
   const done = items.filter(i => i.status === 'done').length;
   const missing = items.filter(i => i.status === 'missing').length;
   const warn = items.filter(i => i.status === 'warn').length;
@@ -14149,10 +14453,8 @@ function renderSetupHouseholdBirth(owner, name) {
   const dateId = 'setup-household-birth-date-' + owner;
   return '<div>' + yearField + '<div class="setup-field" style="margin-top:8px">' +
     '<label for="' + dateId + '">' + setupEsc(name + ' Full Birth Date (optional)') + '</label>' +
-    '<input type="date" id="' + dateId + '" value="' + setupEsc(birthDate) +
-      '" aria-describedby="' + dateId + '-note" data-owner="' + owner +
-      '" onchange="setupSetHouseholdBirthDate(this.dataset.owner,this.value)">' +
-    '<div id="' + dateId + '-note" class="setup-field-note">A full date fills Birth Year and prefills SEPP setup. Clear the date to use just the birth year.</div></div></div>';
+    liDateControl(dateId,birthDate,'birth',owner,'birthDate'+owner) +
+    '<div id="' + dateId + '-note" class="setup-field-note">A full date fills Birth Year and prefills SEPP setup. Clear the date to use just the birth year. Saved when you leave the field or press Enter.</div></div></div>';
 }
 
 function renderSetupHouseholdStep(){
@@ -14235,10 +14537,326 @@ function renderSetupBalancesStep(){
   ].join('');
 }
 
+// Life insurance controls use the existing setup persistence and projection pipeline.
+function liMoney(n){return n==null?'Missing':'$'+Math.round(n).toLocaleString('en-US');}
+const LI_DATE_KEYS=['coverageStart','coverageEndCurrent','coverageEndGuaranteed','stopEndCurrent','stopEndGuaranteed','valueDate','taxBasisDate'];
+function liDateError(el,message){
+  if(typeof el.setCustomValidity==='function')el.setCustomValidity(message);
+  if(typeof el.setAttribute==='function')el.setAttribute('aria-invalid',message?'true':'false');
+  const note=document.getElementById(el.id+'-error');if(note)note.textContent=message;
+}
+function liDateDraft(el){
+  // Native segmented date inputs may emit change after a single year digit.
+  // Draft edits must not write state, rebuild the form, or move the caret.
+  liDateError(el,'');
+}
+function liCommitDate(el){
+  const value=String(el.value||''),scope=el.dataset.liDateScope;
+  if(el.validity?.badInput || (value && !liDate(value))){
+    liDateError(el,'Date not saved. Enter a complete date with a four-digit year from 1900 to 2200.');
+    return false;
+  }
+  liDateError(el,'');
+  if(scope==='policy'){
+    const index=Number(el.dataset.liDateIndex),key=el.dataset.liDateKey,p=liPolicies(S)[index];
+    if(!p||!LI_DATE_KEYS.includes(key))return false;
+    if(String(p[key]||'')!==value)liEdit(index,key,value);
+  }else if(scope==='global'){
+    if(!S.lifeInsurance)return false;
+    if(String(S.lifeInsurance.deathDate||'')!==value){S.lifeInsurance.deathDate=value;liRefresh();}
+  }else if(scope==='birth'){
+    const owner=el.dataset.owner;
+    if(!['1','2'].includes(owner))return false;
+    if(String(S['birthDate'+owner]||'')!==value)setupSetHouseholdBirthDate(owner,value);
+  }else return false;
+  return true;
+}
+function liDateControl(id,value,scope,index,key){
+  const invalid=!!value&&!liDate(value);
+  return '<input id="'+setupEsc(id)+'" type="date" min="1900-01-01" max="2200-12-31" value="'+setupEsc(value||'')+'" aria-describedby="'+setupEsc(id)+'-error" aria-invalid="'+invalid+'" data-li-date-scope="'+scope+'" data-li-date-index="'+index+'" data-li-date-key="'+setupEsc(key||'')+'"'+(scope==='birth'?' data-owner="'+index+'"':'')+' oninput="liDateDraft(this)" onblur="liCommitDate(this)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();liCommitDate(this)}">'+
+    '<div id="'+setupEsc(id)+'-error" class="setup-field-note" role="status" aria-live="polite">'+(invalid?'Re-enter this date with a four-digit year from 1900 to 2200.':'')+'</div>';
+}
+function liValidateDialogDate(id,warningId,optional){
+  const el=document.getElementById(id);if(!el)return false;
+  const valid=!el.validity?.badInput && ((!el.value&&optional)||!!liDate(el.value));
+  if(typeof el.setCustomValidity==='function')el.setCustomValidity(valid?'':'Enter a complete date with a year from 1900 to 2200.');
+  if(!valid){
+    const warning=document.getElementById(warningId);if(warning)warning.textContent='Enter a complete, valid date with a four-digit year from 1900 to 2200.';
+    if(typeof el.reportValidity==='function')el.reportValidity();
+  }
+  return valid;
+}
+function liRefresh(){
+  const sections=Array.from(document.querySelectorAll('details[data-life-section]')).map(el=>({id:el.id,open:el.open}));
+  const y=window.scrollY||0;setupAfterChange(true);
+  sections.forEach(section=>{const el=document.getElementById(section.id);if(el)el.open=section.open;});
+  if(typeof window.scrollTo==='function')window.scrollTo(0,y);
+}
+function liEdit(index,key,value){
+  const policies=liPolicies(S), p=policies[index];if(!p)return false;
+  if(LI_YEAR_KEYS.includes(key)&&value!==''&&liYear(value)===null){alert('Enter a whole four-digit year from 1900 to 2200.');return false;}
+  if(LI_DATE_KEYS.includes(key)&&value&&!liDate(value)){alert('Enter a complete date with a year from 1900 to 2200.');return;}
+  const numeric=['premium','premiumStartYear','premiumSeparateStartYear','deathBenefit','spousePct','stopYear','stopDelay','stopIllustrationYear','surrenderYear','surrenderDelay','value','creditRate','fees','insuranceCost','costGrowth','planningCreditRate','planningCostGrowth','planningCapPct','taxBasisAmount','taxBasisRemainingPremiums'];
+  if(numeric.includes(key)&&value!==''&&liNumber(value)===null){alert('Enter a nonnegative amount.');return;}
+  if(['spousePct','creditRate','costGrowth','planningCreditRate','planningCostGrowth','planningCapPct'].includes(key)&&Number(value)>100){alert('Enter a percentage from 0 to 100.');return;}
+  if(['premium','premiumStartYear','premiumOverrides'].includes(key) &&
+      liPremiumSignature(p)!==liPremiumSignature({...p,[key]:value}) &&
+      (p.valuesNeedReview||p.annualValues.length||['coverageEndCurrent','coverageEndGuaranteed','stopEndCurrent','stopEndGuaranteed'].some(k=>String(p[k]||'').trim())))p.valuesNeedReview=true;
+  if(key==='estimateEnabled')value=value===true||value==='true';
+  if(key==='type'&&value==='term')p.surrenderMode='none';
+  p[key]=value;S.lifeInsurance.policies=policies;liRefresh();return true;
+}
+function liToggle(value){
+  S.lifeInsurance=Object.assign({policies:[]},S.lifeInsurance,{enabled:value==='true'});liRefresh();
+}
+function liAdd(){
+  S.lifeInsurance=Object.assign({enabled:true,policies:[]},S.lifeInsurance,{enabled:true});
+  const policies=liPolicies(S), year=Number(S.startYear)||2026;
+  const p=liPolicy({id:'life-'+Date.now()+'-'+policies.length,premiumStartYear:year,premiumSeparateStartYear:Math.max(year,new Date().getFullYear()+1)},policies.length);
+  policies.push(p);S.lifeInsurance.policies=policies;liRefresh();
+}
+function liRemove(index){if(!confirm('Remove this policy from the plan?'))return;S.lifeInsurance.policies=liPolicies(S).filter((p,i)=>i!==index);liRefresh();}
+function liInput(i,p,key,label,type='number',note=''){
+  if(type==='date')return setupField(label,liDateControl('life-field-'+i+'-'+key,p[key],'policy',i,key),note+' Saved when you leave this field or press Enter.');
+  const isYear=LI_YEAR_KEYS.includes(key);
+  const bounds=type==='number'?(isYear?' min="1900" max="2200" step="1"':' min="0" step="any"'):'';
+  const commit="liEdit("+i+",'"+key+"',this.value)";
+  const change=isYear?"if(!"+commit+")this.value=liPolicies(S)["+i+"]["+JSON.stringify(key)+"]??''":commit;
+  return setupField(label,'<input id="life-field-'+i+'-'+key+'" aria-label="'+setupEsc(label)+'" type="'+type+'" value="'+setupEsc(p[key]??'')+'"'+bounds+' onchange="'+setupEsc(change)+'">',note);
+
+}
+function liSelect(i,p,key,label,options,note=''){
+  return setupField(label,'<select aria-label="'+setupEsc(label)+'" onchange="liEdit('+i+',\''+key+'\',this.value)">'+options.map(o=>'<option value="'+setupEsc(o[0])+'" '+(String(p[key])===String(o[0])?'selected':'')+'>'+setupEsc(o[1])+'</option>').join('')+'</select>',note);
+}
+function liSetAnnual(i,year,key,value){
+  const policies=liPolicies(S),p=policies[i];if(!p)return;
+  if(value!=='' && liNumber(value)===null){alert('Enter a nonnegative amount or leave blank.');return;}
+  const stop=liStopYear(p,S), regime=stop&&stop<=year?stop:null;
+  let r=p.annualValues.find(r=>Number(r.year)===year && (parseInt(r.stopYear,10)||null)===regime);
+  if(!r){r={year,stopYear:regime||'',date:year+'-'+(liDate(p.valueDate)?p.valueDate.slice(5):'01-01')};p.annualValues.push(r);}
+  r[key]=value;
+  if(['current','guaranteed','taxBasis','taxableGain'].includes(key))r[key+'PremiumSignature']=liPremiumSignature(p);
+  S.lifeInsurance.policies=policies;liRefresh();
+}
+function liCsvCells(line){
+  const cells=[];let cell='',quoted=false;
+  for(let j=0;j<line.length;j++){
+    const c=line[j];if(c==='"'){if(quoted&&line[j+1]==='"'){cell+='"';j++;}else quoted=!quoted;}
+    else if(c===','&&!quoted){cells.push(cell.trim());cell='';}else cell+=c;
+  }
+  if(quoted)throw Error('Unclosed quote.');cells.push(cell.trim());return cells;
+}
+function liParseAnnual(text,p,state){
+  const lines=String(text).trim().split(/\r?\n/).filter(l=>l.trim()), result=[];
+  for(let line=0;line<lines.length;line++){
+    const cells=lines[line].includes('\t')?lines[line].split('\t').map(s=>s.trim()):liCsvCells(lines[line]);
+    if(line===0 && /^(year|date|valuation date)$/i.test(cells[0]))continue;
+    if(cells.length<2 || cells.length>5)throw Error('Row '+(line+1)+': use Year or Date, Current value, Guaranteed value, Tax basis, Taxable gain.');
+    const date=liDate(cells[0]),year=date?Number(date.slice(0,4)):/^\d{4}$/.test(cells[0])?Number(cells[0]):0;
+    if(year<1900||year>2200)throw Error('Row '+(line+1)+': invalid year or ISO date.');
+    if(result.some(r=>r.year===year))throw Error('Duplicate year '+year+'.');
+    const stop=liStopYear(p,state),row={year,date:date||year+'-'+(liDate(p.valueDate)?p.valueDate.slice(5):'01-01'),stopYear:stop&&stop<=year?stop:''};
+    ['current','guaranteed','taxBasis','taxableGain'].forEach((key,k)=>{
+      const v=cells[k+1]||'';if(v!==''&&liNumber(v)===null)throw Error('Row '+(line+1)+': invalid '+key+'.');row[key]=v===''?'':liNumber(v);
+    });result.push(row);
+  }
+  if(!result.length)throw Error('Enter at least one annual value.');return result;
+}
+function liPasteAnnual(i){
+  const policies=liPolicies(S),p=policies[i];
+  try{
+    const rows=liParseAnnual(document.getElementById('life-paste-'+i).value,p,S);
+    rows.forEach(r=>['current','guaranteed','taxBasis','taxableGain'].forEach(key=>{if(liNumber(r[key])!==null)r[key+'PremiumSignature']=liPremiumSignature(p);}));
+    p.annualValues=p.annualValues.filter(old=>!rows.some(r=>Number(old.year)===r.year&&(parseInt(old.stopYear,10)||null)===(parseInt(r.stopYear,10)||null))).concat(rows);
+    S.lifeInsurance.policies=policies;liRefresh();
+  }catch(e){alert(e.message);}
+}
+function liPremiumPaste(i){
+  const policies=liPolicies(S),p=policies[i];
+  try{
+    const text=document.getElementById('life-premiums-'+i).value.trim(),rows=text?text.split(/\r?\n/).filter(Boolean).map(line=>{
+      const a=line.split(/[\t,]/).map(s=>s.trim());
+      if(a.length!==2||liYear(a[0])===null||liNumber(a[1])===null)throw Error('Use one whole four-digit year from 1900 to 2200 and a nonnegative amount per row, separated by a tab or comma.');
+      return {year:Number(a[0]),amount:liNumber(a[1])};
+    }):[];
+    if(new Set(rows.map(r=>r.year)).size!==rows.length)throw Error('Duplicate premium year.');
+    liEdit(i,'premiumOverrides',rows);
+  }catch(e){alert(e.message);}
+}
+function liAnnualTable(i,p){
+  const first=Math.min(Number(S.startYear),Number((liDate(p.valueDate)||String(S.startYear)).slice(0,4)));
+  let rows='';
+  for(let year=first;year<=Math.min(Number(S.endYear),first+100);year++){
+    const v=liValue(p,year,S),r=v.row,tax=liSurrenderTax(p,year,S,v);
+    const cell=key=>'<td><input id="life-value-'+i+'-'+year+'-'+key+'" style="width:112px;min-width:90px" aria-label="'+key+' '+year+'" type="number" min="0" step="any" value="'+setupEsc(r[key]??'')+'" onchange="liSetAnnual('+i+','+year+',\''+key+'\',this.value)"></td>';
+    rows+='<tr><td>'+setupEsc(v.date)+'</td>'+['current','guaranteed','taxBasis','taxableGain'].map(cell).join('')+'<td>'+liMoney(v.value)+'</td><td>'+liMoney(tax.basis)+'<br><small>'+setupEsc(tax.source)+'</small></td><td>'+liMoney(tax.gain)+'</td><td>'+setupEsc(v.source)+'</td></tr>';
+  }
+  return '<div style="overflow:auto"><table class="life-table"><thead><tr><th>Value date</th><th>Insurer current</th><th>Insurer guaranteed</th><th>Basis override</th><th>Taxable gain override</th><th>Value used</th><th>Tax basis used</th><th>Taxable gain used</th><th>Value source</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function liSummaryHtml(state,rows){
+  if(!(state.lifeInsurance&&state.lifeInsurance.enabled))return '';
+  const data=rows||Array.from(liBuildSchedule(state).values());
+  const warnings=[...new Set(data.flatMap(r=>r.insuranceWarnings||[]))];
+  const policies=liPolicies(state).filter(p=>p.enabled!==false);
+  const names={1:state.name1||'Person 1',2:state.name2||'Person 2'};
+  let html='<div class="setup-check done" style="grid-column:1/-1"><div class="setup-check-title">Life insurance</div><div class="setup-check-body">'+policies.map(p=>{
+    const stop=liStopYear(p,state),surrender=liSurrenderYear(p,state),end=liCoverageEnd(p,state);
+    return setupEsc(p.name)+' — insures '+setupEsc(names[p.insured]||'Missing person')+'; '+liMoney(p.deathBenefit)+' benefit, '+setupEsc(p.spousePct)+'% to spouse; '+(stop?'premiums stop from '+stop:'premiums continue')+'; '+(p.premiumFundingMode==='separate'?'premiums added separately from '+setupEsc(p.premiumSeparateStartYear||2027)+' (already in budget before then)':'premiums already included in spending')+'; coverage ends '+setupEsc(end||(p.valuesNeedReview?'awaiting illustration review':'not established'))+' ('+setupEsc(p.valuesNeedReview&&liPlanningConfirmed(p,state)?'planning coverage assumption':p.basis)+'); '+(surrender?'surrender '+surrender+' using '+setupEsc(liValue(p,surrender,state).source):'no surrender planned')+'.';
+  }).join('<br>')+'<br>Premiums in budget: '+liMoney(data.reduce((s,r)=>s+(r.insurancePremiumsIncluded||0),0))+' · Premiums added: '+liMoney(data.reduce((s,r)=>s+(r.insurancePremiumsAdded||0),0))+' · Budget savings: '+liMoney(data.reduce((s,r)=>s+(r.insuranceBudgetReduction||0),0))+' · Death benefits: '+liMoney(data.reduce((s,r)=>s+(r.insuranceDeathBenefit||0),0))+' · Surrender receipts: '+liMoney(data.reduce((s,r)=>s+(r.insuranceSurrender||0),0))+'.</div></div>';
+  if(warnings.length)html+='<div class="setup-check warn" style="grid-column:1/-1"><div class="setup-check-title">Insurance assumptions need attention</div><div class="setup-check-body">'+warnings.map(setupEsc).join('<br>')+'</div></div>';
+  const planning=data.flatMap(r=>r.insurancePlanningNotes||[]);
+  if(planning.length)html+='<div style="grid-column:1/-1">'+planning.map(p=>'<strong>'+p.year+' planning surrender:</strong> '+liMoney(p.value)+' before income tax — conservative estimate, not an insurer quote. Insurer entries override this amount.').join('<br>')+'</div>';
+  const basisNotes=data.flatMap(r=>r.insuranceTaxBasisNotes||[]).filter(n=>n.estimated);
+  if(basisNotes.length)html+='<div style="grid-column:1/-1">'+basisNotes.map(n=>setupEsc(n.name)+' — '+n.year+' estimated basis: '+liMoney(n.initial)+' as of '+setupEsc(n.asOf)+' + '+liMoney(n.premiums)+' future premiums = '+liMoney(n.basis)+'; taxable gain '+liMoney(n.gain)+'.').join('<br>')+'</div>';
+  html+='<details style="grid-column:1/-1"><summary>Annual policy outcomes</summary><div style="overflow:auto"><table class="life-table"><thead><tr><th>Year</th><th>Policy</th><th>Status</th><th>Premiums</th><th>Death benefit</th><th>Surrender</th><th>Taxable gain</th></tr></thead><tbody>'+data.flatMap(r=>(r.insuranceDetails||[]).map(p=>'<tr><td>'+r.yr+'</td><td>'+setupEsc(p.name)+'</td><td>'+setupEsc(p.status)+'</td>'+[p.premium,p.benefit,p.proceeds,p.gain].map(v=>'<td>'+liMoney(v)+'</td>').join('')+'</tr>')).join('')+'</tbody></table></div></details>';
+  return html;
+}
+function liSurrenderDisplay(row){
+  const amount=row.insurancePlanningEstimate?'~'+Math.round(row.insuranceSurrender||0).toLocaleString('en-US'):row.insuranceSurrender;
+  return row.insuranceSurrenderPending?((row.insuranceSurrender||0)>0?(typeof amount==='string'?amount:liMoney(amount))+' + Pending':'Pending'):amount;
+}
+function liUsePlanning(index){
+  const policies=liPolicies(S),p=policies[index];if(!p)return;
+  p.basis='current';p.estimateEnabled=true;p.estimateMethod='conservative';
+  p.planningReviewSignature=liPlanningSignature(p,S);
+  S.lifeInsurance.policies=policies;liRefresh();
+}
+function liReviewHtml(index,p){
+  if(!p.valuesNeedReview)return '';
+  const confirmed=liPlanningConfirmed(p,S);
+  return '<div style="grid-column:1/-1" class="setup-check '+(confirmed?'done':'warn')+'"><strong>'+(confirmed?'Using your planning assumptions':'Review the changed premium assumptions')+'</strong><p>Check the annual premium, first payment year, stop year and partial-year overrides. Check the coverage end dates you want to assume and the surrender timing.</p><p>If you do not have future insurer values, choose <strong>Use these planning assumptions</strong>. This uses the conservative estimate and treats the stored current coverage dates as planning assumptions. It does not certify coverage or accept older insurer values.</p><button class="btn btn-light" onclick="liUsePlanning('+index+')">Use these planning assumptions</button><p>Only choose the button below if your insurer coverage dates and any annual values match the same premiums. Otherwise keep them under review and enter updated projections when available.</p><button class="btn btn-light" onclick="liEdit('+index+',\'valuesNeedReview\',false)">Confirm insurer projections match these premiums</button><p>Tax basis or taxable gain is a separate input. Enter current basis and its as-of date to add future premiums automatically. Annual basis/gain overrides still win. If neither is available, the full receipt is provisionally taxed.</p></div>';
+}
+function liOpenPolicyValues(index,year,fieldKey){
+  if(!setupLeaveAnnual()||!setupSaveStrategyEdits())return;
+  ST('setup');setupOpenInterviewStep('insurance');
+  const currentBasis=fieldKey==='currentBasis';
+  ['life-policy-'+index,currentBasis?'life-tax-'+index:'life-values-'+index].forEach(id=>{const details=document.getElementById(id);if(details)details.open=true;});
+  const p=liPolicies(S)[index];
+  const key=['current','guaranteed','taxBasis','taxableGain'].includes(fieldKey)?fieldKey:(p?.basis==='guaranteed'?'guaranteed':'current');
+  const field=document.getElementById(currentBasis?'life-field-'+index+'-taxBasisAmount':'life-value-'+index+'-'+year+'-'+key);
+  const focus=()=>{if(field){if(typeof field.scrollIntoView==='function')field.scrollIntoView({block:'center'});field.focus();}};
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(focus);else focus();
+}
+function liCashFlowNotice(state,rows){
+  if(!state.lifeInsurance?.enabled)return '';
+  const policies=liPolicies(state),pending=rows.flatMap(r=>r.insurancePendingSurrenders||[]),warnings=rows.some(r=>r.insuranceIncomplete);
+  const needsSurvivor=!liDeath(state)&&policies.some(p=>p.surrenderMode==='survivor'||p.stopMode==='survivor');
+  let lines=pending.map(p=>{
+    const index=policies.findIndex(policy=>policy.id===p.policyId);
+    return '<div><strong>'+p.year+' surrender pending:</strong> '+setupEsc(p.name)+'. '+setupEsc(p.reason)+'. '+(index>=0?'<button class="btn btn-light btn-sm" onclick="liOpenPolicyValues('+index+','+p.year+')">Enter '+p.year+' value</button>':'')+'</div>';
+  }).join('');
+  rows.forEach(r=>(r.insuranceDetails||[]).forEach(p=>{
+    if(!(p.warnings||[]).some(w=>w.startsWith('Tax basis/gain missing')))return;
+    const index=policies.findIndex(policy=>policy.id===p.policyId);
+    if(index>=0)lines+='<div>'+r.yr+' tax estimate currently treats the full surrender as taxable. <button class="btn btn-light btn-sm" onclick="liOpenPolicyValues('+index+','+r.yr+',\'currentBasis\')">Enter current tax basis</button></div>';
+  }));
+  if(needsSurvivor)lines+='<div>Choose the surviving spouse and death year to schedule the insurance action. <button class="btn btn-light btn-sm" onclick="ST(\'setup\');setupOpenInterviewStep(\'survivor\')">Open Survivor Plan</button></div>';
+  if(warnings)lines+='<div>Check premium/coverage assumptions and missing tax inputs. '+(pending.length?'Pending receipts are not included in funding. ':'')+'<button class="btn btn-light btn-sm" onclick="ST(\'setup\');setupOpenInterviewStep(\'insurance\')">Review assumptions / tax inputs</button></div>';
+  return lines?'<div class="setup-check warn" style="margin-bottom:10px">'+lines+'</div>':'';
+}
+function liEntrySection(id,title,note,content,open=false){
+  return '<details data-life-section class="life-entry-section" id="'+setupEsc(id)+'"'+(open?' open':'')+'><summary>'+setupEsc(title)+'</summary><p class="life-entry-note">'+setupEsc(note)+'</p><div class="setup-field-grid">'+content+'</div></details>';
+}
+function renderLifeInsuranceStep(){
+  const cfg=S.lifeInsurance||{},policies=liPolicies(S),people=[['1',p1()],...(hasP2()?[['2',p2()]]:[])];
+  let html=setupField('Include life insurance?','<select onchange="liToggle(this.value)"><option value="false" '+(!cfg.enabled?'selected':'')+'>No (default)</option><option value="true" '+(cfg.enabled?'selected':'')+'>Yes</option></select>','Optional feature. Leave No if you do not want policy premiums or benefits included in this plan.');
+  if(!cfg.enabled)return html;
+  html+='<p class="life-entry-note" style="grid-column:1/-1">Start with policy details and premiums, then confirm coverage. Open the other sections as needed. Each section explains when its inputs are needed. Changes save as you leave a field; paste boxes use their Apply button. Closing a section or changing a choice keeps its saved values.</p>';
+  for(let i=0;i<policies.length;i++){
+    const p=policies[i],universal=p.type!=='term',stopping=p.stopMode!=='none',surrendering=universal&&p.surrenderMode!=='none';
+    html+='<details data-life-section id="life-policy-'+i+'" open style="grid-column:1/-1;border:1px solid #cbd5e1;border-radius:10px;padding:14px"><summary style="font-weight:700;cursor:pointer">'+setupEsc(p.name)+'</summary><div class="life-entry-sections">';
+    let fields=liInput(i,p,'name','Policy name','text','Optional label for this policy.')+liSelect(i,p,'type','Policy type',[['universal','Universal life'],['term','Term']]);
+    fields+=liSelect(i,p,'insured','Person insured',people,'Whose death can trigger this benefit.')+liSelect(i,p,'owner','Policy owner',people,'Who owns the policy. Ownership transfers are not modeled automatically.');
+    fields+=liInput(i,p,'deathBenefit','Net death benefit ($)','number','Needed for a death payout. Use the amount payable after any policy debt; 0 means no modeled benefit.')+liInput(i,p,'spousePct','Benefit payable to spouse (%)','number','Needed for the spouse payout. Use 100 if the spouse receives the full benefit; 0 excludes it from survivor funding.');
+    html+=liEntrySection('life-basics-'+i,'1. Policy and death benefit','Core inputs: select the policy type, insured person and owner. Enter the benefit and spouse share if you want a death payout modeled.',fields,true);
+
+    fields=liInput(i,p,'premium','Annual premium ($)','number','Needed to model payments. Enter the total for a normal year, not one monthly or quarterly payment. Use 0 for no scheduled premiums.')+liInput(i,p,'premiumStartYear','Premium schedule starts in','number','First year this modeled annual amount applies, not necessarily the policy issue year. Later premiums also increase a dated tax basis.');
+    fields+=liSelect(i,p,'premiumFundingMode','Are premiums already in your spending budget?',[['included','Yes — already included (default)'],['separate','No — add separately from selected year']],'Needed to avoid counting premiums twice. Already included adds no extra withdrawal. Stopping or surrendering removes the included premium from projected spending from that year onward. Later explicit spending entries are treated as already adjusted.');
+    if(p.premiumFundingMode==='separate')fields+=liInput(i,p,'premiumSeparateStartYear','Add premiums separately starting in','number','Needed for separate funding. Before this year, premiums are already in the budget. Remove them from your ordinary budget starting in this same year.');
+    fields+=liSelect(i,p,'stopMode','When should premiums stop?',[['none','Continue payments'],['year','Selected calendar year'],['survivor','After other spouse dies']],'Stop and surrender years have no scheduled premium. Use the optional override below for payments made before that event.');
+    if(p.stopMode==='year')fields+=liInput(i,p,'stopYear','Premium stop year','number','Needed for the selected-year choice.');
+    if(p.stopMode==='survivor')fields+=liInput(i,p,'stopDelay','Years after spouse death to stop','number','Uses Survivor Plan. 1 means the next year; the minimum delay is one year.');
+    fields+='<div style="grid-column:1/-1"><details data-life-section id="life-payments-'+i+'"><summary>Optional: partial-year or other premium overrides</summary><p class="life-entry-note">Only needed when a year differs from the normal schedule, including a payment before stopping or surrendering. Enter one Year,Amount row per line, separated by a comma or tab. Each amount replaces the total premium for that year. Example: 2045,1200 records $1,200. Apply replaces the entire override list; clear and apply to restore the regular schedule.</p><label for="life-premiums-'+i+'">Annual premium overrides (optional)</label><textarea id="life-premiums-'+i+'" rows="3" style="width:100%">'+setupEsc(p.premiumOverrides.map(r=>r.year+','+r.amount).join('\n'))+'</textarea><button class="btn btn-light" onclick="liPremiumPaste('+i+')">Apply premium overrides</button></details></div>';
+    html+=liEntrySection('life-premium-section-'+i,'2. Premiums and spending','Core inputs: annual premium, schedule start and budget treatment. Stop timing is optional; extra fields appear only for the choice you select.',fields,true);
+
+    fields=liInput(i,p,'coverageStart','Coverage starts','date','Optional for an existing policy already in force. Enter it for a future or replacement policy to prevent an earlier payout.')+liSelect(i,p,'basis','Use which projection?',[['current','Current'],['guaranteed','Guaranteed']],'Selects the matching coverage end and annual insurer value. Current assumptions can change; guaranteed values must come from the insurer.');
+    fields+=liInput(i,p,'coverageEndCurrent','Coverage ends — continued payments, current','date','Needed when using Current with continued premiums. Enter the first day without coverage.')+liInput(i,p,'coverageEndGuaranteed','Coverage ends — continued payments, guaranteed','date','Needed when using Guaranteed with continued premiums. Optional while using Current.');
+    if(stopping&&universal){
+      fields+=liInput(i,p,'stopIllustrationYear','Premium stop year in insurer illustration','number','Needed for stopped-payment coverage. Must match the modeled stop year. A different stop year needs a matching illustration; the app does not shift insurer coverage dates.');
+      fields+=liInput(i,p,'stopEndCurrent','Coverage ends — stopped payments, current','date','Needed for Current after premiums stop. Stopping payments does not automatically surrender a universal-life policy.')+liInput(i,p,'stopEndGuaranteed','Coverage ends — stopped payments, guaranteed','date','Needed for Guaranteed after premiums stop. Optional while using Current.');
+    }
+    if(stopping&&!universal)fields+='<p class="life-entry-note" style="grid-column:1/-1">For term coverage, stopping premiums ends modeled coverage. No stopped-payment universal-life illustration is needed.</p>';
+    html+=liEntrySection('life-coverage-'+i,'3. Coverage dates','Needed to establish whether a death benefit is available in a future year. Enter dates for the projection you use. A coverage end date does not create a maturity cash payment.',fields);
+
+    if(universal){
+      fields=liSelect(i,p,'surrenderMode','When should the policy be surrendered?',[['none','Keep policy'],['year','Selected calendar year'],['survivor','After other spouse dies']],'Optional. Surrender exchanges the policy for cash and ends coverage. It is separate from stopping premiums.');
+      if(p.surrenderMode==='year')fields+=liInput(i,p,'surrenderYear','Surrender year','number','Needed for the selected-year choice.');
+      if(p.surrenderMode==='survivor')fields+=liInput(i,p,'surrenderDelay','Years after spouse death to surrender','number','Uses the other spouse death scenario in Survivor Plan. 1 means the next year; the minimum delay is one year.');
+      fields+=liInput(i,p,'valueDate','Statement date / annual value anniversary','date','Needed with a statement value for planning estimates. Also sets the annual surrender valuation date.')+liInput(i,p,'value','Statement cash surrender value ($)','number','Needed for planning estimates. Use cash surrender value, not the death benefit. Optional when an annual insurer value supplies the surrender amount.');
+      html+=liEntrySection('life-surrender-'+i,'4. Keep or surrender','Optional strategy. For a surrender receipt, supply an annual insurer value in section 6 or enable an estimate in section 7. Missing values remain Pending and are excluded from funding.',fields,surrendering);
+
+      fields=liInput(i,p,'taxBasisAmount','Current adjusted tax basis ($)','number','Use insurer adjusted tax basis, not cash surrender value. Future modeled premiums are added automatically; credited interest and policy charges do not change basis.')+liInput(i,p,'taxBasisDate','Tax basis as of date','date','Needed with current basis. Include payments already reflected through this date. It must not be after surrender.');
+      fields+=liInput(i,p,'taxBasisRemainingPremiums','Premiums still to pay in the basis year ($)','number','Optional; default 0. Enter only premiums after the basis date, before year-end or an earlier surrender. Later years use the schedule; partial final-year payments use section 2 overrides.');
+      fields+='<p class="life-entry-note" style="grid-column:1/-1">Annual tax overrides in section 6 take priority: taxable gain first, then basis. Otherwise the app uses current basis plus future premiums. This assumes no future loans, withdrawals, dividends or premium refunds affecting basis.</p>';
+      html+=liEntrySection('life-tax-'+i,'5. Surrender tax basis','Needed for an estimated surrender tax: a dated current basis OR an annual basis/gain override. Without either, the app provisionally taxes the full receipt and marks the projection incomplete. Optional while keeping the policy.',fields,surrendering&&liNumber(p.taxBasisAmount)===null);
+
+      fields='<div style="grid-column:1/-1">'+liAnnualTable(i,p)+'<details data-life-section id="life-bulk-'+i+'"><summary>Optional: paste several years at once</summary><label for="life-paste-'+i+'">Paste annual insurer values</label><p class="life-entry-note">One row per year: Year or YYYY-MM-DD, Current, Guaranteed, Tax basis override, Taxable gain override. Separate columns with commas or tabs; leave unknown amounts blank. Apply replaces matching annual rows, including blank fields. Other years stay unchanged. The gray example is only a format hint.</p><textarea id="life-paste-'+i+'" rows="4" style="width:100%" placeholder="2030,124300,,100000,"></textarea><button class="btn btn-light" onclick="liPasteAnnual('+i+')">Apply annual values</button></details></div>';
+      html+=liEntrySection('life-values-'+i,'6. Annual surrender values and tax inputs','Optional overrides from insurer illustrations. Needed for guaranteed surrender values; current insurer values override planning estimates. Blank means no supplied value; zero means zero. Use values matching the selected premium strategy. The table shows the amount, basis and gain used.',fields);
+
+      fields=liSelect(i,p,'estimateEnabled','Estimate missing current surrender values?',[[false,'No — use insurer values only'],[true,'Yes — use planning estimates']],'Optional. Insurer entries override estimates. Missing guaranteed values are never filled by the app.');
+      if(p.estimateEnabled){
+        fields+=liSelect(i,p,'estimateMethod','Planning estimate method',[['conservative','Conservative — lower credit, higher costs, payout ceiling'],['illustrative','Original illustration — stops at stated benefit']],'Conservative is the default. Estimates are planning assumptions, not insurer quotes or guaranteed minimums. Review all rates and costs for this policy.');
+        fields+=liInput(i,p,'creditRate','Assumed credited interest (%)')+liInput(i,p,'fees','Estimated annual fees ($)')+liInput(i,p,'insuranceCost','Initial annual insurance deductions ($)')+liInput(i,p,'costGrowth','Annual increase in insurance deductions (%)');
+        if(p.estimateMethod!=='illustrative')fields+=liInput(i,p,'planningCreditRate','Conservative interest ceiling (%)','number','Uses the lower of this rate and assumed credited interest; default 4.5%.')+liInput(i,p,'planningCostGrowth','Conservative insurance-cost growth floor (%)','number','Uses at least this annual increase in deductions; default 10%. This is not the insurer maximum cost schedule.')+liInput(i,p,'planningCapPct','Planning payout ceiling (% of death benefit)','number','Default 80%. Limits estimated proceeds only; actual insurer values are not capped. The estimate can decline below the ceiling or reach zero.');
+      }
+      html+=liEntrySection('life-estimates-'+i,'7. Optional planning estimates','Use when future current insurer values are unavailable. Needs the statement date/value in section 4 and reviewed rates and costs here. Estimates assume no loans, withdrawals or surrender charges and do not establish coverage.',fields);
+    }
+    html+=liReviewHtml(i,p);
+    html+='<div><button class="btn btn-light" onclick="liRemove('+i+')">Remove policy</button></div></div></details>';
+  }
+  html+='<div class="setup-actions" style="grid-column:1/-1"><button class="btn btn-light" onclick="liAdd()">Add policy</button></div>';
+  const timing=setupField('Insurance death date (optional)',liDateControl('life-death-date',cfg.deathDate,'global',0,'deathDate'),'Uses the Survivor Plan death year. Default December 31. Enter a date in that year only to test midyear expiry; filing and survivor-spending timing are unchanged. Saved when you leave the field or press Enter.')+'<p class="life-entry-note" style="grid-column:1/-1">Death and coverage-ending years retain the full annual premium unless overridden in section 2; coverage ending January 1 defaults to no payment. No automatic monthly or quarterly proration is performed. Receipts earn no full-year return in the receipt year. Policy cash value is excluded from portfolio net worth until paid.</p>';
+  html+=liEntrySection('life-timing','Optional timing details — all policies','Usually leave the death date blank. Choose the surviving spouse and death year in Survivor Plan; this date only refines timing within that year.',timing);
+  html+=liSummaryHtml(S,proj);
+  html+='<div style="grid-column:1/-1"><button class="btn btn-dark" onclick="liCompare()">Compare policy choices</button><div id="life-comparison" style="overflow:auto;margin-top:12px"></div></div>';
+  return html;
+}
+function liCompareScenarios(state,index=0){
+  const policies=liPolicies(state);if(!policies[index])return [];
+  const p=policies[index], first=Number(state.startYear),stop=Number(p.stopIllustrationYear)||first;
+  const options=[['Saved choice',{}],['Continue premiums',{stopMode:'none',surrenderMode:'none'}],
+    ['Stop premiums — current',{stopMode:'year',stopYear:stop,basis:'current',surrenderMode:'none'}],
+    ['Stop premiums — guaranteed',{stopMode:'year',stopYear:stop,basis:'guaranteed',surrenderMode:'none'}],
+    ['Surrender 2030',{stopMode:'none',surrenderMode:'year',surrenderYear:2030}],
+    ['Surrender 2035',{stopMode:'none',surrenderMode:'year',surrenderYear:2035}],
+    ['Surrender after spouse death',{stopMode:'none',surrenderMode:'survivor',surrenderDelay:1}]];
+  return options.map(([label,change])=>{
+    const trial=JSON.parse(JSON.stringify(state));trial.lifeInsurance.policies=policies.map((x,i)=>i===index?Object.assign({},x,change):x);
+    const rows=runProjection(trial),total=k=>rows.reduce((s,r)=>s+(r[k]||0),0);
+    const selected=trial.lifeInsurance.policies[index];
+    const warnings=[...new Set(rows.flatMap(r=>r.insuranceWarnings||[]))];
+    if(selected.surrenderMode==='survivor'&&!liDeath(trial))warnings.push('Enable a death scenario in Survivor Plan to resolve this surrender.');
+    const sy=liSurrenderYear(selected,trial);
+    if(sy&&(sy<first||sy>Number(state.endYear)))warnings.push('Surrender is outside the plan years.');
+    return {label,premiums:total('insurancePremiums'),death:total('insuranceDeathBenefit'),surrender:total('insuranceSurrender'),tax:total('incomeTax'),shortfall:total('unfunded'),ending:rows[rows.length-1]?.netWorth||0,warnings};
+  });
+}
+function liCompare(){
+  const root=document.getElementById('life-comparison');if(!root)return;
+  const choices=liCompareScenarios(S);
+  root.innerHTML='<p>Varies the first policy; other policies stay as saved. Uses the full plan through '+S.endYear+', the same portfolio assumptions and existing cash sweep rules. Values exclude the unsurrendered policy. Included premiums automatically reduce the projected budget when stopped or surrendered. New spending anchors at or after the event are treated as already adjusted. These are planning scenarios, not replacement quotes.</p><table class="life-table"><thead><tr><th>Choice</th><th>Premiums</th><th>Death receipts</th><th>Surrender receipts</th><th>Income tax</th><th>Shortfall</th><th>Ending portfolio</th><th>Attention</th></tr></thead><tbody>'+choices.map(r=>'<tr><td>'+setupEsc(r.label)+'</td>'+['premiums','death','surrender','tax','shortfall','ending'].map(k=>'<td>'+liMoney(r[k])+'</td>').join('')+'<td>'+setupEsc(r.warnings.join(' '))+'</td></tr>').join('')+'</tbody></table>';
+}
+function liReportTable(rows){
+  const cols=[['insurancePremiumsIncluded','Premiums in budget'],['insurancePremiumsAdded','Premiums added'],['insuranceBudgetReduction','Premiums saved'],['insuranceDeathBenefit','Death benefit'],['insuranceSurrender','Surrender'],['insuranceGain','Taxable gain']].filter(([key])=>rows.some(r=>Math.abs(r[key]||0)>.49||(key==='insuranceSurrender'&&r.insuranceSurrenderPending)));
+  if(!cols.length)return '';
+  return '<table><thead><tr><th>Year</th>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.yr+'</td>'+cols.map(([key])=>{const v=key==='insuranceSurrender'?liSurrenderDisplay(r):r[key];return '<td>'+(typeof v==='string'?v:liMoney(v))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table>';
+}
+
 function renderSetupStepFields(id){
   const yr = setupYear();
   const has2 = hasP2();
   if (id === 'household') return renderSetupHouseholdStep();
+  if (id === 'insurance') return renderLifeInsuranceStep();
   if (id === 'survivor') return renderSetupSurvivorStep();
   if (id === 'assumptions') return renderSetupAssumptionsStep();
   if (id === 'balances') return renderSetupBalancesStep();
@@ -14375,7 +14993,8 @@ function renderSetupSurvivorStep(){
     '<div class="setup-check done" style="grid-column:1/-1"><div class="setup-check-title">Plain English</div><div class="setup-check-body">This step answers: should we model both spouses living through the whole plan, or should we test what happens if one person dies first?</div></div>',
     scenario,
     impact,
-    activeFields
+    activeFields,
+    liSummaryHtml(S, proj)
   ].join('');
 }
 function renderSetupMedicareStep(){
