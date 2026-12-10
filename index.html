@@ -711,6 +711,26 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .strategy-card{border:1px solid var(--cream3);background:#fffdf5;border-radius:6px;padding:12px;margin-bottom:10px}
 .strategy-card-title{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
 .strategy-card-body{font-size:12px;color:var(--ink2);line-height:1.45}
+.strategy-section+.strategy-section{margin-top:24px}
+.strategy-saved-group{padding:12px 0;border-bottom:1px solid var(--cream3)}
+.strategy-saved-group h4{margin:0;color:var(--ink);font-size:15px}
+.strategy-saved-description{margin:3px 0 6px;color:var(--ink2);font-size:12px;line-height:1.4}
+.strategy-saved-list{margin:0;padding:0;list-style:none}
+.strategy-saved-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:10px;padding:4px 0}
+.strategy-saved-summary{display:flex;align-items:baseline;gap:3px 10px;flex-wrap:wrap;padding-top:4px;line-height:1.45}
+.strategy-saved-summary strong{color:var(--ink);font-size:12px}
+.strategy-saved-summary span{color:var(--ink2);font-size:12px}
+.strategy-disclosure{border:1px solid var(--cream3);border-radius:5px;margin-top:8px}
+.strategy-disclosure>summary{cursor:pointer;padding:9px 12px;font-weight:700;color:var(--ink2)}
+.strategy-disclosure>.strategy-saved-group{margin:0 12px}
+.strategy-search{max-width:470px;margin:10px 0}
+.strategy-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:7px}
+.strategy-disclosure>.strategy-choices{padding:0 9px 9px}
+.strategy-choice{border:1px solid var(--cream3);border-radius:4px;background:var(--cream);color:var(--ink);font:inherit;line-height:1.4;text-align:left;padding:9px 11px;cursor:pointer}
+.strategy-choice:hover{border-color:var(--gold);background:#fffdf5}
+.strategy-choice strong,.strategy-choice span{display:block}
+.strategy-choice span{color:var(--ink2);font-size:12px;margin-top:3px}
+.strategy-back{margin-bottom:12px}
 @media(max-width:860px){.setup-hero,.setup-grid{grid-template-columns:1fr}.setup-side{position:static}.setup-title{font-size:24px}}
 
 .p2-field{transition:opacity .2s;}
@@ -743,7 +763,6 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
   <button class="tab" onclick="ST('portfolio')">Bucket Lab</button>
   <button class="tab advanced-tab" onclick="ST('inputs')">Inputs</button>
   <button class="tab advanced-tab" onclick="ST('soy')">Start of Year</button>
-  <button class="tab advanced-tab" onclick="ST('overrides')">Override Tables</button>
   <button class="tab" onclick="ST('yeardetail')">Year Detail</button>
   <button class="tab" onclick="ST('cashflow')">Cash Flow</button>
   <button class="tab" onclick="ST('taxes')">Tax Summary</button>
@@ -886,7 +905,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
     <div class="panel">
       <div class="sh">Key Variables (Global Defaults)</div>
       <div class="field-row">
-        <div class="field"><label>Portfolio Growth Rate (%)</label><input type="number" id="i-growth" step="0.1" min="-100" oninput="IC()"><div class="note">Total return (share-price growth + dividends). <strong>Can be overridden by year range in Override Tables.</strong></div></div>
+        <div class="field"><label>Portfolio Growth Rate (%)</label><input type="number" id="i-growth" step="0.1" min="-100" oninput="IC()"><div class="note">Total return (share-price growth + dividends). <strong>Use Strategy Builder to set a different value for selected years.</strong></div></div>
         <div class="field"><label>Brokerage Dividend Rate (%)</label><input type="number" id="i-divr" step="0.01" min="0" oninput="IC()"><div class="note">Dividend yield on brokerage/securities account only. <strong>Can be overridden with Cash Interest Rate by year range.</strong></div></div>
         <div class="field"><label>Cash Interest Rate (%)</label><input type="number" id="i-intr" step="0.01" min="0" oninput="IC()"><div class="note">Interest on cash balance (e.g. HYSA rate). <strong>Can be overridden with Brokerage Dividend Rate by year range.</strong></div></div>
         <div class="field"><label>Dividend Reinvest (%)</label><input type="number" id="i-divreinv" step="1" min="0" max="100" oninput="IC()"><div class="note">Brokerage only. 100 = all dividends reinvested; 0 = all paid to cash. Dividends remain taxable either way. <strong>Can be overridden with Brokerage Dividend Rate and Cash Interest Rate by year range.</strong></div></div>
@@ -903,7 +922,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
         <div class="field"><label>SS COLA (%)</label><input type="number" id="i-cola" step="0.1" min="0" oninput="IC()"><div class="note">Annual Social Security cost-of-living adjustment</div></div>
       </div>
       <div class="field-row">
-        <div class="field"><label>Wage Growth (%/yr)</label><input type="number" id="i-wagegrowth" step="0.1" min="0" oninput="IC()"><div class="note">Default annual wage &amp; non-wage taxable income growth. <strong>Can be overridden by year range in Override Tables.</strong></div></div>
+        <div class="field"><label>Wage Growth (%/yr)</label><input type="number" id="i-wagegrowth" step="0.1" min="0" oninput="IC()"><div class="note">Default annual wage &amp; non-wage taxable income growth. <strong>Use Strategy Builder to set a different value for selected years.</strong></div></div>
         <div class="field"><label>Stock Sales Taxable Gain (%)</label><input type="number" id="i-stkgain" step="1" min="0" max="100" oninput="IC()"><div class="note">e.g. 30 = 30% of security sale proceeds is taxable gain. <strong>Can be overridden by year range.</strong></div></div>
         <div class="field"><label>Cash Floor ($)</label><input type="number" id="i-cfloor" oninput="IC()"><div class="note">Minimum cash balance to maintain. <strong>Can be overridden by year range.</strong></div></div>
       </div>
@@ -915,7 +934,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
           <div class="field"><label>Draw 2</label><select id="i-fund2" onchange="IC()"><option value="SEC">Securities</option><option value="IRA">IRA</option><option value="ROTH">Roth</option></select></div>
           <div class="field"><label>Draw 3</label><select id="i-fund3" onchange="IC()"><option value="SEC">Securities</option><option value="IRA">IRA</option><option value="ROTH">Roth</option></select></div>
         </div>
-        <div class="funding-order-note"><strong>Can be overridden by year range in Override Tables.</strong> Cash remains controlled separately by Cash Floor.</div>
+        <div class="funding-order-note"><strong>Use Strategy Builder to set a different value for selected years.</strong> Cash remains controlled separately by Cash Floor.</div>
       </div>
     </div>
 
@@ -1365,6 +1384,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
   <div class="sh">Complete Year-by-Year Cash Flow</div>
   <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied; <strong>‡</strong> = year or value updated through Year-End Closeout. A ‡ Total Tax may not equal the still-projected federal/state component columns. An IRA gift (QCD) goes directly to charity. Regular RMD columns show the cash still payable after the gift.</div>
   <div id="cf-insurance-summary"></div>
+  <div id="cf-spending-cost-note" class="marker-legend" hidden>Spending Cash Total includes the Spending Budget plus separately funded insurance premiums and Medicare.</div>
   <div class="marker-legend" id="cf-aca-note" hidden>Household shows the tax household size and the ages claimed dependents turn that year. ACA targets reflect any cushion entered in Strategy Builder. ACA household MAGI uses projected federal AGI, tax-exempt interest, nontaxable Social Security, and any additional ACA income entered. Future guidelines marked Projected use the plan's spending inflation rate.</div>
   <div class="marker-legend" id="cf-fixed-ira-summary" hidden></div>
   <div id="cf-wrap" style="overflow-x:auto;overflow-y:auto;max-height:75vh;position:relative;isolation:isolate;background:#fffdf5">
@@ -2802,6 +2822,8 @@ function defaultState() {
     // Optional year-end historical actuals. Final MAGI feeds the two-year IRMAA lookback;
     // activity detail is retained for comparison without replacing account balances.
     yearEndCloseouts:{},
+    annualCheckInLocks:{},
+    frozenYearResults:{},
     // Tax tables (editable, default = 2026 IRS values)
     taxTables: {
       2026: {
@@ -3157,6 +3179,31 @@ function liRouteReceipts(state,insurance,excess){
   return {gross,available,cash,invested:available-cash,used:gross-available,details:allocation};
 }
 
+function checkInLocked(state, year) {
+  return state.annualCheckInLocks?.[year] === true;
+}
+function yearResultsSnapshot(state, year) {
+  return state.frozenYearResults?.[year];
+}
+function yearResultsFrozen(state, year) {
+  return yearResultsSnapshot(state, year)?.active === true;
+}
+function checkInReadOnly(state, year) {
+  return checkInLocked(state, year) || yearResultsFrozen(state, year);
+}
+function restoreFrozenInheritedLots(current, saved) {
+  const savedById = new Map(saved.map(lot => [lot.id, lot]));
+  const currentIds = new Set(current.map(lot => lot.id));
+  const restored = current.map(lot => {
+    const prior = savedById.get(lot.id);
+    return {...lot, bal:prior?.bal ?? 0, active:prior?.active ?? false};
+  });
+  // Keep balances that were already in the household at the end of the frozen year.
+  saved.filter(lot => !currentIds.has(lot.id) && lot.active && lot.bal > 0)
+    .forEach(lot => restored.push({...lot}));
+  return restored.map((lot, idx) => ({...lot, idx}));
+}
+
 function runProjection(S, checkIn) {
   // A withholding election changes how a conversion's tax is paid, not the
   // conversion target itself. Build a normal-funding counterfactual once and
@@ -3180,7 +3227,7 @@ function runProjection(S, checkIn) {
   const hp2 = S.householdMode !== 'single' && !!(S.name2 && S.name2.trim());
 
   const insuranceSchedule = liBuildSchedule(S);
-  const insuranceRoutingActive = S.lifeInsurance?.enabled===true && liPolicies(S).some(p=>p.enabled!==false && liProceedsMode(p)!=='plan');
+  const hasInsuranceRouting = S.lifeInsurance?.enabled===true && liPolicies(S).some(p=>p.enabled!==false && liProceedsMode(p)!=='plan');
   let insuranceCashHeld=0;
   const fixedIraSchedules = S.ovFixedIraWithdrawals || [];
   const rothCashTransfers = new Map((S.ovRothCashTransfers || []).map(normalizeRothCashTransfer)
@@ -3197,11 +3244,30 @@ function runProjection(S, checkIn) {
   let cashFromRoth = 0;
   let secBalanceMix = {taxable:1, treasury:0, caMuni:0, otherMuni:0};
   ensureInheritedLotIds(S);
-  const pre2020Lots = getPre2020InhLots(S).map((lot, idx)=>Object.assign({idx, bal:0, active:false}, lot, {id:normalizeLotId(lot.id) || createInheritedLotId('pre2020', lot, idx)}));
-  const post2020Lots = (S.post2020InhLots||[]).map((lot, idx)=>Object.assign({idx, bal:0, active:false}, lot, {id:normalizeLotId(lot.id) || createInheritedLotId('post2020', lot, idx)}));
+  let pre2020Lots = getPre2020InhLots(S).map((lot, idx)=>Object.assign({idx, bal:0, active:false}, lot, {id:normalizeLotId(lot.id) || createInheritedLotId('pre2020', lot, idx)}));
+  let post2020Lots = (S.post2020InhLots||[]).map((lot, idx)=>Object.assign({idx, bal:0, active:false}, lot, {id:normalizeLotId(lot.id) || createInheritedLotId('post2020', lot, idx)}));
 
   const projectionEnd = checkIn ? Math.min(S.endYear, checkIn.year) : S.endYear;
-  for (let yr = S.startYear; yr <= projectionEnd; yr++) {
+  const previousYear = S.startYear - 1;
+  const projectionStart = yearResultsFrozen(S, previousYear) ? previousYear : S.startYear;
+  for (let yr = projectionStart; yr <= projectionEnd; yr++) {
+    const snapshot = yearResultsSnapshot(S, yr);
+    if (snapshot?.active) {
+      const {row, carry} = snapshot;
+      // Restore the closing state before the next year's Check-In overrides are applied.
+      ({endCash:cash, sec, ira1, ira2, roth1, roth2, hsa} = row);
+      ({cashFromRoth, insuranceCashHeld} = carry);
+      secBalanceMix = {...row.secBalanceMix};
+      pre2020Lots = restoreFrozenInheritedLots(pre2020Lots, carry.pre2020Lots);
+      post2020Lots = restoreFrozenInheritedLots(post2020Lots, carry.post2020Lots);
+      if (checkIn?.year === yr) {
+        checkIn.values = {...snapshot.checkIn.values};
+        checkIn.inheritedAccounts = {...snapshot.checkIn.inheritedAccounts};
+      }
+      if (yr >= S.startYear) rows.push({...row, resultsFrozen:true});
+      continue;
+    }
+    const insuranceRoutingActive = hasInsuranceRouting || insuranceCashHeld > 0;
     const by1Eff = calcBirthYearForPlan(S.by1, yr), by2Eff = calcBirthYearForPlan(S.by2, yr);
     const age1 = calcAgeForPlanYear(S.by1, yr), age2 = calcAgeForPlanYear(S.by2, yr); // age during the year (before birthday)
     const soy  = S.soy[yr] || {};
@@ -4253,9 +4319,11 @@ function runProjection(S, checkIn) {
         const irmaaLookbackYear = yr === S.startYear ? S.startYear - 2
                                : yr === S.startYear + 1 ? S.startYear - 1
                                : yr - 2;
-        const irmaaLookbackMagi = yr === S.startYear   ? (S.medicareMagi2||0) :
-                                  yr === S.startYear+1 ? (S.medicareMagi1||0) :
-                                  rows.length >= 2 ? (rows[rows.length-2].magi ?? rows[rows.length-2].agi) : magi;
+        const priorFrozenMagi = rows.length < 2 && yearResultsFrozen(S, irmaaLookbackYear)
+          ? yearResultsSnapshot(S, irmaaLookbackYear).row.magi : null;
+        const irmaaLookbackMagi = priorFrozenMagi ?? (yr === S.startYear ? (S.medicareMagi2||0) :
+          yr === S.startYear+1 ? (S.medicareMagi1||0) :
+          rows.length >= 2 ? (rows[rows.length-2].magi ?? rows[rows.length-2].agi) : magi);
         const survivorIRMAARelief = afterDeathYear && S.widowSSA44Relief === true && irmaaLookbackYear <= widowYear;
         const irmaaMagi = survivorIRMAARelief ? magi : irmaaLookbackMagi;
         const irmaaTx = calcIRMAA(irmaaMagi, taxFiling, taxAge1, taxAge2, taxHasP2, tables);
@@ -4498,7 +4566,7 @@ function runProjection(S, checkIn) {
       yr, age1, age2,
       ...(insurance ? {...insurance, insuranceBudgetReduction, spendingBeforeInsurance, spendingCash, householdSpending} : {}),
       cashDraw,
-      ...(rothCashTransfers.size ? {rothCashRequested1, rothCashRequested2, rothCashPaid1, rothCashPaid2,
+      ...(rothCashTransfers.size || cashFromRoth > 0 ? {rothCashRequested1, rothCashRequested2, rothCashPaid1, rothCashPaid2,
         rothCashCarried:cashFromRoth} : {}),
       // Funding sources
       atWages: netAtWages, grossWages1, grossWages2, atWages1, atWages2, ptWages, ptWages1, ptWages2, grossSS1, grossSS2, grossSS,
@@ -4558,6 +4626,9 @@ function runProjection(S, checkIn) {
       // Growth amounts (for transparency)
       gRate, secGrowth, ira1Growth, ira2Growth, roth1Growth, roth2Growth, secBalanceMix:Object.assign({}, secBalanceMix), secIncomeMix:Object.assign({}, secBalanceMix),
     });
+    if (checkIn?.year === yr && checkIn.captureResults) {
+      checkIn.carry = {cashFromRoth, insuranceCashHeld, pre2020Lots, post2020Lots};
+    }
   }
   return rows;
 }
@@ -6381,8 +6452,19 @@ function applyMigrations(merged) {
   };
   if (!Array.isArray(merged.ovSSStress)) merged.ovSSStress = [];
   if (!Array.isArray(merged.ovQcd)) merged.ovQcd = [];
-  for (const key of ['taxPaymentChecks','caTaxPaymentChecks','annualCheckInHistory']) {
+  for (const key of ['taxPaymentChecks','caTaxPaymentChecks','annualCheckInHistory','annualCheckInLocks','frozenYearResults']) {
     if (!merged[key] || typeof merged[key] !== 'object' || Array.isArray(merged[key])) merged[key] = {};
+  }
+  for (const [year, snapshot] of Object.entries(merged.frozenYearResults)) {
+    const row = snapshot?.row;
+    const carries = snapshot?.carry;
+    if (snapshot?.version !== 1 || typeof snapshot.active !== 'boolean' || row?.yr !== Number(year) ||
+        !['endCash','sec','ira1','ira2','roth1','roth2','hsa','magi'].every(key => Number.isFinite(row[key])) ||
+        !row.secBalanceMix || !snapshot.checkIn?.values || !carries ||
+        !Number.isFinite(carries.cashFromRoth) || !Number.isFinite(carries.insuranceCashHeld) ||
+        !['pre2020Lots','post2020Lots'].every(key => Array.isArray(carries[key]) && carries[key].every(lot => lot && typeof lot.id === 'string' && Number.isFinite(lot.bal)))) {
+      delete merged.frozenYearResults[year];
+    }
   }
   if (!merged.yearEndCloseouts || typeof merged.yearEndCloseouts !== 'object' || Array.isArray(merged.yearEndCloseouts)) merged.yearEndCloseouts = {};
   if (merged.ssStressPct == null || isNaN(merged.ssStressPct)) merged.ssStressPct = 0;
@@ -6616,27 +6698,29 @@ function p1(){ return S.name1||'Primary Person'; }
 function p2(){ return S.name2&&S.name2.trim()?S.name2:'Spouse/Partner'; }
 function hasP2(){ return S.householdMode !== 'single' && !!(S.name2&&S.name2.trim()); }
 function isWidowAfterDeathYear(row) {
+  if (row?.resultsFrozen) return row.frozenSurvivor != null;
   const yr = row && row.yr != null ? row.yr : row;
   return hasP2() && (S.widowMode||'off') !== 'off' && (parseInt(S.widowDeathYear)||0) > 0 && yr > (parseInt(S.widowDeathYear)||0);
 }
-function survivorPersonNum() {
+function survivorPersonNum(row) {
+  if (row?.resultsFrozen) return row.frozenSurvivor;
   return S.widowMode === 'p1Survives' ? 1 : S.widowMode === 'p2Survives' ? 2 : null;
 }
 function displayAge(row) {
   if (!row) return '';
   if (isWidowAfterDeathYear(row)) {
-    return survivorPersonNum() === 2 ? String(row.age2||'') : String(row.age1||'');
+    return survivorPersonNum(row) === 2 ? String(row.age2||'') : String(row.age1||'');
   }
   return hasP2() ? `${row.age1}/${row.age2}` : String(row.age1||'');
 }
 function hideAgeField(row, field) {
   if (!isWidowAfterDeathYear(row)) return false;
-  return (survivorPersonNum() === 1 && field === 'age2') || (survivorPersonNum() === 2 && field === 'age1');
+  return (survivorPersonNum(row) === 1 && field === 'age2') || (survivorPersonNum(row) === 2 && field === 'age1');
 }
 function displayAgeText(row) {
   if (!row) return '';
   if (isWidowAfterDeathYear(row)) {
-    return survivorPersonNum() === 2 ? `${p2()} age ${row.age2}` : `${p1()} age ${row.age1}`;
+    return survivorPersonNum(row) === 2 ? `${p2()} age ${row.age2}` : `${p1()} age ${row.age1}`;
   }
   return hasP2() ? `${p1()} age ${row.age1} · ${p2()} age ${row.age2}` : `${p1()} age ${row.age1}`;
 }
@@ -7368,10 +7452,15 @@ function todayDollarNetWorthForRow(r){
   return todayDollarValueForYear((r && r.netWorth) || 0, (r && r.yr) || S.startYear);
 }
 function todayDollarValueForYear(value, year){
+  const frozenFactor = yearResultsFrozen(S, year) ? yearResultsSnapshot(S, year).row.frozenDollarFactor : null;
+  if (Number.isFinite(frozenFactor)) return (value || 0) * frozenFactor;
   const baseYear = (proj && proj[0] && proj[0].yr) || S.startYear || year || new Date().getFullYear();
   const rawRate = parseF(S.spendInfl);
   const discountRate = Math.max(0, rawRate || rawRate === 0 ? rawRate : 0);
   return (value || 0) * rothLabDiscountFactor(year || baseYear, baseYear, discountRate);
+}
+function hasSeparateSpendingCosts(row){
+  return row.medicareFundingMode === 'separate' || (row.insurancePremiumsAdded || 0) > 0.49;
 }
 function renderDash(){
   if(!proj.length){
@@ -7476,9 +7565,8 @@ function renderSummaryTable(){
     ]},
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Spending\nBudget'},
-      ...(proj.some(r=>(r.insurancePremiumsAdded||0)>.49) ? [{f:'insurancePremiumsAdded',h:'Ins. Prem.\nAdded'}] : []),
       ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'}]:[]),
-      ...(proj.some(r=>r.medicareFundingMode==='separate'||(r.insurancePremiumsAdded||0)>.49)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
+      ...(proj.some(hasSeparateSpendingCosts)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
       {f:'actualTax',     h:'Funded Tax',   warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',    warn:true},
       {f:'totalRequired', h:'Total\nRequired', bold:true},
@@ -7615,6 +7703,7 @@ function renderSummaryTable(){
         const raw  = isAge && hideAgeField(r, col.f) ? null
                    : derived[col.f]!==undefined ? derived[col.f] : r[col.f];
         let val    = typeof raw==='string'?raw:col.pct ? PCT(raw) : isYr ? raw : isAge && (raw==null||raw<=0) ? '—' : W(raw, col.showZero);
+        if (isYr && r.resultsFrozen) val = r.yr + frozenResultsBadge(r);
         if(col.f==='irmaaTx' && r.irmaaSurvivorRelief) val = String(val) + ssa44YearMarker(r);
         if(col.ovr && r[col.ovr]) val = '✦ ' + val; // override active marker (thin space)
         let extra  = '';
@@ -7634,6 +7723,12 @@ function renderSummaryTable(){
 }
 
 // ── Cash Flow ─────────────────────────────────────────────────────────────
+function frozenResultsBadge(row) {
+  return row.resultsFrozen ? '<br><small title="Saved Year-End Closeout results">Frozen</small>' : '';
+}
+function closeoutYearLabel(row) {
+  return (row.closeoutStatus && row.closeoutStatus !== 'projected' ? '‡ ' : '') + row.yr + frozenResultsBadge(row);
+}
 function rowHasCloseoutIncomeTax(r){
   const c=(r&&r.closeoutActuals)||{};
   return ['incomeTax','federalIncomeTax','stateIncomeTax'].some(k=>c[k]!==null&&c[k]!==undefined&&c[k]!=='');
@@ -7777,6 +7872,7 @@ function renderCF(){
   const frozenTotal  = frozenWidths.reduce((a,b)=>a+b,0);
 
   const acaRows = proj.map(row => {
+    if (row.resultsFrozen) return row.frozenAca;
     const strategy = acaIncomeStrategyForYear(S,row.yr);
     return strategy ? acaIncomeTargetForProjectionRow(row, strategy) : null;
   });
@@ -7787,6 +7883,8 @@ function renderCF(){
   const fixedIraOwners = [1,2].filter(owner => scheduledRows.some(row => row['scheduledIraRequested'+owner] > 0));
   const rothCashOwners = [1,2].filter(owner => proj.some(row => row['rothCashRequested'+owner] > 0));
   renderCashFlowPlanningSummary(acaRows, scheduledRows);
+  const spendingNote = document.getElementById('cf-spending-cost-note');
+  if (spendingNote) spendingNote.hidden = !proj.some(hasSeparateSpendingCosts);
   const insuranceRoot = document.getElementById("cf-insurance-summary");
   if (insuranceRoot) insuranceRoot.innerHTML=liCashFlowNotice(S,proj);
 
@@ -7827,9 +7925,8 @@ function renderCF(){
     ]},
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Spending\nBudget'},
-      ...(proj.some(r=>(r.insurancePremiumsAdded||0)>.49) ? [{f:'insurancePremiumsAdded',h:'Ins. Prem.\nAdded'}] : []),
       ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'}]:[]),
-      ...(proj.some(r=>r.medicareFundingMode==='separate'||(r.insurancePremiumsAdded||0)>.49)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
+      ...(proj.some(hasSeparateSpendingCosts)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
       {f:'actualTax',     h:'Funded\nTax',        warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',         warn:true},
       {f:'totalRequired', h:'Total\nRequired',   bold:true},
@@ -7913,7 +8010,7 @@ function renderCF(){
   const hasBondIncomeDetail = proj.some(r => Math.abs(r.treasuryInterest||0) > 0.49 || Math.abs(r.caMuniInterest||0) > 0.49 || Math.abs(r.otherMuniInterest||0) > 0.49);
   const hasBondBalanceDetail = proj.some(r => Math.abs(r.startSecTreasuryBal||0) > 0.49 || Math.abs(r.startSecCAMuniBal||0) > 0.49 || Math.abs(r.startSecOtherMuniBal||0) > 0.49);
   const hideWhenEmptyCols = new Set([
-    'insuranceDeathBenefit','insuranceSurrender','insuranceGain','insurancePremiumsAdded','insurancePremiumsIncluded','insuranceBudgetReduction',
+    'insuranceDeathBenefit','insuranceSurrender','insuranceGain','insurancePremiumsIncluded','insuranceBudgetReduction',
     'atWages','ptWages','grossSS1','grossSS2','rmd1','rmd2','divs',
     'cashDraw','ira1Addl','ira2Addl','stkSales','rothDraw1','rothDraw2','hsaWith',
     'cashGapNeeded',
@@ -8009,7 +8106,7 @@ function renderCF(){
       const isAge = col.f==='age1'||col.f==='age2';
       let fval = isAge && hideAgeField(r, col.f) ? '—'
         : isAge && r[col.f]<=0 ? '—' : r[col.f];
-      if (col.f==='yr' && r.closeoutStatus && r.closeoutStatus!=='projected') fval = '‡ '+fval;
+      if (col.f==='yr') fval = closeoutYearLabel(r);
       cells += `<td style="position:sticky;left:${left}px;z-index:2;
         width:${col.w}px;min-width:${col.w}px;max-width:${col.w}px;
         padding:3px 4px;text-align:center;font-family:'JetBrains Mono',monospace;
@@ -8034,9 +8131,10 @@ function renderCF(){
     const fundingWages = (r.atWages||0) + (r.ptWages||0); // cash received (for MANDATORY FUNDING section)
     const aca = acaRows[ri];
     const difference = aca ? Math.round(aca.difference * 100) / 100 : null;
-    const derived = {insuranceSurrender:liSurrenderDisplay(r),spendingCash:r.spendingCash??r.spending,taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
+    const derived = {insuranceSurrender:liSurrenderDisplay(r),
+      spendingCash:r.spendingCash??r.spending,taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
       ...balancesAfterRothCashTransfer(r),
-      acaHousehold:showAcaTargets ? acaHouseholdLabel(r) : null,
+      acaHousehold:showAcaTargets ? (r.resultsFrozen ? r.frozenAcaHousehold : acaHouseholdLabel(r)) : null,
       acaMagi:aca ? f$(aca.magi) : null,
       acaTarget:aca ? f$(aca.target) + (aca.projected ? ' (Projected)' : '') : null,
       acaDifference:aca ? acaIncomeRoomLabel(aca.difference) : '—',
@@ -8407,7 +8505,7 @@ function renderYD(){
   const yr=parseInt(document.getElementById('yd-sel').value)||S.startYear;
   const r=proj.find(x=>x.yr===yr);
   if(!r)return;
-  document.getElementById('yd-badge').textContent=displayAgeText(r);
+  document.getElementById('yd-badge').textContent=displayAgeText(r)+(r.resultsFrozen?' · Frozen results':'');
   const dr=(l,v,cls='')=>`<div class="dr ${cls}"><span class="dl">${l}</span><span class="dv">${v}</span></div>`;
   const agiWages = (r.w2AGI||0) + (r.ptWages||0);
   const agiIRADraws = (r.rmd1||0) + (r.rmd2||0) + (r.pre2020InhDraw||0) + (r.pre2020InhAddl||0) + (r.post2020InhDraw||0) + (r.ira1Addl||0) + (r.ira2Addl||0);
@@ -8725,7 +8823,7 @@ function renderSOY(){
       }
     }).join('');
     tbody.push(`<tr class="${hasData?'soy-entered':''}" onclick="editSOY(${y})" style="cursor:pointer">
-      <td class="soy-yr-cell">${y}</td>
+      <td class="soy-yr-cell">${y}${checkInReadOnly(S, y) ? ' · Locked' : ''}</td>
       <td class="soy-age-cell">${hasP2()?a1+"/"+a2:a1}</td>
       ${cells}</tr>`);
   }
@@ -8742,6 +8840,11 @@ function fmtWhole(n) {
 
 function editSOY(yr){
   soyEditYear=yr;
+  if (checkInReadOnly(S, yr)) {
+    document.getElementById('soy-edit-panel').innerHTML =
+      '<div class="setup-check done"><div class="setup-check-title">'+yr+' entries are read-only</div><div class="setup-check-body">Review this year under Setup Guide → Annual Check-In.</div></div>';
+    return;
+  }
   const s=S.soy[yr]||{};
   const a1=yr-S.by1-1, a2=yr-S.by2-1;
   const ss1Info = socialSecurityEntryInfo(1,yr,'startOfYear');
@@ -8935,12 +9038,14 @@ function editSOY(yr){
 
 
 function setSOY(yr,key,val){
+  if (checkInReadOnly(S, yr)) return;
   if(!S.soy[yr])S.soy[yr]={};
   S.soy[yr][key]=val===''?null:val;
   saveState(S);showSaved();
 }
 
 function setSOYFromEdit(yr,key,val,projDef){
+  if (checkInReadOnly(S, yr)) return;
   // If user clears to blank, remove the override (revert to projected)
   // If user types a value that exactly matches the projected default, still save it
   if(!S.soy[yr])S.soy[yr]={};
@@ -9056,6 +9161,7 @@ function refreshSOYRow(yr){
 }
 
 function setSOYPct(yr,key,val){
+  if (checkInReadOnly(S, yr)) return;
   if(!S.soy[yr])S.soy[yr]={};
   S.soy[yr][key] = val==='' ? null : String(parseFloat(val)/100);
   saveState(S); showSaved();
@@ -9064,6 +9170,7 @@ function setSOYPct(yr,key,val){
 }
 
 function clearSOY(yr){
+  if (checkInReadOnly(S, yr)) return;
   S.soy[yr]={};
   saveState(S);showSaved();
   proj=runProjection(S);
@@ -10619,6 +10726,7 @@ function buildReportPayload(){
   };
   const rows = (proj||[]).map(r=>({
     yr:r.yr, age1:r.age1, age2:r.age2,
+    ...(r.resultsFrozen ? {resultsFrozen:true, frozenSurvivor:r.frozenSurvivor} : {}),
     grossWages1:r.grossWages1||0, grossWages2:r.grossWages2||0,
     atWages:r.atWages||0, atWages1:r.atWages1||0, atWages2:r.atWages2||0,
     ptWages1:r.ptWages1||0, ptWages2:r.ptWages2||0,
@@ -10767,9 +10875,9 @@ function generateReport(){
            `$${a.toLocaleString('en-US',{maximumFractionDigits:0})}`;
     return neg?`(${s})`:s; };
   const fp=v=>v!=null?`${(parseFloat(v)*100).toFixed(1)}%`:'—';
-  const widowAfter = r => has2 && A.widowMode && A.widowMode !== 'off' && A.widowDeathYear && r.yr > A.widowDeathYear;
+  const widowAfter = r => r.resultsFrozen ? r.frozenSurvivor != null : (has2 && A.widowMode && A.widowMode !== 'off' && A.widowDeathYear && r.yr > A.widowDeathYear);
   const age=(r)=> widowAfter(r)
-    ? (A.widowMode === 'p2Survives' ? String(r.age2||'') : String(r.age1||''))
+    ? ((r.resultsFrozen ? r.frozenSurvivor === 2 : A.widowMode === 'p2Survives') ? String(r.age2||'') : String(r.age1||''))
     : has2&&r.age2?`${r.age1}/${r.age2}`:String(r.age1||'');
   const dz=(v)=>v?fd(v,true):'—';
   const th=(t)=>`<th>${t}</th>`;
@@ -11247,6 +11355,7 @@ function generateReport(){
     if(full.medicareFundingMode==='separate'){
       funds.push(['Medicare funded separately',full.medicareFunded]);
     }
+    if ((full.insurancePremiumsAdded || 0) > 0.49) funds.push(['Spending Cash Total',full.spendingCash]);
     if(taxFunding>0 || full.taxOvrActive) funds.push([taxFundingLabel,taxFunding]);
     if(cashGap>0) funds.push(['Cash Gap (floor rebuild)',cashGap]);
     if(unfunded>0) funds.push(['⚠ Funding Gap',unfunded]);
@@ -11394,7 +11503,7 @@ function generateReport(){
        ...(has2 ? [{group:'Start-of-Year Balances',label:setupEsc(A.name2)+'\nRoth',cell:(r,v)=>td(fd(v.rothAfterTransfer2,true),'r')}] : [])]
     : [{group:'Start-of-Year Balances',label:'Roth',show:cfAny((r,v)=>v.roth_soy),cell:(r,v)=>td(fd(v.roth_soy,true),'r')}];
   const cfCols=[
-    {group:'Year',label:'Year',cell:(r,v)=>td((r.closeoutStatus&&r.closeoutStatus!=='projected'?'‡ ':'')+r.yr)},
+    {group:'Year',label:'Year',cell:(r,v)=>td(closeoutYearLabel(r))},
     {group:'Year',label:'Ages',cell:(r,v)=>td(age(r))},
     {group:'Sources',label:'Wages',show:cfAny((r,v)=>v.wages),cell:(r,v)=>td(dz(v.wages),'r')},
     {group:'Sources',label:'Social\nSec.',show:cfAny((r,v)=>v.ss),cell:(r,v)=>td(dz(v.ss),'r')},
@@ -11409,10 +11518,12 @@ function generateReport(){
     {group:'Sources',label:'Sec/Cash\nDraw',show:cfAny((r,v)=>v.stkCash),cell:(r,v)=>td(dz(v.stkCash),'r')},
     ...cfInsuranceCols,
     {group:'Sources',label:'Total\nFunded',cell:(r,v)=>td(fd(v.totalFunded,true),'r bold')},
-    {group:'Required',label:'Spend.\nBudget',cell:(r,v)=>td(fd(r.spending,true),'r')},
-    ...(cfAny(r=>r.insurancePremiumsAdded,0.5)?[{group:'Required',label:'Ins. Prem.\nAdded',cell:r=>td(dz(r.insurancePremiumsAdded),'r')}]:[]),
+    {group:'Required',label:'Spend.\nBudget',cell:r=>td(fd(r.spending,true),'r')},
     ...(rows.some(r=>r.medicareFundingMode==='separate')?[
       {group:'Required',label:'Med.\nFunded',cell:r=>td(dz(r.medicareFunded),'r')}
+    ]:[]),
+    ...(rows.some(hasSeparateSpendingCosts)?[
+      {group:'Required',label:'Spend. Cash\nTotal',cell:r=>td(fd(r.spendingCash??r.spending,true),'r')}
     ]:[]),
     {group:'Required',label:'Funded\nTaxes',show:cfAny((r,v)=>v.taxFunding),cell:(r,v)=>td(dz(v.taxFunding),'r')},
     {group:'Required',label:'Cash\nGap',show:cfAny((r,v)=>v.cashGap),cell:(r,v)=>td(dzGap(v.cashGap),'r')},
@@ -11469,7 +11580,7 @@ function generateReport(){
   const cfTaxBalanceRows=rows.map(r=>{
     const v=cfVals(r);
     return `<tr>
-      ${td((r.closeoutStatus&&r.closeoutStatus!=='projected'?'‡ ':'')+r.yr)}${td(age(r))}
+      ${td(closeoutYearLabel(r))}${td(age(r))}
       ${td((rowHasCloseoutIncomeTax(r)?'‡ ':'')+fd(r.incomeTax,true),'r')}${td(dz(r.irmaaTx),'r')}${td(dz(r.medicareBase),'r')}${td(fp(r.effRate),'r')}${td(fp(r.margRate),'r')}
       ${cfCashCols.map(c=>c.cell(r,v)).join('')}${td(fd(v.sec_soy,true),'r')}${td(fd(v.ira_soy,true),'r')}${cfRothCols.map(c=>c.cell(r,v)).join('')}${td(fd(r.startHSA||0,true),'r')}${td(fd((r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0),true),'r')}${td(fd(v.nw_soy,true),v.sf?'r bold red':'r bold')}${td(fd(v.nw_soy_today,true),v.sf?'r bold red':'r bold')}
     </tr>`;
@@ -11559,7 +11670,7 @@ function generateReport(){
   const txRows=rows.map(r=>{
     const ded=r.effDed||r.stdDed||0, flag=(r.effDed||0)>((r.stdDed||0)+(r.seniorBonus||0)+(r.charityDed||0))?'✦ ':'';
     return `<tr>
-      ${td((r.closeoutStatus&&r.closeoutStatus!=='projected'?'‡ ':'')+r.yr)}${td(age(r))}${td(((r.closeoutActuals||{}).agi!==null&&(r.closeoutActuals||{}).agi!==undefined&&(r.closeoutActuals||{}).agi!==''?'‡ ':'')+fd(r.agi,true),'r')}
+      ${td(closeoutYearLabel(r))}${td(age(r))}${td(((r.closeoutActuals||{}).agi!==null&&(r.closeoutActuals||{}).agi!==undefined&&(r.closeoutActuals||{}).agi!==''?'‡ ':'')+fd(r.agi,true),'r')}
       ${td(flag+fd(ded,true),'r')}${td(r.seniorBonus>0?fd(r.seniorBonus,true):'—','r')}${td(r.charityDed>0?fd(r.charityDed,true):'—','r')}${td(fd(r.taxableInc,true),'r')}
       ${td(r.taxFiling||A.filing)}
       ${td(fd(r.fedOrd,true),'r')}${td(dz(r.ltcg),'r')}${td(dz(r.niit),'r')}${hasEarlyIraTax?td(dz(r.earlyIraTax),'r'):''}${td(dz(r.stTax),'r')}
@@ -11722,6 +11833,7 @@ function generateReport(){
     </tr></thead><tbody>${cfTaxBalanceRows}</tbody></table>
   </div>
   <p class="note cf-screen-only">‡ = value or year updated through Year-End Closeout. Total Funded should generally match Total Required. Funded Taxes may differ from Income Tax when tax funding is overridden. Cash Gap is the amount needed to rebuild the cash floor. Start-of-Year Balances include Cash, Securities, IRA, Roth, HSA + Inherited IRA, and Net Worth. NW Today $ (PV) discounts start-of-year net worth back to the plan start year using spending inflation. Net Worth in red = shortfall year.</p>
+  ${rows.some(hasSeparateSpendingCosts) ? '<p class="note">Spending Cash Total includes the Spending Budget plus separately funded insurance premiums and Medicare.</p>' : ''}
   ${cfInsuranceCols.length ? '<p class="note">Insurance cash receipts are included in Total Funded. ~ marks a planning estimate; Pending amounts are excluded from funding. Surrender tax is included in Income Tax.</p>' : ''}
   ${showRothCashTransfers ? '<p class="note">Cash After Roth Transfer is used to check the cash floor. Roth balances are shown after scheduled transfers to cash.</p>' : ''}
   <p class="note cf-print-only">Print view uses a single landscape cash-flow table so funding sources, funding needs, tax/Medicare, and start-of-year balances can be audited together. NW Today $ (PV) shows start-of-year net worth in plan-start-year purchasing power.</p>
@@ -13195,7 +13307,7 @@ function rothLabRenderTabs(){
 }
 function rothLabRenderFieldGuide(){
   const cards = [
-    ['Current Plan','This is the plan exactly as saved now. It shows the Roth conversion rows already in the Strategy Builder or Override Tables. Use it as the baseline unless a saved User Scenario tells the story better.'],
+    ['Current Plan','This is the plan exactly as saved now. It includes the saved Roth conversion strategies. Use it as the baseline unless a saved User Scenario tells the story better.'],
     ['User Scenario','A frozen copy of Current Plan. Save one before experimenting, then restore it later if you want to go back. It does not update automatically when Current Plan changes.'],
     ['Analysis Start and End','These are the years where the lab actively changes Roth conversion targets. The app still runs the whole projection afterward so you can see final IRA, Roth, taxes, and net worth.'],
     ['Conversion Tax Funding','This saved-plan assumption determines whether incremental conversion tax follows normal funding, uses cash/taxable assets, uses a separate grossed-up IRA withdrawal, or is withheld from the gross conversion. Withholding reduces Net to Roth.'],
@@ -13791,8 +13903,8 @@ function showWelcomeModal() {
           ['2️⃣','Readiness Checks','<strong>Setup Guide → Readiness:</strong> See what is complete, what is missing, and which defaults should be reviewed before relying on a report.'],
           ['3️⃣','Opening Balances & Annual Check-In','<strong>Setup Guide → Annual Check-In:</strong> Select the year, review projected wages, spending, Social Security, and starting balances, then save the actual values you enter.'],
           ['4️⃣','Optional Year-End Closeout','<strong>Setup Guide → Year-End Closeout:</strong> Compare the completed year with the plan, preserve final AGI and Medicare MAGI, and carry actual MAGI into the IRMAA calculation two years later.'],
-          ['5️⃣','Strategy Builder','<strong>Setup Guide → Strategy Builder:</strong> Add future events like retirement, one-year spending changes, tax funding timing, state moves, cash floor changes, Roth conversion targets, or portfolio growth changes.'],
-          ['6️⃣','Review Results & Expert Views','<strong>Dashboard</strong> shows net worth trajectory and a 3-year action plan. <strong>Cash Flow</strong> shows every year in detail. Inputs, Start of Year, and Override Tables remain available for expert editing.'],
+          ['5️⃣','Strategy Builder','<strong>Setup Guide → Strategy Builder:</strong> Plan events such as a one-year spending change, a move to another state, or a Roth conversion. Set the last year for wages or non-wage income under Interview → Income.'],
+          ['6️⃣','Review Results & Expert Views','<strong>Dashboard</strong> shows net worth trajectory and a 3-year action plan. <strong>Cash Flow</strong> shows every year in detail. Advanced provides access to Inputs and Start of Year.'],
         ].map(([ic,title,desc])=>`
           <div style="background:#2a1e08;border:1px solid #4a3810;border-radius:6px;padding:10px 14px;display:flex;gap:10px;align-items:flex-start">
             <div style="font-size:18px;flex-shrink:0;margin-top:1px">${ic}</div>
@@ -13926,7 +14038,8 @@ let setupStep = 0;
 let setupCheckYear = null;
 let setupAnnualSaved = null;
 let setupCloseoutYear = null;
-let setupStrategyType = 'spending-onetime';
+let setupStrategyType = '';
+let setupStrategySearch = '';
 let setupFixedIraStartYear = null;
 let setupEditingStrategy = null;
 let setupStrategyInitialValues = null;
@@ -13981,9 +14094,12 @@ function setupYear(){
   return parseInt(S.startYear) || new Date().getFullYear();
 }
 function setupCheckYearValue(){
-  const requested = setupCheckYear ?? new Date().getFullYear();
-  setupCheckYear = Math.max(setupYear(), Math.min(requested, S.endYear || setupYear()));
-  return setupCheckYear;
+  const start = setupYear(), end = S.endYear || start;
+  if (setupCheckYear >= start && setupCheckYear <= end) return setupCheckYear;
+  let year = start;
+  while (year < end && checkInReadOnly(S, year)) year++;
+  setupCheckYear = year;
+  return year;
 }
 function setupHasSOYValue(yr, key){
   const v = S.soy && S.soy[yr] ? S.soy[yr][key] : null;
@@ -14142,7 +14258,7 @@ function setupSOYInput(label, yr, key, kind, opts){
   const max = opts.max != null ? " max='"+setupEsc(opts.max)+"'" : '';
   const placeholder = opts.placeholder ? " placeholder='"+setupEsc(opts.placeholder)+"'" : '';
   const rerender = opts.rerender ? 'true' : 'false';
-  const control = "<input type='number' value='"+setupEsc(value)+"'"+step+min+max+placeholder+" onchange=\"setupSetSOY("+yr+",'"+key+"','"+kind+"',this.value,"+rerender+")\">";
+  const control = "<input type='number' value='"+setupEsc(value)+"'"+step+min+max+placeholder+(checkInReadOnly(S, yr) ? " readonly title='Review this locked year in Annual Check-In'" : '')+" onchange=\"setupSetSOY("+yr+",'"+key+"','"+kind+"',this.value,"+rerender+")\">";
   return setupField(label, control, opts.note || '');
 }
 function setupPlanLengthField(){
@@ -14173,7 +14289,7 @@ function setupSetState(key, kind, value, rerender){
   if (key === 'startYear') {
     const yrs = (S.endYear && S.startYear) ? Math.max(1, S.endYear - S.startYear + 1) : 30;
     S.endYear = (parseInt(S.startYear) || new Date().getFullYear()) + yrs - 1;
-    setupCheckYear = S.startYear;
+    setupCheckYear = null;
   }
   if (key === 'householdMode') {
     if (S.householdMode === 'single') {
@@ -14196,6 +14312,7 @@ function setupSetBoolState(key, value, rerender){
   setupAfterChange(!!rerender);
 }
 function setupSetSOY(yr, key, kind, value, rerender){
+  if (checkInReadOnly(S, yr)) return;
   if (!S.soy) S.soy = {};
   if (!S.soy[yr]) S.soy[yr] = {};
   if (value === null || value === undefined || value === '') S.soy[yr][key] = null;
@@ -14203,7 +14320,53 @@ function setupSetSOY(yr, key, kind, value, rerender){
   else S.soy[yr][key] = value;
   setupAfterChange(!!rerender);
 }
+function setupSetYearFreeze(year, action) {
+  if (year < S.startYear || year > S.endYear) return;
+  const saved = yearResultsSnapshot(S, year);
+  if (action === 'freeze' && !saved?.active) {
+    if (!confirm('Freeze '+year+' as it appears in the plan now? Actuals stay actuals and estimates stay estimates. The closing balances will carry forward where the next Check-In is blank.')) return;
+    const checkIn = {year, captureResults:true};
+    const row = runProjection(S, checkIn).at(-1);
+    if (row?.yr !== year || !checkIn.carry) return;
+    const strategy = acaIncomeStrategyForYear(S, year);
+    const aca = strategy ? acaIncomeTargetForProjectionRow(row, strategy) : null;
+    const snapshot = {
+      version:1, active:true,
+      row:{...row, frozenDollarFactor:todayDollarValueForYear(1, year),
+        frozenAca:aca, frozenAcaHousehold:acaHouseholdLabel(row),
+        frozenSurvivor:isWidowAfterDeathYear(row) ? survivorPersonNum() : null},
+      carry:checkIn.carry,
+      checkIn:{values:checkIn.values, inheritedAccounts:checkIn.inheritedAccounts},
+      savedEntries:S.soy[year] ?? null,
+    };
+    S.frozenYearResults ??= {};
+    S.frozenYearResults[year] = JSON.parse(JSON.stringify(snapshot));
+  } else if (action === 'unfreeze' && saved?.active) {
+    if (!confirm('Unfreeze '+year+' so its results use current plan settings? You can restore the saved freeze.')) return;
+    saved.active = false;
+  } else if (action === 'restore' && saved && !saved.active) {
+    const entriesChanged = JSON.stringify(S.soy[year] ?? null) !== JSON.stringify(saved.savedEntries);
+    if (entriesChanged && checkInLocked(S, year)) {
+      alert('Unlock '+year+' in Annual Check-In before restoring the earlier entries.');
+      return;
+    }
+    if (!confirm('Restore the previous '+year+' freeze? This also restores the saved Check-In and Closeout entries from that copy.')) return;
+    if (entriesChanged) {
+      if (saved.savedEntries) S.soy[year] = {...saved.savedEntries};
+      else delete S.soy[year];
+    }
+    const closeout = saved.row.closeoutActuals || {};
+    if (Object.keys(closeout).length) S.yearEndCloseouts[year] = {...closeout};
+    else delete S.yearEndCloseouts[year];
+    saved.active = true;
+  } else {
+    return;
+  }
+  setupAfterChange(true);
+  showSaved();
+}
 function setupSetCloseout(yr, key, value, rerender){
+  if (yearResultsFrozen(S, yr)) return;
   if (!S.yearEndCloseouts || typeof S.yearEndCloseouts !== 'object') S.yearEndCloseouts = {};
   if (!S.yearEndCloseouts[yr]) S.yearEndCloseouts[yr] = {status:'projected'};
   S.yearEndCloseouts[yr][key] = value === null || value === undefined || value === '' ? null : value;
@@ -14211,10 +14374,12 @@ function setupSetCloseout(yr, key, value, rerender){
   setupAfterChange(!!rerender);
 }
 function setupClearCloseout(yr){
+  if (yearResultsFrozen(S, yr)) return;
   if (S.yearEndCloseouts) delete S.yearEndCloseouts[yr];
   setupAfterChange(true);
 }
 function setupCopyProjectedCloseout(yr){
+  if (yearResultsFrozen(S, yr)) return;
   const row = (proj||[]).find(r=>r.yr===yr) || {};
   if (!S.yearEndCloseouts || typeof S.yearEndCloseouts !== 'object') S.yearEndCloseouts = {};
   S.yearEndCloseouts[yr] = {
@@ -14251,6 +14416,11 @@ function setupAfterChange(rerender){
 function setupSetView(view){
   if (view === setupView || !setupLeaveAnnual() || !setupSaveStrategyEdits()) return;
   setupView = view;
+  if (view === 'strategy') {
+    setupStrategyType = '';
+    setupEditingStrategy = null;
+    setupFixedIraStartYear = null;
+  }
   renderSetupGuide();
 }
 function setupSetStep(step){
@@ -14389,6 +14559,7 @@ function renderSetupGuide(forceAnnual = false){
       '</div>' +
       (setupView === 'insuranceLab' ? renderInsuranceLab() : setupView === 'readiness' ? renderSetupReadinessView() : setupView === 'annual' ? renderSetupAnnualView() : setupView === 'closeout' ? renderSetupCloseoutView() : setupView === 'strategy' ? renderSetupStrategyView() : renderSetupInterviewView()) +
     '</div>';
+  if (setupView === 'strategy' && !setupStrategyType && setupStrategySearch) setupUpdateStrategySearch(setupStrategySearch);
   setupStrategyInitialValues = setupView === 'strategy' && setupStrategyEditing() ? setupStrategyFieldValues() : null;
   setupRefreshStrategySaveStatus();
   setupAnnualRefreshProjection();
@@ -14552,7 +14723,7 @@ function renderSetupAssumptionsStep(){
     setupSelect('Third Investment Draw Source','fundingOrder3',S.fundingOrder3 || 'ROTH',FUNDING_ORDER_OPTIONS,{rerender:true,note:'Usually Roth is last because it can grow tax-free, but the order is up to the plan.'})
   ].join('');
   return [
-    setupInfoCard('Defaults, not promises', 'These are the starting assumptions the model uses when no year-specific strategy says otherwise. Most can be changed later through Strategy Builder without editing raw override tables.', 'warn'),
+    setupInfoCard('Defaults, not promises', 'These are the starting assumptions the model uses when no year-specific strategy says otherwise. Use Strategy Builder to change an assumption for a year or range of years.', 'warn'),
     '<div class="sh" style="grid-column:1/-1">Growth, Income, and Inflation</div>',
     '<div class="setup-field-grid" style="grid-column:1/-1">'+investmentFields+'</div>',
     '<div class="sh" style="grid-column:1/-1">Default Draw Order</div>',
@@ -15498,12 +15669,13 @@ function setupAnnualFieldValue(row, key, kind){
 }
 function setupAnnualField(label, key, opts = {}){
   const kind = opts.kind || 'money';
-  const value = setupAnnualFieldValue(setupAnnualSaved.row, key, kind);
+  const {year, row} = setupAnnualSaved;
+  const value = setupAnnualFieldValue(row, key, kind);
   const id = 'check-in-' + key;
   const inherited = ['pre2020Inh1','pre2020Inh2','post2020Inh'].includes(key);
   return `<div class="setup-field">
     <label for="${id}">${setupEsc(label)}</label>
-    <input id="${id}" data-check-in-key="${key}" data-kind="${kind}" type="number" min="0"
+    <input id="${id}" data-check-in-key="${key}" data-kind="${kind}" type="number" min="0" ${checkInReadOnly(S, year) ? 'readonly' : ''}
       ${kind !== 'money' ? 'max="100"' : ''} step="any" value="${setupEsc(value)}" aria-describedby="${id}-source${inherited ? ' '+id+'-warning' : ''}"
       oninput="setupAnnualRefreshStatus()" onchange="setupAnnualRefreshProjection()">
     <span id="${id}-source" class="check-in-source"></span>
@@ -15555,7 +15727,11 @@ function setupAnnualRefreshStatus(draft = setupAnnualDraft(), message){
   const status = document.getElementById('check-in-status');
   if (status && draft) {
     const year = setupAnnualSaved.year;
-    status.textContent = message || (pending ? 'Unsaved changes for '+year : 'No unsaved changes for '+year);
+    status.textContent = message || (yearResultsFrozen(S, year) ? year+' results are frozen' :
+      checkInLocked(S, year) ? year+' Check-In is locked' :
+      pending ? 'Unsaved changes for '+year : 'No unsaved changes for '+year);
+    const lockButton = document.getElementById('check-in-lock');
+    if (lockButton) lockButton.disabled = pending;
     status.dataset.pending = pending;
     document.querySelectorAll('[data-check-in-save], [data-check-in-cancel]').forEach(btn => btn.disabled = !pending);
     draft.fields.forEach(field => {
@@ -15598,6 +15774,7 @@ function setupAnnualRefreshProjection(message){
 function setupLeaveAnnual(){
   if (setupAnnualHasEdits() && !confirm('Discard the unsaved Annual Check-In changes for '+setupAnnualSaved.year+'?')) return false;
   setupAnnualSaved = null;
+  setupCheckYear = null;
   setupAnnualRefreshStatus(null);
   return true;
 }
@@ -15613,6 +15790,7 @@ function setupStageAnnualRestore(action){
   const draft = setupAnnualDraft();
   if (!draft) return;
   const year = setupAnnualSaved.year;
+  if (checkInReadOnly(S, year)) return;
   const history = S.annualCheckInHistory?.[year];
   const restored = action === 'projection' ? {} : history?.[action];
   if (!restored) return;
@@ -15630,6 +15808,7 @@ function setupSaveAnnual(){
   const draft = setupAnnualDraft();
   if (!draft?.pending || !draft.edits.every(field => field.reportValidity())) return;
   const {year, plan, row:previous} = setupAnnualSaved;
+  if (checkInReadOnly(S, year)) return;
   if (plan !== S) {
     setupAnnualRefreshStatus(draft, 'The saved plan changed. Cancel these edits to reload the latest values.');
     return;
@@ -15649,12 +15828,31 @@ function setupSaveAnnual(){
   showSaved();
 }
 
+function setupToggleAnnualLock(year) {
+  if (setupAnnualSaved?.plan !== S || setupAnnualSaved.year !== year ||
+      yearResultsFrozen(S, year) || setupAnnualHasEdits()) return;
+  S.annualCheckInLocks ??= {};
+  if (checkInLocked(S, year)) {
+    if (!confirm('Unlock the '+year+' Check-In so its saved entries can be edited?')) return;
+    delete S.annualCheckInLocks[year];
+  } else {
+    S.annualCheckInLocks[year] = true;
+  }
+  setupAfterChange(true);
+  showSaved();
+}
 function renderSetupAnnualView(){
+  if (setupAnnualSaved && setupAnnualSaved.plan !== S) setupCheckYear = null;
   const yr = setupCheckYearValue();
   setupAnnualSaved = {year:yr, plan:S, row:{...S.soy[yr]}};
   const history = S.annualCheckInHistory?.[yr];
+  const frozen = yearResultsFrozen(S, yr);
+  const locked = checkInReadOnly(S, yr);
   const opts = [];
-  for (let y = S.startYear; y <= S.endYear; y++) opts.push('<option value="'+y+'" '+(y===yr?'selected':'')+'>'+y+(y===new Date().getFullYear()?' (current year)':'')+'</option>');
+  for (let y = S.startYear; y <= S.endYear; y++) {
+    const status = yearResultsFrozen(S, y) ? ' · Results frozen' : checkInLocked(S, y) ? ' · Locked' : '';
+    opts.push('<option value="'+y+'" '+(y===yr?'selected':'')+'>'+y+(y===new Date().getFullYear()?' (current year)':'')+status+'</option>');
+  }
   const has2 = hasP2();
   const ss1Info = socialSecurityEntryInfo(1,yr,'annual');
   const ss2Info = has2 ? socialSecurityEntryInfo(2,yr,'annual') : null;
@@ -15705,6 +15903,20 @@ function renderSetupAnnualView(){
     : `<button type="button" class="btn btn-light" onclick="setupStageAnnualRestore('projection')">Use ${yr} Projections</button>`;
   const saveButton = `<button type="submit" class="btn btn-dark" data-check-in-save>Save ${yr} Check-In</button>`;
   const cancelButton = '<button type="button" class="btn btn-light" data-check-in-cancel onclick="renderSetupGuide(true)">Cancel Changes</button>';
+  const lockButton = frozen ? '' :
+    `<button type="button" class="btn btn-dark" id="check-in-lock" onclick="setupToggleAnnualLock(${yr})">${locked ? 'Unlock' : 'Lock'} ${yr} Check-In</button>`;
+  const annualActions = locked ? lockButton : `
+    ${saveButton}
+    ${cancelButton}
+    <button type="button" class="btn btn-light" onclick="setupStageAnnualRestore('previous')" ${history?.previous ? '' : 'disabled'}>Restore Previous Saved Values</button>
+    ${resetButton}
+    ${lockButton}`;
+  const annualNote = frozen ? 'Open Year-End Closeout and unfreeze this year to make a correction.' :
+    locked ? 'Saved entries are read-only. Year-End Closeout is still available.' :
+    'Restore Previous Saved Values brings back the values from before the last save. '+(firstYear
+      ? 'Restore Opening Values brings back the first plan year’s values as they were before its first Check-In save.'
+      : 'Use Projections clears this year’s Check-In entries.')+
+      ' Both take effect when you save. Lock Check-In protects your saved entries. Year-End Closeout stays available.';
   return `<form class="setup-main" id="setup-annual-check-in" onsubmit="event.preventDefault();setupSaveAnnual()" novalidate>
     <div class="setup-section-title">Annual Check-In · ${yr}</div>
     <div class="setup-field check-in-year">
@@ -15714,15 +15926,8 @@ function renderSetupAnnualView(){
     <div class="setup-section-copy">Leave a field empty to use the projection shown. Enter 0 to record an actual zero.</div>
     <div class="check-in-toolbar">
       <div id="check-in-status" class="check-in-status" role="status"></div>
-      <div class="setup-mini-actions">
-        ${saveButton}
-        ${cancelButton}
-        <button type="button" class="btn btn-light" onclick="setupStageAnnualRestore('previous')" ${history?.previous ? '' : 'disabled'}>Restore Previous Saved Values</button>
-        ${resetButton}
-      </div>
-      <div class="setup-field-note">Restore Previous Saved Values brings back the values from before the last save. ${firstYear
-        ? 'Restore Opening Values brings back the first plan year’s values as they were before its first Check-In save.'
-        : 'Use Projections clears this year’s Check-In entries.'} Both take effect when you save.</div>
+      ${annualActions.trim() ? `<div class="setup-mini-actions">${annualActions}</div>` : ''}
+      <div class="setup-field-note">${annualNote}</div>
     </div>
     <div class="sh">Income &amp; Spending</div>
     <div class="setup-field-grid">${income}</div>
@@ -15736,8 +15941,7 @@ function renderSetupAnnualView(){
     <div class="setup-field-grid">${bals}${restrictedInvestmentsSummaryHtml()}</div>
     ${inheritedNote}
     <div class="setup-mini-actions">
-      ${saveButton}
-      ${cancelButton}
+      ${locked ? '' : saveButton + cancelButton}
       <button type="button" class="btn btn-light" onclick="ST('soy')">Open Expert SOY Table</button>
       <button type="button" class="btn btn-light" onclick="ST('cashflow')">Review Cash Flow</button>
     </div>
@@ -15750,7 +15954,9 @@ function renderSetupCloseoutView(){
   setupCloseoutYear = Math.max(S.startYear, Math.min(lastYear, setupCloseoutYear));
   const yr = setupCloseoutYear;
   const opts = [];
-  for (let y=S.startYear; y<=lastYear; y++) opts.push('<option value="'+y+'" '+(y===yr?'selected':'')+'>'+y+(y===currentYear?' (current year)':'')+'</option>');
+  for (let y=S.startYear; y<=lastYear; y++) opts.push('<option value="'+y+'" '+(y===yr?'selected':'')+'>'+y+(y===currentYear?' (current year)':'')+(yearResultsFrozen(S,y)?' · Frozen':'')+'</option>');
+  const snapshot = yearResultsSnapshot(S, yr);
+  const frozen = snapshot?.active === true;
   const closeout = (S.yearEndCloseouts && S.yearEndCloseouts[yr]) || {};
   const row = (proj || []).find(r=>r.yr===yr) || {};
   const has = key => closeout[key] !== null && closeout[key] !== undefined && closeout[key] !== '';
@@ -15770,7 +15976,7 @@ function renderSetupCloseoutView(){
   const field = (label,key,note) => {
     const actual = has(key) ? closeout[key] : '';
     const effective = has(key) ? parseF(closeout[key]) : projected[key];
-    return '<div class="setup-field"><label>'+setupEsc(label)+'</label><div style="font-size:11px;color:var(--muted);margin-bottom:5px">Projected: <strong>'+f$(projected[key]||0)+'</strong></div><input type="number" min="0" step="1" value="'+setupEsc(String(actual))+'" placeholder="Leave blank to use projection" onchange="setupSetCloseout('+yr+','+setupJsString(key)+',this.value,true)"><div class="note">Used here: <strong>'+f$(effective||0)+'</strong>. '+setupEsc(note||'Blank keeps the projected amount; entering 0 explicitly records zero.')+'</div></div>';
+    return '<div class="setup-field"><label>'+setupEsc(label)+'</label><div style="font-size:11px;color:var(--muted);margin-bottom:5px">Projected: <strong>'+f$(projected[key]||0)+'</strong></div><input type="number" min="0" step="1" value="'+setupEsc(String(actual))+'" placeholder="Leave blank to use projection" '+(frozen ? 'readonly ' : '')+'onchange="setupSetCloseout('+yr+','+setupJsString(key)+',this.value,true)"><div class="note">Used here: <strong>'+f$(effective||0)+'</strong>. '+setupEsc(note||'Blank keeps the projected amount; entering 0 explicitly records zero.')+'</div></div>';
   };
   const status = closeout.status || 'projected';
   const activity = [
@@ -15797,39 +16003,104 @@ function renderSetupCloseoutView(){
   const legacyTaxNote = has('incomeTax') && !has('federalIncomeTax') && !has('stateIncomeTax') ? ' A previously entered combined actual of <strong>'+f$(parseF(closeout.incomeTax))+'</strong> remains in use until either new field is entered.' : '';
   const taxTotalHtml = '<div class="setup-check done" style="margin:10px 0 16px"><div class="setup-check-title">Combined Income Tax for Comparison</div><div class="setup-check-body">Projected federal + state: <strong>'+f$(projectedTaxTotal)+'</strong> · Used here: <strong>'+f$(has('incomeTax')&&!has('federalIncomeTax')&&!has('stateIncomeTax')?parseF(closeout.incomeTax):effectiveTaxTotal)+'</strong>. The app adds the two actual fields automatically.'+legacyTaxNote+'</div></div>';
   const irmaaYear = yr + 2;
-  return '<div class="setup-main"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end"><div><div class="setup-section-title">Year-End Closeout</div><div class="setup-section-copy">Optional. Start with the plan\'s projected figures and replace only amounts you know. Blank actuals keep the projection; entering 0 records zero.</div></div><div style="display:flex;gap:10px;flex-wrap:wrap"><div class="setup-field" style="min-width:180px"><label>Closeout Year</label><select onchange="setupCloseoutYear=parseInt(this.value);renderSetupGuide()">'+opts.join('')+'</select></div><div class="setup-field" style="min-width:190px"><label>Closeout Status</label><select onchange="setupSetCloseout('+yr+',\'status\',this.value,true)"><option value="projected" '+(status==='projected'?'selected':'')+'>Projected</option><option value="preliminary" '+(status==='preliminary'?'selected':'')+'>Preliminary Actuals</option><option value="final" '+(status==='final'?'selected':'')+'>Final Actuals</option></select></div></div></div><div class="setup-check done" style="margin:12px 0"><div class="setup-check-title">Why this matters</div><div class="setup-check-body">'+yr+' Medicare MAGI will be used for modeled '+irmaaYear+' IRMAA. Activity actuals document what happened; Final Medicare MAGI is the authoritative IRMAA lookback value. This closeout does not replace the next Annual Check-In for starting balances.</div></div><div class="setup-mini-actions" style="margin-bottom:12px"><button class="btn btn-light" onclick="setupCopyProjectedCloseout('+yr+')">Copy All Projected Values to Actuals</button></div><div class="sh">Activity Comparison</div><div class="setup-field-grid">'+activity+'</div>'+iraTotalHtml+'<div class="sh">Tax-Return Totals and Comparison</div><div class="setup-field-grid">'+totals+'</div>'+taxTotalHtml+'<div class="setup-check warn" style="margin-top:12px"><div class="setup-check-title">Scope</div><div class="setup-check-body">These entries preserve completed-year tax history without changing the saved strategy. Detailed activity entries are reference values. Final AGI, Medicare MAGI, and the combined actual income tax replace those displayed historical totals; only Medicare MAGI flows into the later IRMAA calculation. Use Annual Check-In to enter the following year\'s actual starting balances.</div></div><div class="setup-mini-actions"><button class="btn btn-light" onclick="setupClearCloseout('+yr+')">Clear Actuals and Return to Projection</button><button class="btn btn-dark" onclick="ST(\'cashflow\')">Review Cash Flow</button></div></div>';
+  const freezeButton = `<button type="button" class="btn btn-dark" onclick="setupSetYearFreeze(${yr},'${frozen ? 'unfreeze' : 'freeze'}')">${frozen ? 'Unfreeze' : 'Freeze'} ${yr} Results</button>`;
+  const restoreFreezeButton = snapshot && !frozen
+    ? `<button type="button" class="btn btn-light" onclick="setupSetYearFreeze(${yr},'restore')">Restore Previous Freeze</button>` : '';
+  const freezeToolbar = `<div class="check-in-toolbar" style="margin:12px 0">
+    <div class="check-in-status">${frozen ? yr+' results are frozen' : yr+' results use current plan settings'}</div>
+    <div class="setup-field-note">${frozen
+      ? 'Cash Flow and the report use the saved figures. Unfreeze this year to revise Closeout entries. Your Check-In lock is separate.'
+      : 'Freeze after reviewing the year to preserve its figures as you change the plan. Blank actuals stay projected. The next Check-In can override the saved closing balances.'}</div>
+    <div class="setup-mini-actions">${freezeButton}${restoreFreezeButton}</div>
+  </div>`;
+  return `<div class="setup-main">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div>
+        <div class="setup-section-title">Year-End Closeout</div>
+        <div class="setup-section-copy">Optional. Start with the plan’s projected figures and replace only amounts you know. Blank actuals keep the projection. Enter 0 to record zero.</div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div class="setup-field" style="min-width:180px">
+          <label for="closeout-year">Closeout Year</label>
+          <select id="closeout-year" onchange="setupCloseoutYear=parseInt(this.value);renderSetupGuide()">${opts.join('')}</select>
+        </div>
+        <div class="setup-field" style="min-width:190px">
+          <label for="closeout-status">Closeout Status</label>
+          <select id="closeout-status" ${frozen ? 'disabled' : ''} onchange="setupSetCloseout(${yr},'status',this.value,true)">
+            <option value="projected" ${status==='projected' ? 'selected' : ''}>Projected</option>
+            <option value="preliminary" ${status==='preliminary' ? 'selected' : ''}>Preliminary Actuals</option>
+            <option value="final" ${status==='final' ? 'selected' : ''}>Final Actuals</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    ${freezeToolbar}
+    <div class="setup-check done" style="margin:12px 0">
+      <div class="setup-check-title">Medicare MAGI</div>
+      <div class="setup-check-body">The model uses ${yr} Medicare MAGI to estimate ${irmaaYear} IRMAA. Enter Final Medicare MAGI when your tax figures are ready.</div>
+    </div>
+    ${frozen ? '' : `<div class="setup-mini-actions" style="margin-bottom:12px">
+      <button type="button" class="btn btn-light" onclick="setupCopyProjectedCloseout(${yr})">Copy All Projected Values to Actuals</button>
+    </div>`}
+    <div class="sh">Activity Comparison</div>
+    <div class="setup-field-grid">${activity}</div>
+    ${iraTotalHtml}
+    <div class="sh">Tax-Return Totals and Comparison</div>
+    <div class="setup-field-grid">${totals}</div>
+    ${taxTotalHtml}
+    <div class="setup-check warn" style="margin-top:12px">
+      <div class="setup-check-title">How the app uses these entries</div>
+      <div class="setup-check-body">Activity actuals are for comparison. Final AGI, Medicare MAGI, and actual income tax replace the corresponding figures shown for this year. Medicare MAGI also feeds later IRMAA. Enter actual starting balances in the following Annual Check-In.</div>
+    </div>
+    <div class="setup-mini-actions">
+      ${frozen ? '' : `<button type="button" class="btn btn-light" onclick="setupClearCloseout(${yr})">Clear Actuals and Return to Projection</button>`}
+      <button type="button" class="btn btn-dark" onclick="ST('cashflow')">Review Cash Flow</button>
+    </div>
+  </div>`;
 }
-function setupStrategyOptions(){
-  return [
-    ['spending-onetime','One-year spending change'],
-    ['tax-funding','Tax funding timing'],
-    ['spending-reset','Ongoing spending change'],
-    ['medicare-funding','Medicare in spending'],
-    ['retirement','Retirement / income ends'],
-    ['deductions','Tax deductions'],
-    ['qcd','Qualified Charitable Distribution (QCD)'],
-    ['state-move','Move / state tax change'],
-    ['irmaa','Roth conversion target'],
-    ['roth-source','Roth conversion source'],
-    ['roth-tax-funding','Roth conversion tax funding'],
-    ['income-level','MAGI income ceiling'],
-    ['aca-income-target','ACA Income Target'],
-    ['fixed-ira-withdrawal','Fixed Annual IRA Withdrawal'],
-    ['roth-withdrawal-to-cash','Roth Withdrawal to Cash'],
-    ['tax-fill','Tax bracket fill'],
-    ['income-rates','Dividend / interest rates'],
-    ['stock-gain','Stock sale gain rate'],
-    ['cash-floor','Cash floor change'],
-    ['hsa-deposit','HSA deposit'],
-    ['growth','Portfolio growth rate'],
-    ['wage-growth','Wage growth change'],
-    ['ss-stress','Social Security benefit stress'],
-    ['inflation','Inflation assumption change'],
-    ['funding','Funding order change']
-  ];
-}
+const INCOME_SETUP_CHOICE = ['interview-income','Set when income ends',
+  'Open Interview → Income to set separate last years for each person’s W-2 wages and non-wage income.',
+  'retirement retire work paycheck pension'];
+const STRATEGY_GROUPS = [
+  {label:'Spending & Cash', choices:[
+    ['spending-onetime','One-year spending change','Change spending for a single year, such as a big trip, car purchase, or remodel.'],
+    ['spending-reset','Ongoing spending change','Reset the annual spending budget for a range of years.','expenses budget inflation'],
+    ['cash-floor','Cash floor change','Set the minimum cash balance the plan tries to maintain.','cash reserve'],
+    ['funding','Funding order change','Choose which accounts the plan draws from first when it needs cash.','draw sequence'],
+    ['roth-withdrawal-to-cash','Roth Withdrawal to Cash','Move a planned amount from Roth to your cash reserve in a selected year.','brokerage bank transfer money market'],
+  ]},
+  {label:'Retirement Income & Withdrawals', choices:[
+    INCOME_SETUP_CHOICE,
+    ['fixed-ira-withdrawal','Fixed Annual IRA Withdrawal','Schedule regular IRA payments or model a 72(t) SEPP.','early retirement distribution substantially equal'],
+    ['qcd','Qualified Charitable Distribution (QCD)','Plan a gift directly from an IRA and see how it applies toward an RMD.','donation charity required minimum distribution'],
+  ]},
+  {label:'Taxes & Roth Conversions', choices:[
+    ['irmaa','Roth conversion target','Set an IRMAA tier or tax bracket target for Roth conversions.','medicare income surcharge'],
+    ['income-level','Roth conversion to a MAGI target','Use a dollar income target to size automatic Roth conversions.','MAGI income ceiling modified adjusted gross income'],
+    ['tax-fill','Tax bracket fill','Convert to Roth up to the current federal tax bracket ceiling, with an optional cushion.'],
+    ['roth-source','Roth conversion source','Choose which IRA funds the conversions.'],
+    ['roth-tax-funding','Roth conversion tax funding','Choose how to pay the taxes on a Roth conversion.','withholding'],
+    ['tax-funding','Tax funding timing','Set the cash allocated to tax payments in a specific year.','estimated payments'],
+    ['deductions','Tax deductions','Enter federal and California deductions for selected years.','itemized charity'],
+    ['state-move','Move / state tax change','Change the plan’s state tax treatment starting in a chosen year.','relocate California'],
+  ]},
+  {label:'Health Coverage & Savings', choices:[
+    ['aca-income-target','ACA Income Target','Track or manage Marketplace income against a chosen poverty level. Roth conversion fill is optional.','health insurance subsidies early retirement affordable care act'],
+    ['medicare-funding','Medicare in spending','Choose whether the spending budget includes Medicare or the plan funds it separately.','IRMAA premiums'],
+    ['hsa-deposit','HSA deposit','Schedule a health savings account contribution.'],
+  ]},
+  {label:'Projection Assumptions', choices:[
+    ['growth','Portfolio growth rate','Change assumed investment returns for selected years.'],
+    ['income-rates','Dividend / interest rates','Change dividend yield, reinvestment, or cash interest assumptions.','money market'],
+    ['stock-gain','Stock sale gain rate','Estimate how much of a brokerage sale counts as taxable gain.','cost basis capital gains securities'],
+    ['wage-growth','Wage growth change','Change how quickly work income grows for selected years.','salary wages'],
+    ['ss-stress','Social Security benefit stress','Test a reduction in expected Social Security benefits.','lower benefit'],
+    ['inflation','Inflation assumption change','Change projected growth in tax brackets, IRMAA thresholds, or Medicare premiums.'],
+  ]},
+];
+const STRATEGY_CHOICES = STRATEGY_GROUPS.flatMap(group => group.choices).filter(choice => choice !== INCOME_SETUP_CHOICE);
 function setupStrategyLabel(type){
-  const found = setupStrategyOptions().find(o => o[0] === type);
+  const found = STRATEGY_CHOICES.find(choice => choice[0] === type);
   return found ? found[1] : String(type || '').replace(/-/g,' ');
 }
 function setupStrategyDescription(){
@@ -15847,10 +16118,6 @@ function setupStrategyDescription(){
       body:'Use this when normal annual spending changes for a period of time, such as retirement lifestyle changes, downsizing, higher travel years, or supporting someone for several years. A dollar amount becomes the new base that later years can inflate from.'
     },
     'medicare-funding': {title:'Medicare in spending',body:'Choose whether Medicare is already included in spending for a selected year range. Yes keeps it in the budget; No adds and funds standard Part B plus IRMAA separately. For example, leave the default at Yes for 2026 and add No from 2027 onward. Years outside this range keep the default.'},
-    'retirement': {
-      title:'Retirement / income ends',
-      body:'Use this to tell the model when wages or non-wage taxable income stops. This keeps the plan from assuming paychecks continue forever and helps the account draw plan start in the right year.'
-    },
     'deductions': {
       title:'Tax deductions',
       body:'Use this when deductible expenses are different from normal. Federal itemized deductions and California itemized deductions are separate because CA does not always follow the federal return. Non-itemizer charity is a small federal cash-charity deduction that may apply even when you do not itemize; choose Yes only if that rule applies.'
@@ -15876,12 +16143,12 @@ function setupStrategyDescription(){
       body:'Choose the saved-plan default first. Add a dated row only when selected years should use a different method. Follow Normal Funding Order adds conversion tax to the annual funding need and pays it through the plan&rsquo;s normal cash and account-draw order. Cash First uses outside assets; Separate IRA Withdrawal adds and grosses up a taxable distribution; Withholding reduces what reaches Roth.'
     },
     'income-level': {
-      title:'MAGI income ceiling',
-      body:'Use this to keep taxable income under a chosen limit in certain years. This can matter before Medicare for health insurance subsidies, or whenever you want the model to avoid crossing a tax or benefit threshold.'
+      title:'Roth conversion to a MAGI target',
+      body:'Enter a dollar MAGI target for the selected years. The plan can convert pre-tax IRA money to Roth to fill available room. Use ACA Income Target for a Marketplace target based on household size and poverty level.'
     },
     'aca-income-target': {
       title:'ACA Income Target',
-      body:'Set a Marketplace income target based on your tax household size. Choose whether the plan should adjust funding to stay within the target or show it for comparison in Cash Flow.'
+      body:'Set a Marketplace income target based on your tax household size. Show it for comparison in Cash Flow or have the plan manage funding around the target. Roth conversions to fill remaining room are optional.'
     },
     'fixed-ira-withdrawal': {
       title:'Fixed Annual IRA Withdrawal',
@@ -15968,21 +16235,70 @@ function setupSaveStrategyEdits() {
   showSaved();
   return true;
 }
-function setupChangeStrategyType(control) {
-  if (!setupSaveStrategyEdits()) {
-    control.value = setupStrategyType;
-    return;
-  }
+function setupBrowseStrategies() {
+  if (!setupSaveStrategyEdits()) return;
+  setupStrategyType = '';
   setupEditingStrategy = null;
   setupFixedIraStartYear = null;
-  setupStrategyType = control.value;
   renderSetupGuide();
+  document.getElementById('strategy-view-title')?.focus();
 }
-
+function setupStrategyChoiceHtml(choice) {
+  const [type, label, summary] = choice;
+  const action = choice === INCOME_SETUP_CHOICE ? "setupOpenInterviewStep('income')" : "setupOpenStrategy('"+type+"')";
+  return `<button type="button" class="strategy-choice" onclick="${action}">
+    <strong>${setupEsc(label)}</strong><span>${setupEsc(summary)}</span>
+  </button>`;
+}
+function setupStrategySearchResults(query) {
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return STRATEGY_GROUPS.flatMap(group => group.choices.filter(choice => {
+    const matchText = [group.label,...choice].join(' ').toLowerCase();
+    return words.every(word => matchText.includes(word));
+  }));
+}
+function setupUpdateStrategySearch(value) {
+  setupStrategySearch = value;
+  const browsing = !value.trim();
+  const groups = document.getElementById('strategy-finder-groups');
+  const results = document.getElementById('strategy-finder-results');
+  const status = document.getElementById('strategy-finder-status');
+  groups.hidden = !browsing;
+  results.hidden = browsing;
+  const matches = browsing ? [] : setupStrategySearchResults(value);
+  results.innerHTML = matches.map(setupStrategyChoiceHtml).join('');
+  status.textContent = browsing ? '' : matches.length
+    ? matches.length + (matches.length === 1 ? ' strategy found' : ' strategies found')
+    : 'No matching strategies. Try a shorter search or clear it to browse.';
+}
+function renderStrategyFinder() {
+  return `<section class="strategy-section" aria-labelledby="strategy-finder-heading">
+    <h3 id="strategy-finder-heading" class="setup-section-title">Add a Strategy</h3>
+    <div class="setup-field strategy-search">
+      <label for="strategy-finder-search">Search strategies</label>
+      <input id="strategy-finder-search" type="search" value="${setupEsc(setupStrategySearch)}"
+        placeholder="Try ACA, Roth, or cash floor" oninput="setupUpdateStrategySearch(this.value)">
+    </div>
+    <p id="strategy-finder-status" class="setup-field-note" role="status"></p>
+    <div id="strategy-finder-results" class="strategy-choices" hidden></div>
+    <div id="strategy-finder-groups">
+      ${STRATEGY_GROUPS.map(group => `<details class="strategy-disclosure">
+        <summary>${setupEsc(group.label)}</summary>
+        <div class="strategy-choices">${group.choices.map(setupStrategyChoiceHtml).join('')}</div>
+      </details>`).join('')}
+    </div>
+  </section>`;
+}
 function renderSetupStrategyView(){
-  const options = setupStrategyOptions();
-  const selector = '<div class="setup-field" style="max-width:340px"><label>Strategy Type</label><select onchange="setupChangeStrategyType(this)">'+options.map(o=>'<option value="'+o[0]+'" '+(setupStrategyType===o[0]?'selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'+setupStrategyDescription();
-  return '<div class="setup-grid"><div class="setup-main"><div class="setup-section-title">Strategy Builder</div><div class="setup-section-copy">Add future changes and review or edit your saved strategies here.</div>'+selector+'<div class="strategy-card">'+renderStrategyForm()+'</div>'+renderSelectedStrategyOverrides()+'</div><div class="setup-side"><div class="setup-section-title" style="font-size:18px">Active Strategies</div>'+renderActiveStrategies()+'<div class="setup-mini-actions"><button class="btn btn-light" onclick="ST(\'overrides\')">Open Override Tables</button></div></div></div>';
+  return `<div class="setup-main">
+    <div id="strategy-view-title" class="setup-section-title" tabindex="-1">Strategy Builder</div>
+    ${setupStrategyType ? `
+      <button type="button" class="btn btn-light strategy-back" onclick="setupBrowseStrategies()">Back to Strategies</button>
+      ${setupStrategyDescription()}
+      <div class="strategy-card" id="strategy-editor" tabindex="-1">${renderStrategyForm()}</div>
+      ${renderSelectedStrategyOverrides()}`
+      : renderSavedStrategies() + renderStrategyFinder()}
+  </div>`;
 }
 function stratInput(id,label,value,opts){
   opts = opts || {};
@@ -16020,11 +16336,6 @@ function stratCharitySelect(value){
 }
 function setupStrategyEditRow(){
   if (!setupEditingStrategy) return null;
-  if (setupEditingStrategy.tableKey === 'retirement') {
-    const vals = [S.wagesEnd1, S.ptEnd1, hasP2()?S.wagesEnd2:9999, hasP2()?S.ptEnd2:9999].map(v => parseInt(v || 9999)).filter(v => v && v !== 9999);
-    const y = vals.length ? vals[0] : setupYear();
-    return {_retirement:true, startYear:y, endYear:y, person:hasP2()?'both':'1', notes:'Retirement timing'};
-  }
   const arr = S[setupEditingStrategy.tableKey];
   if (!Array.isArray(arr)) return null;
   return arr[setupEditingStrategy.rowIndex] || null;
@@ -16101,12 +16412,14 @@ function renderSetupAcaIncomeTargetFields(row) {
     '</div>';
 }
 function setupOpenStrategy(type, year = null) {
-  if (!setupSaveStrategyEdits()) return;
+  if (!STRATEGY_CHOICES.some(choice => choice[0] === type) ||
+      !setupLeaveAnnual() || !setupSaveStrategyEdits()) return;
   setupFixedIraStartYear = year;
   setupEditingStrategy = null;
   setupStrategyType = type;
   setupView = 'strategy';
   ST('setup');
+  document.getElementById('strategy-editor')?.focus({preventScroll:true});
 }
 function setupOpenFixedIraWithdrawal(year) {
   setupOpenStrategy('fixed-ira-withdrawal', dependentYear(year) ?? setupYear());
@@ -16361,7 +16674,6 @@ function renderStrategyForm(){
   else if (setupStrategyType === 'tax-funding') fields = stratInput('year','Year',oneYear,{min:yr})+stratInput('tax','Tax Funding Amount ($)',val('taxOvr',''),{min:0,note:'Cash-flow timing only. Use this when you intentionally fund less or more income tax than the calculated liability in a year, such as deferring tax payments after a prior low-income year and catching up later.'})+stratText('notes','Notes',val('notes','Tax funding timing'));
   else if (setupStrategyType === 'spending-reset') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('amount','Spending Amount ($)',val('amount',''),{min:0,note:'A dollar amount resets the spending base for future inflated years unless the row is one-year only.'})+stratInput('pct','Percent Change (%)',val('pctChange',''),{step:'0.1',note:'Optional percent adjustment against the inflated spending base.'})+stratText('notes','Notes',val('notes','Ongoing spending change'));
   else if (setupStrategyType === 'medicare-funding') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratSelect('medicareMode','Medicare included in spending?',val('mode',medicareFundingMode(S)),[['included','Yes - already included'],['separate','No - fund separately']],'Applies only to this year range. Years outside it keep the plan default.')+stratText('notes','Notes',val('notes','Medicare spending treatment'));
-  else if (setupStrategyType === 'retirement') fields = stratSelect('person','Person',val('person',hasP2()?'both':'1'),[['1',p1()],...(hasP2()?[['2',p2()],['both','Both people']]:[])])+stratInput('year','Last Income Year',val('startYear',yr),{min:yr,note:'The model treats this as the final year with W-2 wages or non-wage taxable income.'})+stratText('notes','Notes',val('notes','Retirement timing'));
   else if (setupStrategyType === 'deductions') {
     const charityOn = String(val('charityOn','No')) === 'T' ? 'Yes' : String(val('charityOn','No') || 'No');
     fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('fed','Federal Itemized Deductions ($)',val('fedItemized',''),{min:0,note:'Total deductible expenses for the federal return, such as mortgage interest, state/local taxes, and charitable gifts when itemizing.'})+stratInput('ca','California Itemized Deductions ($)',val('caItemized',''),{min:0,note:'California can allow or limit different deductions than federal. Enter the CA amount only when it differs or matters for the plan.'})+stratCharitySelect(charityOn)+'<div id="strat-charity-wrap" style="display:'+(charityOn==='Yes'?'':'none')+'">'+stratInput('charity','Eligible Cash Charity ($)',val('charityCash',''),{min:0,note:'Cash gifts that qualify for the non-itemizer charity rule. Leave blank unless Use Non-itemizer Charity is Yes.'})+'</div>'+stratText('notes','Notes',val('notes','Tax deduction change'));
@@ -16412,6 +16724,7 @@ function stratInt(id, fallback){
   return isNaN(n) ? fallback : n;
 }
 function applySetupStrategy(){
+  if (!setupStrategyType) return false;
   const invalidField = setupStrategyFields().find((field,index) => {
     if (field.closest('[hidden]')) return false;
     const changed = setupStrategyInitialValues?.[index] !== setupStrategyControlValue(field);
@@ -16443,12 +16756,6 @@ function applySetupStrategy(){
   else if (setupStrategyType === 'tax-funding') writeOv('ovSpending', {taxOvr:stratVal('tax'), startYear:stratInt('year',yr), endYear:stratInt('year',yr), notes:notes});
   else if (setupStrategyType === 'spending-reset') writeOv('ovSpending', {amount:stratVal('amount'), pctChange:stratVal('pct'), startYear:start, endYear:end, notes:notes});
   else if (setupStrategyType === 'medicare-funding') writeOv('ovMedicareFunding',{mode:stratVal('medicareMode'),startYear:start,endYear:end,notes:notes});
-  else if (setupStrategyType === 'retirement') {
-    const p = stratVal('person');
-    const y = stratInt('year', yr);
-    if (p === '1' || p === 'both') { S.wagesEnd1 = y; S.ptEnd1 = y; }
-    if ((p === '2' || p === 'both') && hasP2()) { S.wagesEnd2 = y; S.ptEnd2 = y; }
-  }
   else if (setupStrategyType === 'deductions') {
     const charityOn = stratVal('charityOn') || 'No';
     writeOv('ovDeductions', {fedItemized:stratVal('fed'), caItemized:stratVal('ca'), charityOn:charityOn, charityCash:charityOn==='Yes'?stratVal('charity'):'', startYear:start, endYear:end, notes:notes});
@@ -16598,7 +16905,9 @@ function setupAddStrategyRow(rows, label, row, parts, types, meta){
   if (!clean.length) clean.push('No field values entered yet');
   rows.push({
     label,
-    range:setupRangeLabel(row || {}),
+    range:setupRangeLabel(row),
+    startYear:parseInt(row?.startYear ?? row?.year, 10) || 0,
+    endYear:parseInt(row?.endYear ?? row?.year, 10) || 9999,
     parts:clean,
     notes:(row && row.notes) || '',
     types:types || [],
@@ -16625,20 +16934,12 @@ function setupCollectStrategyRows(filterType){
     if (hasSpend) types.push(row.oneYear === 'Y' ? 'spending-onetime' : 'spending-reset');
     if (hasTax) types.push('tax-funding');
     const typeList = types.length ? types : ['spending-reset'];
-    const label = hasSpend && hasTax ? 'Spending / Tax Funding' : hasTax ? 'Tax Funding Timing' : 'Spending';
+    const label = hasSpend && hasTax ? 'Spending / Tax Funding' : setupStrategyLabel(typeList[0]);
     add(label, row, parts, typeList, {tableKey:'ovSpending', rowIndex:idx, editType:typeList[0]});
   });
   (S.ovMedicareFunding || []).forEach((row,idx)=>{
     add('Medicare in Spending',row,['Included in spending: '+(row.mode==='separate'?'No - fund separately':'Yes - already included')],['medicare-funding'],{tableKey:'ovMedicareFunding',rowIndex:idx,editType:'medicare-funding'});
   });
-  if (!filterType || filterType === 'retirement') {
-    const parts = [];
-    if ((S.wagesEnd1||9999) !== 9999) parts.push(p1() + ' W-2 wages end: ' + S.wagesEnd1);
-    if ((S.ptEnd1||9999) !== 9999) parts.push(p1() + ' non-wage taxable income ends: ' + S.ptEnd1);
-    if (hasP2() && (S.wagesEnd2||9999) !== 9999) parts.push(p2() + ' W-2 wages end: ' + S.wagesEnd2);
-    if (hasP2() && (S.ptEnd2||9999) !== 9999) parts.push(p2() + ' non-wage taxable income ends: ' + S.ptEnd2);
-    if (parts.length) add('Retirement / Income Ends', {_rangeLabel:'Current settings'}, parts, ['retirement'], {tableKey:'retirement', rowIndex:0, editType:'retirement'});
-  }
   (S.ovDeductions || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Federal itemized deductions', setupMoneyLabel(row.fedItemized));
@@ -16666,8 +16967,8 @@ function setupCollectStrategyRows(filterType){
   });
   (S.ovIncomeLevel || []).forEach((row, idx) => {
     const parts = [];
-    setupPushPart(parts, 'MAGI ceiling', setupMoneyLabel(row.magiTarget));
-    add('Income Level', row, parts, ['income-level'], {tableKey:'ovIncomeLevel', rowIndex:idx, editType:'income-level'});
+    setupPushPart(parts, 'MAGI target', setupMoneyLabel(row.magiTarget));
+    add(setupStrategyLabel('income-level'), row, parts, ['income-level'], {tableKey:'ovIncomeLevel', rowIndex:idx, editType:'income-level'});
   });
   (S.ovAcaIncomeTarget || []).forEach((row, idx) => {
     const parts = [row.percent + '% of the federal poverty level', ACA_INCOME_TARGET_REGIONS[row.region],
@@ -16782,19 +17083,14 @@ function setupDeleteStrategyRow(tableKey, rowIndex){
   if (!confirm('Remove this strategy row?')) return;
   const deletingEditedRow = setupEditingStrategy?.tableKey === tableKey && setupEditingStrategy.rowIndex === Number(rowIndex);
   if (!deletingEditedRow && !setupSaveStrategyEdits()) return;
-  if (tableKey === 'retirement') {
-    S.wagesEnd1 = 9999; S.ptEnd1 = 9999;
-    if (hasP2()) { S.wagesEnd2 = 9999; S.ptEnd2 = 9999; }
-  } else {
-    const arr = S[tableKey];
-    if (Array.isArray(arr)) arr.splice(parseInt(rowIndex, 10) || 0, 1);
-  }
+  const arr = S[tableKey];
+  if (Array.isArray(arr)) arr.splice(parseInt(rowIndex, 10) || 0, 1);
   setupEditingStrategy = null;
   setupAfterChange(true);
 }
 function setupCancelStrategyEdit(){
   setupEditingStrategy = null;
-  renderSetupGuide();
+  setupBrowseStrategies();
 }
 function setupStrategyRowActions(r){
   if (!r.tableKey) return '';
@@ -16809,13 +17105,47 @@ function setupRenderStrategyRows(rows, emptyText){
 function renderSelectedStrategyOverrides(){
   const label = setupStrategyLabel(setupStrategyType);
   const rows = setupCollectStrategyRows(setupStrategyType);
-  return '<div style="margin-top:14px"><div class="sh">Current '+setupEsc(label)+' Rows</div>'+setupRenderStrategyRows(rows, 'No current rows for '+label+'. Add one above'+
-    (['aca-income-target','fixed-ira-withdrawal','roth-withdrawal-to-cash'].includes(setupStrategyType) ? '.' : ' or use the expert Override Tables if needed.'))+'</div>';
+  return '<div style="margin-top:14px"><div class="sh">Current '+setupEsc(label)+' Rows</div>'+setupRenderStrategyRows(rows, 'No saved rows for '+label+'. Add one above.')+'</div>';
 }
-function renderActiveStrategies(){
-  const rows = setupCollectStrategyRows();
-  if (!rows.length) return '<div class="setup-check warn"><div class="setup-check-title">No strategies yet</div><div class="setup-check-body">Add only the future changes you want to model. The base plan can remain simple.</div></div>';
-  return setupRenderStrategyRows(rows, 'No strategies are active yet.');
+function renderSavedStrategyGroup(rows) {
+  const {label, types} = rows[0];
+  const description = types.map(type => STRATEGY_CHOICES.find(choice => choice[0] === type)?.[2])
+    .filter(Boolean).join(' ');
+  return `<section class="strategy-saved-group">
+    <h4>${setupEsc(label)}</h4>
+    ${description ? `<p class="strategy-saved-description">${setupEsc(description)}</p>` : ''}
+    <ul class="strategy-saved-list">${rows.map(row => {
+      const editCall = 'setupEditStrategyRow('+setupJsString(row.editType)+','+setupJsString(row.tableKey)+','+Number(row.rowIndex)+')';
+      return `<li class="strategy-saved-row">
+        <button type="button" class="btn btn-light btn-sm" aria-label="Edit ${setupEsc(label)} ${setupEsc(row.range)}" onclick='${editCall}'>Edit</button>
+        <div class="strategy-saved-summary">
+          <strong>${setupEsc(row.range)}</strong><span>${setupEsc(row.parts.join(' · '))}</span>
+        </div>
+      </li>`;
+    }).join('')}</ul>
+  </section>`;
+}
+function renderSavedStrategies() {
+  const year = new Date().getFullYear();
+  const groups = new Map();
+  const rows = setupCollectStrategyRows().sort((a,b) => a.startYear - b.startYear);
+  for (const row of rows) {
+    const key = row.types.join('/');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  const current = [];
+  const past = [];
+  for (const group of groups.values()) {
+    const destination = group.some(row => row.endYear >= year) ? current : past;
+    destination.push(group);
+  }
+  return `<section class="strategy-section" aria-labelledby="saved-strategies-heading">
+    <h3 id="saved-strategies-heading" class="setup-section-title">Strategies in This Plan</h3>
+    ${current.length ? current.map(renderSavedStrategyGroup).join('') : `<p class="setup-section-copy">${past.length ? 'No current or upcoming strategies.' : 'No saved strategies yet.'}</p>`}
+    ${past.length ? `<details class="strategy-disclosure"><summary>Past Strategies</summary>
+      ${past.map(renderSavedStrategyGroup).join('')}</details>` : ''}
+  </section>`;
 }
 
 // ── Retirement Risk Lab ──────────────────────────────────────────────────
