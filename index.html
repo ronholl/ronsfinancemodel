@@ -14346,8 +14346,9 @@ function renderSetupGuide(forceAnnual = false){
         setupTopTab('annual','Annual Check-In') +
         setupTopTab('closeout','Year-End Closeout') +
         setupTopTab('strategy','Strategy Builder') +
+        liLabNavHtml() +
       '</div>' +
-      (setupView === 'readiness' ? renderSetupReadinessView() : setupView === 'annual' ? renderSetupAnnualView() : setupView === 'closeout' ? renderSetupCloseoutView() : setupView === 'strategy' ? renderSetupStrategyView() : renderSetupInterviewView()) +
+      (setupView === 'insuranceLab' ? renderInsuranceLab() : setupView === 'readiness' ? renderSetupReadinessView() : setupView === 'annual' ? renderSetupAnnualView() : setupView === 'closeout' ? renderSetupCloseoutView() : setupView === 'strategy' ? renderSetupStrategyView() : renderSetupInterviewView()) +
     '</div>';
   setupStrategyInitialValues = setupView === 'strategy' && setupStrategyEditing() ? setupStrategyFieldValues() : null;
   setupRefreshStrategySaveStatus();
@@ -14829,7 +14830,7 @@ function renderLifeInsuranceStep(){
   const timing=setupField('Insurance death date (optional)',liDateControl('life-death-date',cfg.deathDate,'global',0,'deathDate'),'Uses the Survivor Plan death year. Default December 31. Enter a date in that year only to test midyear expiry; filing and survivor-spending timing are unchanged. Saved when you leave the field or press Enter.')+'<p class="life-entry-note" style="grid-column:1/-1">Death and coverage-ending years retain the full annual premium unless overridden in section 2; coverage ending January 1 defaults to no payment. No automatic monthly or quarterly proration is performed. Receipts earn no full-year return in the receipt year. Policy cash value is excluded from portfolio net worth until paid.</p>';
   html+=liEntrySection('life-timing','Optional timing details — all policies','Usually leave the death date blank. Choose the surviving spouse and death year in Survivor Plan; this date only refines timing within that year.',timing);
   html+=liSummaryHtml(S,proj);
-  html+='<div style="grid-column:1/-1"><button class="btn btn-dark" onclick="liCompare()">Compare policy choices</button><div id="life-comparison" style="overflow:auto;margin-top:12px"></div></div>';
+  html+='<div style="grid-column:1/-1"><button class="btn btn-dark" onclick="liLabOpen()">Open Insurance Lab</button><div id="life-comparison" style="overflow:auto;margin-top:12px"></div></div>';
   return html;
 }
 function liCompareScenarios(state,index=0){
@@ -14861,6 +14862,236 @@ function liReportTable(rows){
   const cols=[['insurancePremiumsIncluded','Premiums in budget'],['insurancePremiumsAdded','Premiums added'],['insuranceBudgetReduction','Premiums saved'],['insuranceDeathBenefit','Death benefit'],['insuranceSurrender','Surrender'],['insuranceGain','Taxable gain']].filter(([key])=>rows.some(r=>Math.abs(r[key]||0)>.49||(key==='insuranceSurrender'&&r.insuranceSurrenderPending)));
   if(!cols.length)return '';
   return '<table><thead><tr><th>Year</th>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.yr+'</td>'+cols.map(([key])=>{const v=key==='insuranceSurrender'?liSurrenderDisplay(r):r[key];return '<td>'+(typeof v==='string'?v:liMoney(v))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table>';
+}
+
+// Insurance Lab state is session-only; comparisons never write the saved plan.
+let liLabSession=null;
+function liLabClone(value){return JSON.parse(JSON.stringify(value));}
+function liLabAvailable(state=S){return state.lifeInsurance?.enabled===true&&liPolicies(state).some(p=>p.enabled!==false);}
+function liLabDefaults(state,index){
+  const p=liPolicies(state)[index],first=Number(state.startYear),last=Number(state.endYear);
+  const inside=value=>liYear(value)!==null&&Number(value)>=first&&Number(value)<=last;
+  const yearA=inside(2030)?2030:Math.min(first+1,last);
+  return {policyIndex:index,stopYear:inside(p.stopYear)?Number(p.stopYear):inside(p.stopIllustrationYear)?Number(p.stopIllustrationYear):Math.min(first+1,last),yearA,yearB:inside(2035)?2035:Math.min(yearA+5,last),delay:Math.max(1,Math.min(100,parseInt(p.surrenderDelay,10)||1))};
+}
+function liLabCapture(index){
+  if(!liLabAvailable())return false;
+  const base=liLabClone(S),policies=liPolicies(base);
+  if(!Number.isInteger(index)||!policies[index]||policies[index].enabled===false)index=policies.findIndex(p=>p.enabled!==false);
+  liLabSession={base,signature:JSON.stringify(S),config:liLabDefaults(base,index),results:null,selected:'current',error:'',applied:'',notice:''};
+  return true;
+}
+function liLabRebase(){
+  const old=liLabSession,oldId=old?liPolicies(old.base)[old.config.policyIndex]?.id:null;
+  const index=liPolicies(S).findIndex(p=>p.id===oldId&&p.enabled!==false);
+  if(!liLabCapture(index))return false;
+  if(old&&index>=0){liLabSession.config={...old.config,policyIndex:index};liLabSession.selected=old.selected;}
+  liLabSession.notice=index>=0?'Current Plan and comparisons were refreshed. Your Lab settings were retained.':'Current Plan was refreshed. Review the selected policy and comparison settings.';
+  return true;
+}
+function liLabFresh(){return !!liLabSession&&liLabSession.signature===JSON.stringify(S);}
+function liLabNavHtml(){
+  return liLabAvailable()?'<button class="setup-tab '+(setupView==='insuranceLab'?'active':'')+'" onclick="liLabOpen()">Insurance Lab</button>':'';
+}
+function liLabOpen(index){
+  // Unlike normal setup navigation, entering the Lab must not auto-save a draft.
+  if(setupStrategyHasEdits()||setupAnnualHasEdits()){alert('Save or cancel pending setup edits before opening Insurance Lab.');return false;}
+  if(!liLabAvailable()){setupOpenInterviewStep('insurance');return false;}
+  if(!liLabSession)liLabCapture(index);
+  else if(!liLabFresh())liLabRebase();
+  if(Number.isInteger(index)&&liLabFresh()){
+    const p=liPolicies(liLabSession.base)[index];
+    if(p&&p.enabled!==false&&index!==liLabSession.config.policyIndex){liLabSession.config=liLabDefaults(liLabSession.base,index);liLabSession.results=null;}
+  }
+  setupView='insuranceLab';
+  if(!liLabSession.results&&liLabFresh())liLabCompare(false);
+  renderSetupGuide();return true;
+}
+function liLabRefresh(){
+  if(setupStrategyHasEdits()||setupAnnualHasEdits()){alert('Save or cancel pending setup edits before refreshing the baseline.');return false;}
+  if(!liLabRebase())return false;
+  liLabCompare(false);renderSetupGuide();return true;
+}
+function liLabSet(key,value){
+  let lab=liLabSession;if(!lab)return false;
+  if(!liLabFresh()){
+    const requestedId=key==='policyIndex'?liPolicies(lab.base)[Number(value)]?.id:null;
+    if(!liLabRebase())return false;
+    lab=liLabSession;liLabCompare(false);
+    if(key==='policyIndex'){
+      value=liPolicies(lab.base).findIndex(p=>p.id===requestedId&&p.enabled!==false);
+      if(value<0){lab.error='That policy is no longer available. Review the refreshed policy list.';renderSetupGuide();return false;}
+    }
+  }
+  if(key==='policyIndex'){
+    const index=Number(value),p=liPolicies(lab.base)[index];
+    if(!Number.isInteger(index)||!p||p.enabled===false)return false;
+    lab.config=liLabDefaults(lab.base,index);
+  }else if(['stopYear','yearA','yearB'].includes(key)){
+    if(value!==''&&liYear(value)===null){lab.error='Enter a whole four-digit year from 1900 to 2200. The previous comparison setting was retained.';renderSetupGuide();return false;}
+    lab.config[key]=value===''?'':Number(value);
+  }else if(key==='delay'){
+    if(!/^\d+$/.test(String(value))||Number(value)<1||Number(value)>100){lab.error='Use a whole number from 1 to 100 for years after spouse death.';renderSetupGuide();return false;}
+    lab.config.delay=Number(value);
+  }else return false;
+  lab.error='';lab.applied='';lab.results=null;
+  lab.selected=key==='yearA'?'surrenderA':key==='yearB'?'surrenderB':key==='delay'?'survivor':key==='stopYear'?(lab.selected==='stopGuaranteed'?'stopGuaranteed':'stopCurrent'):'current';
+  liLabCompare(false);lab.notice='Comparisons updated. Your saved plan is unchanged.';renderSetupGuide();return true;
+}
+function liLabDefinitions(state,index,config){
+  const p=liPolicies(state)[index],first=Number(state.startYear),last=Number(state.endYear);
+  const yearError=(year,label)=>liYear(year)===null?label+' is required.':Number(year)<first||Number(year)>last?label+' must be within the comparison years '+first+'–'+last+'.':'';
+  const options=[{key:'current',label:'Current Plan',patch:{}},
+    {key:'keep',label:'Keep paying premiums',patch:{stopMode:'none',surrenderMode:'none'}},
+    {key:'stopCurrent',label:'Stop premiums — current',patch:{stopMode:'year',stopYear:config.stopYear,basis:'current',surrenderMode:'none'},error:yearError(config.stopYear,'Premium stop year')},
+    {key:'stopGuaranteed',label:'Stop premiums — guaranteed',patch:{stopMode:'year',stopYear:config.stopYear,basis:'guaranteed',surrenderMode:'none'},error:yearError(config.stopYear,'Premium stop year')}];
+  if(p.type!=='term'){
+    options.push({key:'surrenderA',label:'Surrender '+(config.yearA||'— choose year'),patch:{stopMode:'none',surrenderMode:'year',surrenderYear:config.yearA},error:yearError(config.yearA,'First surrender year')},
+      {key:'surrenderB',label:'Surrender '+(config.yearB||'— choose year'),patch:{stopMode:'none',surrenderMode:'year',surrenderYear:config.yearB},error:yearError(config.yearB,'Second surrender year')});
+    if(state.householdMode!=='single'&&String(state.name2||'').trim()){
+      const death=liDeath(state),year=death?death.year+config.delay:null;
+      const error=!death?'Choose the surviving spouse and death year in Survivor Plan.':death.person===String(p.insured)?'This Survivor Plan has the insured person dying first; an after-other-spouse surrender is not triggered.':yearError(year,'Survivor surrender year');
+      options.push({key:'survivor',label:'Surrender after spouse death',patch:{stopMode:'none',surrenderMode:'survivor',surrenderDelay:config.delay},error});
+    }
+  }
+  return options;
+}
+function liLabProtection(policy,state){
+  // Informational coverage only. Never add this amount to assets or receipts.
+  const stop=liStopYear(policy,state),reference=Math.max(Number(state.endYear),stop||0)+'-12-31';
+  const end=liCoverageEnd(policy,state,reference),start=liDate(policy.coverageStart);
+  if(!end)return {amount:null,until:'',reason:'unknown',note:'Coverage end needs review'};
+  const limits=[{date:end,reason:'expiry'}],year=liSurrenderYear(policy,state),death=liDeath(state);
+  if(policy.type!=='term'&&year){const value=liValue(policy,year,state);if(value.date)limits.push({date:value.date,reason:'surrender'});}
+  if(death&&death.person===String(policy.insured))limits.push({date:death.date,reason:'death'});
+  const order={expiry:0,death:1,surrender:2};
+  limits.sort((a,b)=>a.date.localeCompare(b.date)||order[a.reason]-order[b.reason]);
+  const limit=limits[0];
+  if(start&&(limit.date<start||(limit.date===start&&limit.reason!=='death')))return {amount:null,until:limit.date,reason:'unknown',note:'No covered interval; check policy dates'};
+  const note=limit.reason==='surrender'?'Ends at planned surrender: '+limit.date:limit.reason==='death'?'Covered death modeled: '+limit.date:'Coverage end: '+limit.date;
+  return {amount:liNumber(policy.deathBenefit),until:limit.date,reason:limit.reason,note,planning:!!(policy.valuesNeedReview&&liPlanningConfirmed(policy,state))};
+}
+function liLabEvaluate(state,index,config){
+  const policies=liPolicies(state),original=policies[index];
+  if(!original||original.enabled===false)return [];
+  return liLabDefinitions(state,index,config).map(option=>{
+    if(option.error)return {...option,rows:[],warnings:[option.error],selectedWarnings:[option.error],canApply:false};
+    const trial=liLabClone(state);
+    // Preserve facts, other policies, account assumptions and plan history.
+    trial.lifeInsurance.policies[index]={...trial.lifeInsurance.policies[index],...option.patch};
+    const p=liPolicies(trial)[index],rows=runProjection(trial),details=rows.flatMap(r=>(r.insuranceDetails||[]).filter(d=>d.policyId===p.id).map(d=>({year:r.yr,...d})));
+    const sum=(items,key)=>items.reduce((n,r)=>n+(r[key]||0),0);
+    const selectedWarnings=[...new Set(details.flatMap(d=>d.warnings||[]))];
+    const warnings=[...new Set(rows.flatMap(r=>r.insuranceWarnings||[]))];
+    const actionYear=liSurrenderYear(p,trial),coverageStart=liDate(p.coverageStart);
+    if(p.type!=='term'&&actionYear&&coverageStart&&liValue(p,actionYear,trial).date<coverageStart){
+      const message='Surrender is before the policy coverage start. Choose a later surrender date.';
+      selectedWarnings.push(message);warnings.push(p.name+': '+message);
+    }
+    const last=rows[rows.length-1],endDetail=details[details.length-1];
+    const end=last?liCoverageEnd(p,trial,last.yr+'-12-31'):'';
+    const death=liDeath(trial);
+    const ended=!last||['Surrendered','Insured died','Coverage ended'].includes(endDetail?.status)||(death&&death.person===String(p.insured)&&death.year<=last.yr)||(end&&end<=last.yr+'-12-31');
+    const remaining=ended||p.type==='term'?{value:0,source:ended?'Policy ended':'Term policy'}:end?liValue(p,last.yr,trial):{value:null,source:'Coverage needs review'};
+    const same=JSON.stringify(option.patch)==='{}'||Object.entries(option.patch).every(([key,value])=>String(original[key]??'')===String(value??''));
+    return {...option,rows,details,warnings,selectedWarnings,same,canApply:option.key!=='current'&&!same&&selectedWarnings.length===0,
+      premiums:sum(details,'premium'),death:sum(details,'benefit'),surrender:sum(details,'proceeds'),gain:sum(details,'gain'),
+      tax:sum(rows,'incomeTax')+sum(rows,'irmaaTx'),shortfall:sum(rows,'unfunded'),ending:last?.netWorth||0,
+      coverageEnd:end||'',remainingValue:remaining.value,remainingSource:remaining.source,protection:liLabProtection(p,trial),
+      estimated:rows.some(r=>(r.insurancePlanningNotes||[]).some(n=>n.policyId===p.id)),pending:rows.some(r=>(r.insurancePendingSurrenders||[]).some(n=>n.policyId===p.id)),
+      stopYear:liStopYear(p,trial),surrenderYear:liSurrenderYear(p,trial),basis:p.basis};
+  });
+}
+function liLabCompare(render=true){
+  if(!liLabSession)return false;
+  if(!liLabFresh()&&!liLabRebase())return false;
+  const lab=liLabSession,selected=lab.selected;
+  lab.results=liLabEvaluate(lab.base,lab.config.policyIndex,lab.config);
+  lab.selected=lab.results.some(r=>r.key===selected)?selected:'current';lab.error='';
+  if(render)renderSetupGuide();return true;
+}
+function liLabInspect(key){
+  if(!liLabSession?.results?.some(r=>r.key===key))return false;
+  liLabSession.selected=key;renderSetupGuide();return true;
+}
+function liLabDeathContext(state,policy){
+  const names={1:state.name1||'Person 1',2:state.name2||'Person 2'},insured=names[policy.insured]||'the insured person',death=liDeath(state);
+  if(!death)return 'No death is selected in Survivor Plan. Death paid is $0 until a covered death of the insured person is modeled; it does not describe the available coverage.';
+  if(death.person!==String(policy.insured))return 'Survivor Plan has '+names[death.person]+' dying first in '+death.year+'. This policy insures '+insured+', so no death benefit is paid at '+names[death.person]+'’s death. '+insured+'’s later death is not modeled in this scenario. Death paid can be $0 while coverage remains available.';
+  return 'Survivor Plan models '+insured+'’s death on '+death.date+'. Death paid depends on coverage being in force on that date and the policy not having been surrendered earlier.';
+}
+function liLabDelta(value){return value>0?'+'+liMoney(value):value<0?'−'+liMoney(-value):'$0';}
+function liLabApply(key){
+  const lab=liLabSession;if(!lab)return false;
+  if(!liLabFresh()){
+    if(liLabRebase()){liLabCompare(false);liLabSession.error='The plan changed. Review the refreshed comparison before applying this option.';}
+    renderSetupGuide();return false;
+  }
+  if(setupStrategyHasEdits()||setupAnnualHasEdits()){lab.error='Save or cancel pending setup edits before applying an option.';renderSetupGuide();return false;}
+  if(!lab.results)return false;
+  const cached=lab.results.find(r=>r.key===key);if(!cached?.canApply)return false;
+  const result=liLabEvaluate(lab.base,lab.config.policyIndex,lab.config).find(r=>r.key===key);if(!result?.canApply)return false;
+  const p=liPolicies(lab.base)[lab.config.policyIndex],current=liPolicies(S)[lab.config.policyIndex];
+  if(!current||current.id!==p.id||current.enabled===false)return false;
+  const timing=result.stopYear||result.surrenderYear;
+  if(!confirm('Apply “'+result.label+'” to '+p.name+'? Only this policy’s premium/surrender strategy and projection choice will change. The plan will use its normal saving and sync behavior.'+(timing?' Review cash flow from '+timing+' onward, including any completed-year amounts.':' Review the updated cash flow before using the plan.')))return false;
+  if(!liLabFresh()){
+    if(liLabRebase()){liLabCompare(false);liLabSession.error='The plan changed before Apply completed. Review the refreshed comparison and apply again.';}
+    renderSetupGuide();return false;
+  }
+  S.lifeInsurance={...S.lifeInsurance,policies:S.lifeInsurance.policies.map((policy,index)=>index===lab.config.policyIndex?{...policy,...result.patch}:policy)};
+  liLabRebase();liLabSession.selected='current';liLabCompare(false);
+  liLabSession.applied='Applied “'+result.label+'” to '+p.name+'. Current Plan and comparisons are up to date. You can compare and apply another option.';
+  liLabSession.notice='';
+  setupAfterChange(true);return true;
+}
+function renderInsuranceLab(){
+  if(!liLabAvailable())return '<div class="setup-main"><div class="setup-section-title">Insurance Lab</div><p>Add an enabled policy in Life Insurance setup to compare options.</p><button class="btn btn-light" onclick="setupOpenInterviewStep(\'insurance\')">Open Life Insurance</button></div>';
+  if(!liLabSession)liLabCapture();
+  else if(!liLabFresh())liLabRebase();
+  if(!liLabSession.results)liLabCompare(false);
+  const lab=liLabSession,base=lab.base,config=lab.config,policies=liPolicies(base),p=policies[config.policyIndex],fresh=liLabFresh();
+  const person=String(p.insured)==='2'?(base.name2||'Person 2'):(base.name1||'Person 1');
+  const field=(key,label,note)=>setupField(label,'<input id="insurance-lab-'+key+'" aria-label="'+setupEsc(label)+'" type="number" min="1900" max="2200" step="1" value="'+setupEsc(config[key])+'" onchange="liLabSet(\''+key+'\',this.value)"'+(!fresh?' disabled':'')+'>',note);
+  let html='<div class="setup-main" id="insurance-lab"><div class="setup-section-title">Insurance Lab</div><p class="setup-section-copy">Compare policy choices with a snapshot of your Current Plan. Comparisons update automatically when you finish changing a setting, reopen the Lab after a plan change, or apply an option. Lab settings stay here for this session. Your saved plan changes only when you choose Apply this option and confirm.</p>';
+  html+='<div class="setup-mini-actions"><button class="btn btn-light" onclick="setupOpenInterviewStep(\'insurance\')">Policy setup</button><button class="btn btn-light" onclick="setupOpenInterviewStep(\'survivor\')">Survivor Plan</button><button class="btn btn-light" onclick="liLabRefresh()">Refresh comparisons</button></div>';
+  if(lab.applied)html+='<div class="setup-check done" role="status">'+setupEsc(lab.applied)+'</div>';
+  if(lab.notice)html+='<div class="setup-check done" role="status">'+setupEsc(lab.notice)+'</div>';
+  if(lab.error)html+='<div class="setup-check warn" role="alert">'+setupEsc(lab.error)+'</div>';
+  html+='<div class="setup-field-grid" style="margin-top:12px">'+setupField('Policy to compare','<select id="insurance-lab-policy" aria-label="Policy to compare" onchange="liLabSet(\'policyIndex\',this.value)"'+(!fresh?' disabled':'')+'>'+policies.map((item,index)=>item.enabled===false?'':'<option value="'+index+'" '+(index===config.policyIndex?'selected':'')+'>'+setupEsc(item.name)+'</option>').join('')+'</select>','Only this policy varies; other policies stay as in the baseline.')+field('stopYear','Compare stopping premiums in','Needs insurer coverage dates for this stop year. Defaults to the saved stop or illustration year. Review completed-year payments before applying.');
+  if(p.type!=='term'){
+    html+=field('yearA','First surrender year','Choose a year from '+base.startYear+' to '+base.endYear+'.')+field('yearB','Second surrender year','Change these years to explore different timing.');
+    if(base.householdMode!=='single'&&String(base.name2||'').trim())html+=setupField('Years after spouse death to surrender','<input id="insurance-lab-delay" aria-label="Years after spouse death to surrender" type="number" min="1" max="100" step="1" value="'+config.delay+'" onchange="liLabSet(\'delay\',this.value)"'+(!fresh?' disabled':'')+'>','1 means the next year. Uses the death scenario already selected in Survivor Plan.');
+  }
+  html+='</div><p class="setup-field-note">Baseline: '+base.startYear+'–'+base.endYear+'; insures '+setupEsc(person)+'. All options use the same investment assumptions, premium overrides and existing cash sweep rules. Current/Guaranteed refer to this policy projection. No investment allocation is changed.</p><button class="btn btn-dark" onclick="liLabCompare()"'+(!fresh?' disabled':'')+'>Compare options</button>';
+  const results=lab.results;
+  if(!results){html+='<p class="setup-section-copy">Choose Compare options to calculate these settings. Your saved plan is unchanged.</p>';return html+'</div>';}
+  const baseline=results[0];
+  html+='<p class="setup-section-copy" id="insurance-lab-death-context">'+setupEsc(liLabDeathContext(base,p))+'</p>';
+  html+='<p class="setup-field-note">Policy premiums and insurance receipts are totals over the comparison years. Tax + IRMAA and shortfalls cover the whole household. Ending portfolio uses account balances before future withdrawal taxes; review remaining policy value and coverage alongside it. Death benefit shows the full policy amount while covered, payable to policy beneficiaries if the insured dies before coverage ends. It is separate from the modeled spouse cash and is not added to portfolio totals. Future second-death payouts and estate distributions are not calculated here.</p>';
+  html+='<div style="overflow:auto"><table class="life-table"><thead><tr><th>Option</th><th>Policy premiums</th><th>Death benefit<br>while covered</th><th>Cash in plan</th><th>Tax + IRMAA</th><th>Shortfalls</th><th>Ending portfolio</th><th>vs Current Plan</th><th>Review</th></tr></thead><tbody>'+results.map(r=>{
+    const valid=r.rows.length>0;
+    const receipts=valid?'Surrender: '+(r.estimated?'~':'')+liMoney(r.surrender)+(r.pending?' + Pending':'')+'<br>Death paid: '+liMoney(r.death):'—';
+    const protection=valid&&r.protection?liMoney(r.protection.amount)+'<br><small>'+setupEsc(r.protection.note)+(r.protection.planning?' (planning assumption)':'')+'</small>':'—';
+    const status=r.selectedWarnings.length?'Needs inputs / review':r.same&&r.key!=='current'?'Same strategy as baseline':r.warnings.length?'Other policy inputs need review':'Inputs complete';
+    return '<tr'+(r.key==='current'?' style="font-weight:700;background:#edf4f6"':'')+'><td>'+setupEsc(r.label)+'<br><small>'+status+'</small>'+'</td><td>'+(valid?liMoney(r.premiums):'—')+'</td><td>'+protection+'</td><td>'+receipts+'</td><td>'+(valid?liMoney(r.tax):'—')+'</td><td>'+(valid?liMoney(r.shortfall):'—')+'</td><td>'+(valid?liMoney(r.ending):'—')+'</td><td>'+(valid?liLabDelta(r.ending-baseline.ending):'—')+'</td><td><button class="btn btn-light btn-sm" onclick="liLabInspect(\''+r.key+'\')">'+(r.key===lab.selected?'Selected':'Review')+'</button></td></tr>';
+  }).join('')+'</tbody></table></div>';
+  const result=results.find(r=>r.key===lab.selected)||baseline;
+  html+='<div class="setup-check '+(result.selectedWarnings.length?'warn':'done')+'" style="margin-top:14px"><div class="setup-check-title">Review: '+setupEsc(result.label)+'</div>';
+  if(result.rows.length){
+    html+='<p>Policy premiums: '+liMoney(result.premiums)+' ('+liLabDelta(result.premiums-baseline.premiums)+' vs Current Plan). Household tax + IRMAA: '+liMoney(result.tax)+' ('+liLabDelta(result.tax-baseline.tax)+').</p>';
+    html+='<p>Premiums '+(result.stopYear?'stop from '+result.stopYear:'continue')+'; '+(result.surrenderYear?'surrender '+result.surrenderYear:'no surrender planned')+'. Coverage end: '+setupEsc(result.coverageEnd||'needs review')+' ('+setupEsc(result.basis)+'). Remaining policy surrender value at plan end (before tax): '+liMoney(result.remainingValue)+' — '+setupEsc(result.remainingSource)+'. This policy value is shown separately from ending portfolio.</p>';
+    if(result.protection)html+='<p>Policy death benefit while covered: '+liMoney(result.protection.amount)+'. '+setupEsc(result.protection.note)+'. Surrender ends the modeled death coverage. This conditional benefit is not extra cash in the plan. Payments follow the policy beneficiary arrangements.</p>';
+    if(result.estimated)html+='<p>Surrender proceeds include a planning estimate. An insurer value for the same payment strategy overrides it.</p>';
+  }
+  if(result.warnings.length)html+='<ul>'+result.warnings.map(w=>'<li>'+setupEsc(w)+'</li>').join('')+'</ul>';
+  if(result.key!=='current')html+='<button class="btn btn-dark" onclick="liLabApply(\''+result.key+'\')"'+(!fresh||!result.canApply?' disabled':'')+'>Apply this option</button>'+(result.same?'<p>This is already the baseline strategy.</p>':result.selectedWarnings.length?'<p>Resolve the selected policy inputs in Policy setup or Survivor Plan. Comparisons update when you return to the Lab. No option has been applied.</p>':'');
+  else html+='<p>This is the baseline, captured from your current plan. Review an alternative to apply a change.</p>';
+  if(result.rows.length)html+='<details style="margin-top:12px"><summary>Annual results</summary><div style="overflow:auto"><table class="life-table"><thead><tr><th>Year</th><th>Policy status</th><th>Premiums</th><th>Surrender</th><th>Death paid</th><th>Taxable gain</th><th>Household tax + IRMAA</th><th>Portfolio</th></tr></thead><tbody>'+result.rows.map(r=>{
+    const d=result.details.find(d=>d.year===r.yr)||{};
+    return '<tr><td>'+r.yr+'</td><td>'+setupEsc(d.status||'')+'</td><td>'+liMoney(d.premium)+'</td><td>'+(r.insurancePendingSurrenders?.some(n=>n.policyId===p.id)?'Pending':(d.planningAssumptions?'~':'')+liMoney(d.proceeds))+'</td><td>'+liMoney(d.benefit)+'</td><td>'+liMoney(d.gain)+'</td><td>'+liMoney((r.incomeTax||0)+(r.irmaaTx||0))+'</td><td>'+liMoney(r.netWorth)+'</td></tr>';
+  }).join('')+'</tbody></table></div></details>';
+  return html+'</div></div>';
 }
 
 function renderSetupStepFields(id){
@@ -15005,7 +15236,8 @@ function renderSetupSurvivorStep(){
     scenario,
     impact,
     activeFields,
-    liSummaryHtml(S, proj)
+    liSummaryHtml(S, proj),
+    liLabAvailable()?'<div style="grid-column:1/-1"><button class="btn btn-light" onclick="liLabOpen()">Open Insurance Lab</button></div>':''
   ].join('');
 }
 function renderSetupMedicareStep(){
