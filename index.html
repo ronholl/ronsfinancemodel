@@ -2917,7 +2917,7 @@ function liPolicy(raw, index) {
   const p = Object.assign({id:'life-'+index, enabled:true, name:'Life policy', type:'universal', insured:'1', owner:'1',
     spousePct:100, deathBenefit:0, premium:0, premiumStartYear:2026, premiumOverrides:[], annualValues:[],
     premiumFundingMode:'included', premiumSeparateStartYear:2027,
-    taxBasisAmount:'',taxBasisDate:'',taxBasisRemainingPremiums:0,
+    taxBasisAmount:'',taxBasisDate:'',taxBasisRemainingPremiums:0,proceedsMode:'plan',proceedsReserve:0,
     basis:'current', stopMode:'none', stopYear:'', stopDelay:1, stopIllustrationYear:'',
     coverageStart:'', coverageEndCurrent:'', coverageEndGuaranteed:'', stopEndCurrent:'', stopEndGuaranteed:'',
     surrenderMode:'none', surrenderYear:'', surrenderDelay:1, valueDate:'', value:'',
@@ -3063,7 +3063,7 @@ function liBuildSchedule(state) {
     const row={yr:year,insurancePremiums:0,insurancePremiumsAdded:0,insurancePremiumsIncluded:0,insuranceDeathBenefit:0,insuranceSurrender:0,insuranceSurrenderPending:false,insurancePendingSurrenders:[],insurancePlanningEstimate:false,insurancePlanningNotes:[],insuranceTaxBasisNotes:[],insuranceGain:0,insuranceIncomplete:false,insuranceWarnings:[],insuranceDetails:[]};
     if(!policies.length){row.insuranceIncomplete=true;row.insuranceWarnings.push('Add a policy or turn life insurance off.');}
     for(const p of policies) {
-      const warnings=liYearWarnings(p), stop=liStopYear(p,state), end=liCoverageEnd(p,state,year+'-12-31'), start=liDate(p.coverageStart);
+      const warnings=[...liYearWarnings(p),...liProceedsWarnings(p)], stop=liStopYear(p,state), end=liCoverageEnd(p,state,year+'-12-31'), start=liDate(p.coverageStart);
       const surrenderYear=liSurrenderYear(p,state), value=surrenderYear?liValue(p,surrenderYear,state):null;
       const surrenderDate=value&&p.type!=='term'?value.date:'';
       const insuredDeath=death && death.person===String(p.insured)?death:null;
@@ -3136,6 +3136,27 @@ function liBuildSchedule(state) {
   return result;
 }
 
+// Proceeds routing reallocates existing surplus; it never creates income or assets.
+function liProceedsMode(policy){return ['plan','cash','invest','reserve'].includes(policy.proceedsMode)?policy.proceedsMode:'plan';}
+function liProceedsLabel(mode){return {plan:'Follow current plan',cash:'Hold unused proceeds in cash',invest:'Invest unused proceeds',reserve:'Keep cash reserve, invest the rest'}[mode]||'Follow current plan';}
+function liProceedsWarnings(policy){
+  const warnings=[];
+  if(!['plan','cash','invest','reserve'].includes(policy.proceedsMode))warnings.push('Choose a valid proceeds treatment in Insurance Lab. Current plan routing is used until corrected.');
+  if(policy.proceedsMode==='reserve'&&liNumber(policy.proceedsReserve)===null)warnings.push('Enter a nonnegative cash reserve for the insurance proceeds.');
+  return warnings;
+}
+function liRouteReceipts(state,insurance,excess){
+  const policies=liPolicies(state),details=insurance?.insuranceDetails||[];
+  const gross=details.reduce((n,d)=>n+(d.proceeds||0)+(d.benefit||0),0),available=Math.min(gross,Math.max(0,excess||0));
+  const allocation=details.filter(d=>(d.proceeds||0)+(d.benefit||0)>0).map(d=>{
+    const policy=policies.find(p=>p.id===d.policyId)||{},mode=liProceedsMode(policy),receipt=(d.proceeds||0)+(d.benefit||0),surplus=gross>0?available*receipt/gross:0;
+    const cash=mode==='cash'?surplus:mode==='reserve'?Math.min(surplus,liNumber(policy.proceedsReserve)||0):0;
+    return {policyId:d.policyId,mode,receipt,available:surplus,cash,invested:surplus-cash,used:receipt-surplus};
+  });
+  const cash=allocation.reduce((n,d)=>n+d.cash,0);
+  return {gross,available,cash,invested:available-cash,used:gross-available,details:allocation};
+}
+
 function runProjection(S, checkIn) {
   // A withholding election changes how a conversion's tax is paid, not the
   // conversion target itself. Build a normal-funding counterfactual once and
@@ -3159,6 +3180,8 @@ function runProjection(S, checkIn) {
   const hp2 = S.householdMode !== 'single' && !!(S.name2 && S.name2.trim());
 
   const insuranceSchedule = liBuildSchedule(S);
+  const insuranceRoutingActive = S.lifeInsurance?.enabled===true && liPolicies(S).some(p=>p.enabled!==false && liProceedsMode(p)!=='plan');
+  let insuranceCashHeld=0;
   const fixedIraSchedules = S.ovFixedIraWithdrawals || [];
   const rothCashTransfers = new Map((S.ovRothCashTransfers || []).map(normalizeRothCashTransfer)
     .filter(row => row && (row.owner === '1' || hp2))
@@ -3213,6 +3236,7 @@ function runProjection(S, checkIn) {
     if (soy.cash  != null && soy.cash  !== '') {
       cash = parseF(soy.cash);
       cashFromRoth = Math.min(cashFromRoth, Math.max(0, cash));
+      insuranceCashHeld = Math.min(insuranceCashHeld, Math.max(0,cash-cashFromRoth));
     }
     const legacySec = parseF(soy.sec);
     const hasManualSecBuckets = SOY_BROKERAGE_BUCKETS.some(k => soy[k] != null && soy[k] !== '');
@@ -3350,6 +3374,7 @@ function runProjection(S, checkIn) {
     // ── Income from cash (interest) and securities (dividends/interest) ───
     // Taxable account balance buckets drive tax treatment; the global dividend/interest
     // rate estimates annual income and overall investment growth still drives total return.
+    const insuranceCashInterest = insuranceRoutingActive ? insuranceCashHeld * intRate : 0;
     const cashInterest = cash * intRate;
     const totalSecDivs = sec * divRate;
     const taxableSecDivs = totalSecDivs * secBalanceMix.taxable;
@@ -4402,7 +4427,11 @@ function runProjection(S, checkIn) {
     // Securities: prior * (1+g) - secDraw + excess mandatory funding + employer 401K
     // (excess goes to brokerage, not cash)
     let cashSweep = 0; // calculated after cash settlement, applied to sec below
-    sec = Math.max(0, sec + secGrowth - secDraw + excessFunds);
+    const insuranceRoute=insuranceRoutingActive?liRouteReceipts(S,insurance,excessFunds):null;
+    const insuranceInterestKept=insuranceRoutingActive?Math.min(Math.max(0,insuranceCashInterest),Math.max(0,excessFunds-insuranceRoute.available)):0;
+    const insuranceNewCash=(insuranceRoute?.cash||0)+insuranceInterestKept;
+    let insuranceCashSpent=0;
+    sec = Math.max(0, sec + secGrowth - secDraw + excessFunds-insuranceNewCash);
 
     // HSA: growth on start balance, then deposit/withdrawal (matches Excel)
     hsa = Math.max(0, hsa * (1 + gRate) + hsaDep - hsaWith);
@@ -4414,11 +4443,19 @@ function runProjection(S, checkIn) {
     // CashSweep: only sweep cash that's genuinely sitting above the floor.
     // excessFunds (mandatory income surplus) was already routed to securities at line 1976 —
     // exclude it from rawCash before checking, so we don't double-count it as cashSweep.
-    const rawCashNetOfExcess = rawCash - excessFunds;
+    const rawCashNetOfExcess = rawCash - (excessFunds-insuranceNewCash);
     // Spend ordinary cash above the floor first. Keep any remaining Roth proceeds in cash.
     const hasCashFromRoth = cashFromRoth > 0;
     let cashSweepLimit = cashFloor;
-    if (hasCashFromRoth) {
+    if(insuranceRoutingActive && (insuranceCashHeld>0||insuranceNewCash>0)){
+      const ordinary=Math.max(0,cash-cashFloor-cashFromRoth-insuranceCashHeld);
+      const fromProtected=Math.max(0,cashDraw-ordinary);
+      insuranceCashSpent=Math.min(insuranceCashHeld,fromProtected);
+      const spentRoth=Math.min(cashFromRoth,Math.max(0,fromProtected-insuranceCashSpent));
+      insuranceCashHeld-=insuranceCashSpent;cashFromRoth-=spentRoth;
+      cashSweepLimit+=Math.min(insuranceCashHeld+cashFromRoth,Math.max(0,cash-cashDraw-cashFloor))+insuranceNewCash;
+      insuranceCashHeld+=insuranceNewCash;
+    }else if (hasCashFromRoth) {
       const ordinaryCashAboveFloor = Math.max(0, cash - cashFromRoth - cashFloor);
       const spentFromRothCash = Math.min(cashFromRoth, Math.max(0, cashDraw - ordinaryCashAboveFloor));
       const rothCashAboveFloor = Math.min(cashFromRoth, Math.max(0, cash - cashFloor));
@@ -4428,9 +4465,10 @@ function runProjection(S, checkIn) {
     cashSweep = (cashFloor > 0 && rawCashNetOfExcess > cashSweepLimit)
       ? rawCashNetOfExcess - cashSweepLimit : 0;
     // A surplus from scheduled payments is already deposited in securities above.
-    const cashAfterSweep = fixedIraCash > 0 || hasCashFromRoth || insuranceReceipts > 0 ? rawCashNetOfExcess : rawCash;
+    const cashAfterSweep = rawCashNetOfExcess;
     cash = Math.max(0, cashFloor > 0 ? Math.min(cashSweepLimit, cashAfterSweep) : cashAfterSweep);
     if (hasCashFromRoth) cashFromRoth = Math.min(cash, cashFromRoth);
+    if(insuranceRoutingActive)insuranceCashHeld=Math.min(Math.max(0,insuranceCashHeld),Math.max(0,cash-cashFromRoth));
     if (cashSweep > 0) sec = Math.max(0, sec + cashSweep);
     const endSecTaxableBal = sec * secBalanceMix.taxable;
     const endSecTreasuryBal = sec * secBalanceMix.treasury;
@@ -4474,6 +4512,7 @@ function runProjection(S, checkIn) {
       pre2020InhDivisor1: pre2020Calc1.divisor, pre2020InhDivisor2: pre2020Calc2.divisor, ira1Addl, ira2Addl,
       divs, totalSecDivs, taxableSecDivs, treasuryInterest, caMuniInterest, otherMuniInterest, fedTaxableDivInt, taxExemptInterest, caTaxableMuniInterest, hasManualSecBuckets, hasManualSecIncome:hasManualSecBuckets, reinvestedSecDivs, divReinvestPct, stkSales, rothDraw1, rothDraw2, hsaWith,
       mandatoryFunding, step1Total, totalFunding,
+      ...(insuranceRoutingActive?{insuranceReceiptCashRetained:insuranceRoute.cash,insuranceReceiptInvested:insuranceRoute.invested,insuranceReceiptUsed:insuranceRoute.used,insuranceCashInterestRetained:insuranceInterestKept,insuranceCashHeld,insuranceCashSpent,insuranceRoutingDetails:insuranceRoute.details}:{}),
       ...(fixedIraSchedules.length ? {fixedIra1, fixedIra2, scheduledIraRequested, scheduledIraPaid,
         scheduledIraRequested1:requested1, scheduledIraRequested2:requested2, scheduledIraPaid1, scheduledIraPaid2,
         scheduledIraType1:fixedSchedule1 ? (fixedSchedule1.sepp ? 'sepp' : 'regular') : null,
@@ -10612,7 +10651,7 @@ function buildReportPayload(){
     } : {}),
     stkSales:r.stkSales||0,
     spending:r.spending||0, totalFunding:r.totalFunding||0,
-    ...(r.insuranceDetails ? {insurancePremiums:r.insurancePremiums,insurancePremiumsAdded:r.insurancePremiumsAdded,insurancePremiumsIncluded:r.insurancePremiumsIncluded,insuranceBudgetReduction:r.insuranceBudgetReduction,spendingBeforeInsurance:r.spendingBeforeInsurance,insuranceDeathBenefit:r.insuranceDeathBenefit,insuranceSurrender:r.insuranceSurrender,insuranceSurrenderPending:r.insuranceSurrenderPending,insurancePendingSurrenders:r.insurancePendingSurrenders,insurancePlanningEstimate:r.insurancePlanningEstimate,insurancePlanningNotes:r.insurancePlanningNotes,insuranceTaxBasisNotes:r.insuranceTaxBasisNotes,insuranceGain:r.insuranceGain,insuranceIncomplete:r.insuranceIncomplete,insuranceWarnings:r.insuranceWarnings,insuranceDetails:r.insuranceDetails,spendingCash:r.spendingCash}:{}),
+    ...(r.insuranceDetails ? {insurancePremiums:r.insurancePremiums,insurancePremiumsAdded:r.insurancePremiumsAdded,insurancePremiumsIncluded:r.insurancePremiumsIncluded,insuranceBudgetReduction:r.insuranceBudgetReduction,spendingBeforeInsurance:r.spendingBeforeInsurance,insuranceDeathBenefit:r.insuranceDeathBenefit,insuranceSurrender:r.insuranceSurrender,insuranceSurrenderPending:r.insuranceSurrenderPending,insurancePendingSurrenders:r.insurancePendingSurrenders,insurancePlanningEstimate:r.insurancePlanningEstimate,insurancePlanningNotes:r.insurancePlanningNotes,insuranceTaxBasisNotes:r.insuranceTaxBasisNotes,insuranceGain:r.insuranceGain,insuranceIncomplete:r.insuranceIncomplete,insuranceWarnings:r.insuranceWarnings,insuranceDetails:r.insuranceDetails,spendingCash:r.spendingCash,...(r.insuranceRoutingDetails?{insuranceReceiptCashRetained:r.insuranceReceiptCashRetained,insuranceReceiptInvested:r.insuranceReceiptInvested,insuranceReceiptUsed:r.insuranceReceiptUsed,insuranceCashInterestRetained:r.insuranceCashInterestRetained,insuranceCashHeld:r.insuranceCashHeld,insuranceCashSpent:r.insuranceCashSpent,insuranceRoutingDetails:r.insuranceRoutingDetails}:{})}:{}),
     ...(r.medicareFundingMode==='separate'?{medicareFundingMode:r.medicareFundingMode,
       medicareFunded:r.medicareFunded,householdSpending:r.householdSpending,spendingCash:r.spendingCash,
       medicareFundingUnresolved:r.medicareFundingUnresolved}:{}),
@@ -14713,7 +14752,7 @@ function liSummaryHtml(state,rows){
   const names={1:state.name1||'Person 1',2:state.name2||'Person 2'};
   let html='<div class="setup-check done" style="grid-column:1/-1"><div class="setup-check-title">Life insurance</div><div class="setup-check-body">'+policies.map(p=>{
     const stop=liStopYear(p,state),surrender=liSurrenderYear(p,state),end=liCoverageEnd(p,state);
-    return setupEsc(p.name)+' — insures '+setupEsc(names[p.insured]||'Missing person')+'; '+liMoney(p.deathBenefit)+' benefit, '+setupEsc(p.spousePct)+'% to spouse; '+(stop?'premiums stop from '+stop:'premiums continue')+'; '+(p.premiumFundingMode==='separate'?'premiums added separately from '+setupEsc(p.premiumSeparateStartYear||2027)+' (already in budget before then)':'premiums already included in spending')+'; coverage ends '+setupEsc(end||(p.valuesNeedReview?'awaiting illustration review':'not established'))+' ('+setupEsc(p.valuesNeedReview&&liPlanningConfirmed(p,state)?'planning coverage assumption':p.basis)+'); '+(surrender?'surrender '+surrender+' using '+setupEsc(liValue(p,surrender,state).source):'no surrender planned')+'.';
+    return setupEsc(p.name)+' — insures '+setupEsc(names[p.insured]||'Missing person')+'; '+liMoney(p.deathBenefit)+' benefit, '+setupEsc(p.spousePct)+'% to spouse; '+(stop?'premiums stop from '+stop:'premiums continue')+'; '+(p.premiumFundingMode==='separate'?'premiums added separately from '+setupEsc(p.premiumSeparateStartYear||2027)+' (already in budget before then)':'premiums already included in spending')+'; coverage ends '+setupEsc(end||(p.valuesNeedReview?'awaiting illustration review':'not established'))+' ('+setupEsc(p.valuesNeedReview&&liPlanningConfirmed(p,state)?'planning coverage assumption':p.basis)+'); '+(surrender?'surrender '+surrender+' using '+setupEsc(liValue(p,surrender,state).source):'no surrender planned')+(liProceedsMode(p)!=='plan'?'; unused receipts: '+setupEsc(liProceedsLabel(liProceedsMode(p)))+(liProceedsMode(p)==='reserve'?' ('+liMoney(p.proceedsReserve)+' extra cash reserve)':''):'')+'.';
   }).join('<br>')+'<br>Premiums in budget: '+liMoney(data.reduce((s,r)=>s+(r.insurancePremiumsIncluded||0),0))+' · Premiums added: '+liMoney(data.reduce((s,r)=>s+(r.insurancePremiumsAdded||0),0))+' · Budget savings: '+liMoney(data.reduce((s,r)=>s+(r.insuranceBudgetReduction||0),0))+' · Death benefits: '+liMoney(data.reduce((s,r)=>s+(r.insuranceDeathBenefit||0),0))+' · Surrender receipts: '+liMoney(data.reduce((s,r)=>s+(r.insuranceSurrender||0),0))+'.</div></div>';
   if(warnings.length)html+='<div class="setup-check warn" style="grid-column:1/-1"><div class="setup-check-title">Insurance assumptions need attention</div><div class="setup-check-body">'+warnings.map(setupEsc).join('<br>')+'</div></div>';
   const planning=data.flatMap(r=>r.insurancePlanningNotes||[]);
@@ -14872,7 +14911,7 @@ function liLabDefaults(state,index){
   const p=liPolicies(state)[index],first=Number(state.startYear),last=Number(state.endYear);
   const inside=value=>liYear(value)!==null&&Number(value)>=first&&Number(value)<=last;
   const yearA=inside(2030)?2030:Math.min(first+1,last);
-  return {policyIndex:index,stopYear:inside(p.stopYear)?Number(p.stopYear):inside(p.stopIllustrationYear)?Number(p.stopIllustrationYear):Math.min(first+1,last),yearA,yearB:inside(2035)?2035:Math.min(yearA+5,last),delay:Math.max(1,Math.min(100,parseInt(p.surrenderDelay,10)||1))};
+  return {policyIndex:index,stopYear:inside(p.stopYear)?Number(p.stopYear):inside(p.stopIllustrationYear)?Number(p.stopIllustrationYear):Math.min(first+1,last),yearA,yearB:inside(2035)?2035:Math.min(yearA+5,last),delay:Math.max(1,Math.min(100,parseInt(p.surrenderDelay,10)||1)),proceedsMode:liProceedsMode(p),cashReserve:liNumber(p.proceedsReserve)??0};
 }
 function liLabCapture(index){
   if(!liLabAvailable())return false;
@@ -14930,13 +14969,25 @@ function liLabSet(key,value){
   }else if(['stopYear','yearA','yearB'].includes(key)){
     if(value!==''&&liYear(value)===null){lab.error='Enter a whole four-digit year from 1900 to 2200. The previous comparison setting was retained.';renderSetupGuide();return false;}
     lab.config[key]=value===''?'':Number(value);
+  }else if(key==='proceedsMode'){
+    if(!['plan','cash','invest','reserve'].includes(value))return false;
+    lab.config.proceedsMode=value;
+  }else if(key==='cashReserve'){
+    if(value!==''&&liNumber(value)===null){lab.error='Enter a nonnegative cash amount. The previous reserve was retained.';renderSetupGuide();return false;}
+    lab.config.cashReserve=value===''?'':liNumber(value);
   }else if(key==='delay'){
     if(!/^\d+$/.test(String(value))||Number(value)<1||Number(value)>100){lab.error='Use a whole number from 1 to 100 for years after spouse death.';renderSetupGuide();return false;}
     lab.config.delay=Number(value);
   }else return false;
   lab.error='';lab.applied='';lab.results=null;
-  lab.selected=key==='yearA'?'surrenderA':key==='yearB'?'surrenderB':key==='delay'?'survivor':key==='stopYear'?(lab.selected==='stopGuaranteed'?'stopGuaranteed':'stopCurrent'):'current';
+  lab.selected=['proceedsMode','cashReserve'].includes(key)?(['current','proceeds'].includes(lab.selected)?'proceeds':lab.selected):key==='yearA'?'surrenderA':key==='yearB'?'surrenderB':key==='delay'?'survivor':key==='stopYear'?(lab.selected==='stopGuaranteed'?'stopGuaranteed':'stopCurrent'):'current';
   liLabCompare(false);lab.notice='Comparisons updated. Your saved plan is unchanged.';renderSetupGuide();return true;
+}
+function liLabProceedsPatch(policy,config){
+  const mode=config.proceedsMode??liProceedsMode(policy),patch={};
+  if(mode!==policy.proceedsMode)patch.proceedsMode=mode;
+  if(mode==='reserve'&&String(config.cashReserve??policy.proceedsReserve)!==String(policy.proceedsReserve))patch.proceedsReserve=config.cashReserve;
+  return patch;
 }
 function liLabDefinitions(state,index,config){
   const p=liPolicies(state)[index],first=Number(state.startYear),last=Number(state.endYear);
@@ -14954,7 +15005,10 @@ function liLabDefinitions(state,index,config){
       options.push({key:'survivor',label:'Surrender after spouse death',patch:{stopMode:'none',surrenderMode:'survivor',surrenderDelay:config.delay},error});
     }
   }
-  return options;
+  const routePatch=liLabProceedsPatch(p,config),mode=config.proceedsMode??liProceedsMode(p);
+  if(Object.keys(routePatch).length)options.splice(1,0,{key:'proceeds',label:'Current strategy — '+({plan:'plan routing',cash:'cash',invest:'invest',reserve:'cash + invest'}[mode]||'proceeds'),patch:routePatch});
+  const routeError=mode==='reserve'&&liNumber(config.cashReserve??p.proceedsReserve)===null?'Enter a nonnegative cash amount to retain from unused proceeds.':'';
+  return options.map(option=>option.key==='current'?option:{...option,patch:{...option.patch,...routePatch},error:option.error||routeError});
 }
 function liLabProtection(policy,state){
   // Informational coverage only. Never add this amount to assets or receipts.
@@ -14993,10 +15047,12 @@ function liLabEvaluate(state,index,config){
     const death=liDeath(trial);
     const ended=!last||['Surrendered','Insured died','Coverage ended'].includes(endDetail?.status)||(death&&death.person===String(p.insured)&&death.year<=last.yr)||(end&&end<=last.yr+'-12-31');
     const remaining=ended||p.type==='term'?{value:0,source:ended?'Policy ended':'Term policy'}:end?liValue(p,last.yr,trial):{value:null,source:'Coverage needs review'};
+    const allocations=rows.map(r=>({year:r.yr,...(liRouteReceipts(trial,r,r.excessFunds).details.find(d=>d.policyId===p.id)||{receipt:0,available:0,cash:0,invested:0,used:0})}));
     const same=JSON.stringify(option.patch)==='{}'||Object.entries(option.patch).every(([key,value])=>String(original[key]??'')===String(value??''));
     return {...option,rows,details,warnings,selectedWarnings,same,canApply:option.key!=='current'&&!same&&selectedWarnings.length===0,
       premiums:sum(details,'premium'),death:sum(details,'benefit'),surrender:sum(details,'proceeds'),gain:sum(details,'gain'),
       tax:sum(rows,'incomeTax')+sum(rows,'irmaaTx'),shortfall:sum(rows,'unfunded'),ending:last?.netWorth||0,
+      proceedsMode:liProceedsMode(p),cashReserve:liNumber(p.proceedsReserve)||0,allocations,receiptUsed:sum(allocations,'used'),receiptCash:sum(allocations,'cash'),receiptInvested:sum(allocations,'invested'),endingCash:last?.endCash||0,endingBrokerage:last?.sec||0,insuranceCashHeld:last?.insuranceCashHeld||0,
       coverageEnd:end||'',remainingValue:remaining.value,remainingSource:remaining.source,protection:liLabProtection(p,trial),
       estimated:rows.some(r=>(r.insurancePlanningNotes||[]).some(n=>n.policyId===p.id)),pending:rows.some(r=>(r.insurancePendingSurrenders||[]).some(n=>n.policyId===p.id)),
       stopYear:liStopYear(p,trial),surrenderYear:liSurrenderYear(p,trial),basis:p.basis};
@@ -15034,7 +15090,7 @@ function liLabApply(key){
   const p=liPolicies(lab.base)[lab.config.policyIndex],current=liPolicies(S)[lab.config.policyIndex];
   if(!current||current.id!==p.id||current.enabled===false)return false;
   const timing=result.stopYear||result.surrenderYear;
-  if(!confirm('Apply “'+result.label+'” to '+p.name+'? Only this policy’s premium/surrender strategy and projection choice will change. The plan will use its normal saving and sync behavior.'+(timing?' Review cash flow from '+timing+' onward, including any completed-year amounts.':' Review the updated cash flow before using the plan.')))return false;
+  if(!confirm('Apply “'+result.label+'” to '+p.name+'? Only this policy’s strategy, projection choice and proceeds treatment will change. The plan will use its normal saving and sync behavior.'+(timing?' Review cash flow from '+timing+' onward, including any completed-year amounts.':' Review the updated cash flow before using the plan.')))return false;
   if(!liLabFresh()){
     if(liLabRebase()){liLabCompare(false);liLabSession.error='The plan changed before Apply completed. Review the refreshed comparison and apply again.';}
     renderSetupGuide();return false;
@@ -15063,33 +15119,39 @@ function renderInsuranceLab(){
     html+=field('yearA','First surrender year','Choose a year from '+base.startYear+' to '+base.endYear+'.')+field('yearB','Second surrender year','Change these years to explore different timing.');
     if(base.householdMode!=='single'&&String(base.name2||'').trim())html+=setupField('Years after spouse death to surrender','<input id="insurance-lab-delay" aria-label="Years after spouse death to surrender" type="number" min="1" max="100" step="1" value="'+config.delay+'" onchange="liLabSet(\'delay\',this.value)"'+(!fresh?' disabled':'')+'>','1 means the next year. Uses the death scenario already selected in Survivor Plan.');
   }
-  html+='</div><p class="setup-field-note">Baseline: '+base.startYear+'–'+base.endYear+'; insures '+setupEsc(person)+'. All options use the same investment assumptions, premium overrides and existing cash sweep rules. Current/Guaranteed refer to this policy projection. No investment allocation is changed.</p><button class="btn btn-dark" onclick="liLabCompare()"'+(!fresh?' disabled':'')+'>Compare options</button>';
+  html+='</div><section id="insurance-lab-proceeds-section" class="life-entry-section" style="margin-top:14px"><div class="setup-section-title" style="font-size:16px;margin-bottom:8px">Use of insurance proceeds</div><p class="setup-section-copy">Compare cash, brokerage investments, or a cash reserve plus investments. The dropdown starts with this policy’s saved treatment. Exploring choices leaves Current Plan unchanged until Apply.</p><div class="setup-field-grid">';
+  html+=setupField('Use of unused insurance proceeds','<select id="insurance-lab-proceeds" aria-label="Use of unused insurance proceeds" onchange="liLabSet(\'proceedsMode\',this.value)">'+['plan','cash','invest','reserve'].map(mode=>'<option value="'+mode+'" '+(config.proceedsMode===mode?'selected':'')+'>'+setupEsc(liProceedsLabel(mode))+'</option>').join('')+'</select>','Applies to the alternatives. Current Plan keeps its saved treatment. Cash stays available for later spending; investments use the existing brokerage assumptions and mix.');
+  if(config.proceedsMode==='reserve')html+=setupField('Initial cash from unused proceeds ($)','<input id="insurance-lab-reserve" aria-label="Cash from unused proceeds to retain" type="number" min="0" step="any" value="'+setupEsc(config.cashReserve)+'" onchange="liLabSet(\'cashReserve\',this.value)">','Extra to the normal cash floor, capped at the unused receipt. This initial allocation can earn interest or be spent down; it is not a floor that forces replenishment.');
+  html+='</div></section><p class="setup-field-note">Baseline: '+base.startYear+'–'+base.endYear+'; insures '+setupEsc(person)+'. All options use the same investment assumptions, premium overrides and existing cash sweep rules. Current/Guaranteed refer to this policy projection. Unused receipts follow the selected destination. Other account assumptions stay unchanged.</p><button class="btn btn-dark" onclick="liLabCompare()"'+(!fresh?' disabled':'')+'>Compare options</button>';
   const results=lab.results;
   if(!results){html+='<p class="setup-section-copy">Choose Compare options to calculate these settings. Your saved plan is unchanged.</p>';return html+'</div>';}
   const baseline=results[0];
   html+='<p class="setup-section-copy" id="insurance-lab-death-context">'+setupEsc(liLabDeathContext(base,p))+'</p>';
-  html+='<p class="setup-field-note">Policy premiums and insurance receipts are totals over the comparison years. Tax + IRMAA and shortfalls cover the whole household. Ending portfolio uses account balances before future withdrawal taxes; review remaining policy value and coverage alongside it. Death benefit shows the full policy amount while covered, payable to policy beneficiaries if the insured dies before coverage ends. It is separate from the modeled spouse cash and is not added to portfolio totals. Future second-death payouts and estate distributions are not calculated here.</p>';
+  html+='<p class="setup-field-note">Spending, taxes and cash-floor needs are funded first. Unused receipts are allocated at year end and start earning the destination return the next year. Premium savings already reduce spending once; surplus from those savings follows normal plan rules. Policy premiums and insurance receipts are totals over the comparison years. Tax + IRMAA and shortfalls cover the whole household. Ending portfolio uses account balances before future withdrawal taxes; review remaining policy value and coverage alongside it. Death benefit shows the full policy amount while covered, payable to policy beneficiaries if the insured dies before coverage ends. It is separate from the modeled spouse cash and is not added to portfolio totals. Future second-death payouts and estate distributions are not calculated here.</p>';
   html+='<div style="overflow:auto"><table class="life-table"><thead><tr><th>Option</th><th>Policy premiums</th><th>Death benefit<br>while covered</th><th>Cash in plan</th><th>Tax + IRMAA</th><th>Shortfalls</th><th>Ending portfolio</th><th>vs Current Plan</th><th>Review</th></tr></thead><tbody>'+results.map(r=>{
     const valid=r.rows.length>0;
     const receipts=valid?'Surrender: '+(r.estimated?'~':'')+liMoney(r.surrender)+(r.pending?' + Pending':'')+'<br>Death paid: '+liMoney(r.death):'—';
     const protection=valid&&r.protection?liMoney(r.protection.amount)+'<br><small>'+setupEsc(r.protection.note)+(r.protection.planning?' (planning assumption)':'')+'</small>':'—';
     const status=r.selectedWarnings.length?'Needs inputs / review':r.same&&r.key!=='current'?'Same strategy as baseline':r.warnings.length?'Other policy inputs need review':'Inputs complete';
-    return '<tr'+(r.key==='current'?' style="font-weight:700;background:#edf4f6"':'')+'><td>'+setupEsc(r.label)+'<br><small>'+status+'</small>'+'</td><td>'+(valid?liMoney(r.premiums):'—')+'</td><td>'+protection+'</td><td>'+receipts+'</td><td>'+(valid?liMoney(r.tax):'—')+'</td><td>'+(valid?liMoney(r.shortfall):'—')+'</td><td>'+(valid?liMoney(r.ending):'—')+'</td><td>'+(valid?liLabDelta(r.ending-baseline.ending):'—')+'</td><td><button class="btn btn-light btn-sm" onclick="liLabInspect(\''+r.key+'\')">'+(r.key===lab.selected?'Selected':'Review')+'</button></td></tr>';
+    return '<tr'+(r.key==='current'?' style="font-weight:700;background:#edf4f6"':'')+'><td>'+setupEsc(r.label)+(valid?'<br><small>'+setupEsc(liProceedsLabel(r.proceedsMode))+'</small>':'')+'<br><small>'+status+'</small>'+'</td><td>'+(valid?liMoney(r.premiums):'—')+'</td><td>'+protection+'</td><td>'+receipts+'</td><td>'+(valid?liMoney(r.tax):'—')+'</td><td>'+(valid?liMoney(r.shortfall):'—')+'</td><td>'+(valid?liMoney(r.ending)+'<br><small>Cash: '+liMoney(r.endingCash)+'<br>Brokerage: '+liMoney(r.endingBrokerage)+'</small>':'—')+'</td><td>'+(valid?liLabDelta(r.ending-baseline.ending):'—')+'</td><td><button class="btn btn-light btn-sm" onclick="liLabInspect(\''+r.key+'\')">'+(r.key===lab.selected?'Selected':'Review')+'</button></td></tr>';
   }).join('')+'</tbody></table></div>';
   const result=results.find(r=>r.key===lab.selected)||baseline;
   html+='<div class="setup-check '+(result.selectedWarnings.length?'warn':'done')+'" style="margin-top:14px"><div class="setup-check-title">Review: '+setupEsc(result.label)+'</div>';
   if(result.rows.length){
     html+='<p>Policy premiums: '+liMoney(result.premiums)+' ('+liLabDelta(result.premiums-baseline.premiums)+' vs Current Plan). Household tax + IRMAA: '+liMoney(result.tax)+' ('+liLabDelta(result.tax-baseline.tax)+').</p>';
     html+='<p>Premiums '+(result.stopYear?'stop from '+result.stopYear:'continue')+'; '+(result.surrenderYear?'surrender '+result.surrenderYear:'no surrender planned')+'. Coverage end: '+setupEsc(result.coverageEnd||'needs review')+' ('+setupEsc(result.basis)+'). Remaining policy surrender value at plan end (before tax): '+liMoney(result.remainingValue)+' — '+setupEsc(result.remainingSource)+'. This policy value is shown separately from ending portfolio.</p>';
+    html+='<p><strong>Proceeds treatment:</strong> '+setupEsc(liProceedsLabel(result.proceedsMode))+(result.proceedsMode==='reserve'?' — retain up to '+liMoney(result.cashReserve)+' from each unused receipt':'')+'. Current cash interest assumption: '+setupEsc(((base.intRate||0)*100).toFixed(2))+'%; investment total return: '+setupEsc(((base.growthRate||0)*100).toFixed(2))+'%; brokerage income: '+setupEsc(((base.divRate||0)*100).toFixed(2))+'%. Dated rate overrides still apply. Brokerage sale taxes use the plan’s assumed taxable-gain percentage.</p>';
+    html+='<p>Of this policy’s receipts: '+liMoney(result.receiptUsed)+' funds current-year plan needs; '+liMoney(result.receiptCash)+' is retained in cash; '+liMoney(result.receiptInvested)+' goes to brokerage. Ending household cash: '+liMoney(result.endingCash)+'; brokerage: '+liMoney(result.endingBrokerage)+'. These account balances are already part of ending portfolio.</p>';
+    if(result.surrender+result.death===0&&!result.pending)html+='<p>No insurance receipt occurs for this option in the modeled years, so there is no receipt to allocate.</p>';
     if(result.protection)html+='<p>Policy death benefit while covered: '+liMoney(result.protection.amount)+'. '+setupEsc(result.protection.note)+'. Surrender ends the modeled death coverage. This conditional benefit is not extra cash in the plan. Payments follow the policy beneficiary arrangements.</p>';
     if(result.estimated)html+='<p>Surrender proceeds include a planning estimate. An insurer value for the same payment strategy overrides it.</p>';
   }
   if(result.warnings.length)html+='<ul>'+result.warnings.map(w=>'<li>'+setupEsc(w)+'</li>').join('')+'</ul>';
   if(result.key!=='current')html+='<button class="btn btn-dark" onclick="liLabApply(\''+result.key+'\')"'+(!fresh||!result.canApply?' disabled':'')+'>Apply this option</button>'+(result.same?'<p>This is already the baseline strategy.</p>':result.selectedWarnings.length?'<p>Resolve the selected policy inputs in Policy setup or Survivor Plan. Comparisons update when you return to the Lab. No option has been applied.</p>':'');
   else html+='<p>This is the baseline, captured from your current plan. Review an alternative to apply a change.</p>';
-  if(result.rows.length)html+='<details style="margin-top:12px"><summary>Annual results</summary><div style="overflow:auto"><table class="life-table"><thead><tr><th>Year</th><th>Policy status</th><th>Premiums</th><th>Surrender</th><th>Death paid</th><th>Taxable gain</th><th>Household tax + IRMAA</th><th>Portfolio</th></tr></thead><tbody>'+result.rows.map(r=>{
+  if(result.rows.length)html+='<details style="margin-top:12px"><summary>Annual results</summary><div style="overflow:auto"><table class="life-table"><thead><tr><th>Year</th><th>Policy status</th><th>Premiums</th><th>Surrender</th><th>Death paid</th><th>Taxable gain</th><th>Household tax + IRMAA</th><th>Cash EOY</th><th>Brokerage EOY</th><th>Portfolio</th></tr></thead><tbody>'+result.rows.map(r=>{
     const d=result.details.find(d=>d.year===r.yr)||{};
-    return '<tr><td>'+r.yr+'</td><td>'+setupEsc(d.status||'')+'</td><td>'+liMoney(d.premium)+'</td><td>'+(r.insurancePendingSurrenders?.some(n=>n.policyId===p.id)?'Pending':(d.planningAssumptions?'~':'')+liMoney(d.proceeds))+'</td><td>'+liMoney(d.benefit)+'</td><td>'+liMoney(d.gain)+'</td><td>'+liMoney((r.incomeTax||0)+(r.irmaaTx||0))+'</td><td>'+liMoney(r.netWorth)+'</td></tr>';
+    return '<tr><td>'+r.yr+'</td><td>'+setupEsc(d.status||'')+'</td><td>'+liMoney(d.premium)+'</td><td>'+(r.insurancePendingSurrenders?.some(n=>n.policyId===p.id)?'Pending':(d.planningAssumptions?'~':'')+liMoney(d.proceeds))+'</td><td>'+liMoney(d.benefit)+'</td><td>'+liMoney(d.gain)+'</td><td>'+liMoney((r.incomeTax||0)+(r.irmaaTx||0))+'</td><td>'+liMoney(r.endCash)+'</td><td>'+liMoney(r.sec)+'</td><td>'+liMoney(r.netWorth)+'</td></tr>';
   }).join('')+'</tbody></table></div></details>';
   return html+'</div></div>';
 }
