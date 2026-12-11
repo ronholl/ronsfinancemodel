@@ -15869,8 +15869,8 @@ function renderSetupAnnualView(){
     setupAnnualField(ss1Info.actualLabel,'ss1',{note:ss1Info.actualNote}),
     has2 ? setupAnnualField(ss2Info.actualLabel,'ss2',{note:ss2Info.actualNote}) : '',
     setupAnnualField('Annual Spending ($)','spending',{note:'Your household spending budget before income taxes. Medicare included in spending? Yes keeps it within this budget; No adds it separately. A Medicare in spending strategy can change this for selected years.'}),
-    setupAnnualField('HSA Deposit ($)','hsaDep'),
-    setupAnnualField('HSA Withdrawal ($)','hsaWith')
+    setupAnnualField('HSA Deposit ($)','hsaDep',{note:'Leave blank to use this year’s scheduled HSA deposit, if any. Enter $0 to skip the deposit for this year.'}),
+    setupAnnualField('HSA Withdrawal ($)','hsaWith',{note:'Leave blank to carry forward the prior year’s withdrawal with spending inflation, up to the available HSA balance. Enter $0 to stop withdrawals until you enter a new amount.'})
   ].join('');
   const taxableAccountBalances = [
     setupAnnualField('Taxable Stocks/Funds Balance ($)','secTaxableBal',{note:'Regular taxable brokerage investments: stocks, ETFs, mutual funds, CDs, corporate bonds, or cash-like securities not broken out below.'}),
@@ -16065,10 +16065,10 @@ const STRATEGY_GROUPS = [
     ['spending-reset','Ongoing spending change','Reset the annual spending budget for a range of years.','expenses budget inflation'],
     ['cash-floor','Cash floor change','Set the minimum cash balance the plan tries to maintain.','cash reserve'],
     ['funding','Funding order change','Choose which accounts the plan draws from first when it needs cash.','draw sequence'],
-    ['roth-withdrawal-to-cash','Roth Withdrawal to Cash','Move a planned amount from Roth to your cash reserve in a selected year.','brokerage bank transfer money market'],
   ]},
-  {label:'Retirement Income & Withdrawals', choices:[
+  {label:'Withdrawals', choices:[
     ['fixed-ira-withdrawal','Fixed Annual IRA Withdrawal','Schedule regular IRA payments or model a 72(t) SEPP.','early retirement distribution substantially equal'],
+    ['roth-withdrawal-to-cash','Roth Withdrawal to Cash','Move a planned amount from Roth to your cash reserve in a selected year.','brokerage bank transfer money market'],
     ['qcd','Qualified Charitable Distribution (QCD)','Plan a gift directly from an IRA and see how it applies toward an RMD.','donation charity required minimum distribution'],
   ]},
   {label:'Taxes & Roth Conversions', choices:[
@@ -16084,7 +16084,7 @@ const STRATEGY_GROUPS = [
   {label:'Health Coverage & Savings', choices:[
     ['aca-income-target','ACA Income Target','Track or manage Marketplace income against a chosen poverty level. Roth conversion fill is optional.','health insurance subsidies early retirement affordable care act'],
     ['medicare-funding','Medicare in spending','Choose whether the spending budget includes Medicare or the plan funds it separately.','IRMAA premiums'],
-    ['hsa-deposit','HSA deposit','Schedule a health savings account contribution.'],
+    ['hsa-deposit','HSA deposit','Schedule the same HSA contribution across several years. Annual Check-In can override any year.','health savings account'],
   ]},
   {label:'Projection Assumptions', choices:[
     ['growth','Portfolio growth rate','Change assumed investment returns for selected years.'],
@@ -16173,7 +16173,7 @@ function setupStrategyDescription(){
     },
     'hsa-deposit': {
       title:'HSA deposit',
-      body:'Use this to schedule health savings account contributions for years when you are eligible. HSA deposits can reduce taxable income and add to a separate health-expense account.'
+      body:'Set an annual health savings account contribution for a range of years. An amount entered in Annual Check-In, including zero, takes priority for that year.'
     },
     'growth': {
       title:'Portfolio growth rate',
