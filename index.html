@@ -1382,7 +1382,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 <!-- ═══════════ CASH FLOW ═══════════ -->
 <div id="pane-cashflow" class="pane">
   <div class="sh">Complete Year-by-Year Cash Flow</div>
-  <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied; <strong>‡</strong> = year or value updated through Year-End Closeout. A ‡ Total Tax may not equal the still-projected federal/state component columns. An IRA gift (QCD) goes directly to charity. Regular RMD columns show the cash still payable after the gift.</div>
+  <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied; <strong>‡</strong> = year or value updated through Year-End Closeout. A ‡ Total Income Tax may not equal the still-projected federal/state component columns. An IRA gift (QCD) goes directly to charity. Regular RMD columns show the cash still payable after the gift.</div>
   <div id="cf-insurance-summary"></div>
   <div id="cf-spending-cost-note" class="marker-legend" hidden>Spending Cash Total includes the Spending Budget plus separately funded insurance premiums and Medicare.</div>
   <div class="marker-legend" id="cf-aca-note" hidden>Household shows the tax household size and the ages claimed dependents turn that year. ACA targets reflect any cushion entered in Strategy Builder. ACA household MAGI uses projected federal AGI, tax-exempt interest, nontaxable Social Security, and any additional ACA income entered. Future guidelines marked Projected use the plan's spending inflation rate.</div>
@@ -7970,7 +7970,7 @@ function renderCF(){
       {f:'niit',      h:'NIIT\n3.8%'},
       ...(proj.some(row => row.earlyIraTax > 0) ? [{f:'earlyIraTax',h:'Early IRA\nTax',red:true}] : []),
       {f:'stTax',     h:'CA\nState Tax'},
-      {f:'incomeTax', h:'Total\nTax',       bold:true},
+      {f:'incomeTax', h:'Total\nIncome Tax',       bold:true},
       {f:'effRate',   h:'Eff\nRate',        pct:true},
       {f:'margRate',  h:'Marginal\nRate',   pct:true},
       {f:'blended',   h:'Taxable\nBlend',   pct:true},
@@ -8516,17 +8516,20 @@ function renderYD(){
   const agiStkGain = r.taxableStkGain || 0;
   const agiTaxableSS = r.tSS || 0;
   const agiPartsTotal = agiWages + agiIRADraws + agiRothConv + agiDivInt + agiStkGain + agiTaxableSS + (r.insuranceGain||0);
-  const agiResidual = (r.agi || 0) - agiPartsTotal;
-  const autoFunding = (r.mandatoryFunding||0) + (r.hsaWith||0);
+  const projectedAgi = r.projectedAgi ?? r.agi ?? 0;
+  const agiResidual = projectedAgi - agiPartsTotal;
+  const hasCloseoutAgi = setupHasValue(r.closeoutActuals?.agi);
+  const hasCloseoutMagi = setupHasValue(r.closeoutActuals?.magi);
+  const automaticInflows = r.mandatoryFunding || 0;
+  const accountDraws = (r.totalFunding || 0) - automaticInflows;
+  const post2020RequiredRmd = Math.max(0, (r.post2020InhRMD || 0) - (r.post2020InhFinal || 0));
   const discretionaryIra1 = (r.ira1Addl || 0) - (r.fixedIra1 || 0);
   const discretionaryIra2 = (r.ira2Addl || 0) - (r.fixedIra2 || 0);
-  const accountDraws = (r.cashDraw||0) + (r.stkSales||0) + (r.pre2020InhAddl||0) + discretionaryIra1 + discretionaryIra2 + (r.rothDraw1||0) + (r.rothDraw2||0);
-  const taxableAccountDraws = (r.pre2020InhAddl||0) + (r.ira1Addl||0) + (r.ira2Addl||0) + (r.rothConv||0);
-  const nonTaxableAccountDraws = (r.cashDraw||0) + (r.stkSales||0) + (r.rothDraw1||0) + (r.rothDraw2||0);
-  const fundingTax = r.fundingTax || 0;
-  const taxFeedbackNote = taxableAccountDraws > 0
-    ? '<div style="font-size:10px;line-height:1.5;color:#7a5200;background:#fff8e8;border-left:3px solid #c8960c;padding:5px 8px;margin-top:6px">Taxable IRA funding increases AGI, which increases tax, which can require more funding in IRA-first years.</div>'
-    : '';
+  const taxFundingNote = r.taxOvrActive
+    ? 'A Tax Funding Timing strategy is active. The cash budget reflects that override.'
+    : (r.grossWages1 > 0 || r.grossWages2 > 0 || r.rothConvTaxWithheld > 0)
+      ? 'The cash budget accounts for tax already withheld from wages or Roth conversions.'
+      : '';
   const agiDrivers = [
     ['IRA / RMD / Inherited IRA', agiIRADraws],
     ['Roth Conversion', agiRothConv],
@@ -8567,20 +8570,17 @@ function renderYD(){
       ${r.rmd2>0?dr(p2()+(r.qcdRmd2>0?' Remaining Cash RMD':' RMD')+' (age '+(yr-S.by2)+')',f$(r.rmd2)):''}
       ${r.fixedIra1>0?dr(p1()+' Fixed IRA Withdrawal',f$(r.fixedIra1)):''}
       ${r.fixedIra2>0?dr(p2()+' Fixed IRA Withdrawal',f$(r.fixedIra2)):''}
-      ${r.scheduledIraShortfall>0.005?dr('Scheduled IRA Payment Shortfall',f$(r.scheduledIraShortfall),'warn'):''}
       ${r.pre2020InhDraw1>0?dr(p1()+' Pre-2020 Inh IRA RMD',f$(r.pre2020InhDraw1)):''}
       ${r.pre2020InhDraw2>0?dr(p2()+' Pre-2020 Inh IRA RMD',f$(r.pre2020InhDraw2)):''}
-      ${r.post2020InhRMD>0?dr('Post-2020 Inh IRA Required RMD',f$(r.post2020InhRMD)):''}
+      ${post2020RequiredRmd>0?dr('Post-2020 Inh IRA Required RMD',f$(post2020RequiredRmd)):''}
+      ${r.post2020InhFinal>0?dr('Post-2020 Inh IRA Final Distribution',f$(r.post2020InhFinal)):''}
       ${r.post2020InhExtra>0?dr('Post-2020 Inh IRA Draw',f$(r.post2020InhExtra)):''}
 
       ${r.insuranceDeathBenefit>0?dr('Life insurance death benefit',f$(r.insuranceDeathBenefit)):''}
       ${r.insuranceSurrender>0?dr('Policy surrender proceeds',f$(r.insuranceSurrender)):''}
-      ${dr('Dividends & Interest',f$(r.divs))}
-      ${r.fedTaxableDivInt>0?dr('Fed Taxable Div/Int',f$(r.fedTaxableDivInt)):''}
-      ${r.treasuryInterest>0?dr('U.S. Treasury Interest',f$(r.treasuryInterest)):''}
-      ${r.caMuniInterest>0?dr('CA Muni Interest',f$(r.caMuniInterest)):''}
-      ${r.otherMuniInterest>0?dr('Other-State Muni Interest',f$(r.otherMuniInterest)):''}
-      <div class="dr tot"><span class="dl">Step 1 Total</span><span class="dv">${f$(r.mandatoryFunding)}</span></div>
+      ${dr('Cash Dividends & Interest',f$(r.divs))}
+      ${dr('Step 1 Total',f$(automaticInflows),'tot')}
+      ${r.scheduledIraShortfall>0.005?dr('Scheduled IRA Payment Shortfall',f$(r.scheduledIraShortfall),'warn'):''}
       <div class="sh" style="font-size:8px;color:#a07830;border:none;margin-bottom:4px;margin-top:6px">STEP 2–4 — ACCOUNT DRAWS</div>
 
       ${r.hsaWith>0?dr('HSA Withdrawal',f$(r.hsaWith)):''}
@@ -8592,6 +8592,7 @@ function renderYD(){
       ${r.stkSales>0?dr('Securities Draw',f$(r.stkSales)):''}
       ${r.rothDraw1>0?dr(p1()+' Roth Withdrawal',f$(r.rothDraw1)):''}
       ${r.rothDraw2>0?dr(p2()+' Roth Withdrawal',f$(r.rothDraw2)):''}
+      ${dr('Steps 2–4 Total',f$(accountDraws),'tot')}
       <div class="dr tot" style="margin-top:6px"><span class="dl">Total Funding Used</span><span class="dv">${f$(r.totalFunding)}</span></div>
       ${r.unfunded>0?dr('<span style="color:var(--red)">⚠ Unfunded Gap</span>','<span style="color:var(--red)">'+f$(r.unfunded)+'</span>'):''}
     </div>
@@ -8601,19 +8602,22 @@ function renderYD(){
       ${dr('Spending Budget',f$(r.spending))}
       ${r.insuranceBudgetReduction>0?dr('Premiums removed from budget',f$(r.insuranceBudgetReduction)):''}
       ${r.insurancePremiumsIncluded>0?dr('Insurance premiums (already in budget)',f$(r.insurancePremiumsIncluded)):''}
-      ${r.insurancePremiumsAdded>0?dr('Insurance premiums added',f$(r.insurancePremiumsAdded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
+      ${r.insurancePremiumsAdded>0?dr('Insurance premiums added',f$(r.insurancePremiumsAdded)):''}
       ${dr('Medicare included in spending?',r.medicareFundingMode==='separate'?'No':'Yes')}
-      ${r.medicareFundingMode==='separate'?dr('Medicare funded separately',f$(r.medicareFunded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
-      ${dr('Income Tax'+(r.taxOvrActive?' (✦ override active)':''),f$(r.incomeTax))}
+      ${r.medicareFundingMode==='separate'?dr('Medicare funded separately',f$(r.medicareFunded)):''}
+      ${hasSeparateSpendingCosts(r)?dr('Spending Cash Total',f$(r.spendingCash),'tot'):''}
       ${r.irmaaTx>0?dr('IRMAA Medicare Surcharge',f$(r.irmaaTx)):''}
       ${r.medicareBase>0?dr('Medicare Part B Premium',f$(r.medicareBase)):''}
 
-      ${r.taxOvrActive?dr('Tax Funding Override',f$(r.fundingTax),'','color:#8cf'):''}
-      ${dr('Cash Floor',f$(parseF(resolveOverrideNonBlank(S.ovCashFloor,yr,'floor'))??S.cashFloor))}
+      ${dr('Cash Floor',f$(r.cashFloor??S.cashFloor))}
       ${dr('Cash Gap (floor rebuild)',f$(r.cashGapNeeded))}
-      ${dr('Total Required (spend+tax+cash gap)',f$(r.totalRequired),'tot')}
+      <div class="sh">Income Tax &amp; Funding</div>
+      ${dr('Estimated Income Tax',f$(r.projectedIncomeTax??r.incomeTax))}
+      ${rowHasCloseoutIncomeTax(r)?dr('Income Tax (Closeout)',f$(r.incomeTax)):''}
+      ${dr('Cash Budgeted for Taxes',f$(r.fundingTax||0))}
+      ${taxFundingNote?`<p class="note">${taxFundingNote}</p>`:''}
+      ${dr('Total Cash Required',f$(r.totalRequired),'tot')}
       ${r.excessFunds>0?dr('Excess → Securities',f$(r.excessFunds)):''}
-      ${dr('Funded from Accounts',f$(r.shortfall))}
       ${dr('Funding Order',formatFundingOrder(r.fundingOrder||[r.fundingChoice||'SEC','IRA','ROTH']))}
       ${(r.restrictedTotal||0)>0?'<div class="sh" style="display:flex;align-items:center;justify-content:space-between"><span>Restricted Liquidity</span><button type="button" class="btn btn-light btn-sm" onclick="openRestrictedInvestmentsEditor()">Manage</button></div>':''}
       ${(r.restrictedSec||0)>0?dr('Securities Restricted Until Maturity',f$(r.restrictedSec)):''}
@@ -8622,22 +8626,6 @@ function renderYD(){
       ${(r.restrictedRoth1||0)>0?dr(p1()+' Roth Restricted Until Maturity',f$(r.restrictedRoth1)):''}
       ${(r.restrictedRoth2||0)>0?dr(p2()+' Roth Restricted Until Maturity',f$(r.restrictedRoth2)):''}
       ${(r.restrictedRmdWarning1||r.restrictedRmdWarning2)?'<div style="font-size:10px;line-height:1.5;color:#8b0000;background:#fff0f0;border-left:3px solid #8b0000;padding:5px 8px;margin-top:6px">Restricted IRA value leaves insufficient accessible funds for the modeled RMD. Review the restriction, contract distribution options, or other IRA liquidity.</div>':''}
-      <div class="sh">Tax Funding Loop</div>
-      ${dr('Spending Budget',f$(r.spending))}
-      ${r.insuranceBudgetReduction>0?dr('Premiums removed from budget',f$(r.insuranceBudgetReduction)):''}
-      ${r.insurancePremiumsIncluded>0?dr('Insurance premiums (already in budget)',f$(r.insurancePremiumsIncluded)):''}
-      ${r.insurancePremiumsAdded>0?dr('Insurance premiums added',f$(r.insurancePremiumsAdded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
-      ${dr('Medicare included in spending?',r.medicareFundingMode==='separate'?'No':'Yes')}
-      ${r.medicareFundingMode==='separate'?dr('Medicare funded separately',f$(r.medicareFunded))+dr('Spending Cash Total',f$(r.spendingCash)):''}
-      ${dr('Funded Tax',f$(fundingTax))}
-      ${(r.rothConvTaxWithheld||0)>0?dr('Conversion Tax Withheld',f$(r.rothConvTaxWithheld),'','color:#7a5200'):''}
-      ${dr('Cash Gap',f$(r.cashGapNeeded||0))}
-      ${dr('Total Required',f$(r.totalRequired),'tot')}
-      ${dr('Automatic Funding',f$(autoFunding))}
-      ${dr('Account Draws Needed',f$(accountDraws))}
-      ${taxableAccountDraws>0?dr('Taxable IRA Draws / Conversions',f$(taxableAccountDraws),'','color:#7a5200'):''}
-      ${nonTaxableAccountDraws>0?dr('Non-IRA Account Draws',f$(nonTaxableAccountDraws)):''}
-      ${taxFeedbackNote}
       <div class="sh">401K</div>
       ${r.k401Contrib1Trad>0?dr(p1()+' Trad 401K Contrib',f$(r.k401Contrib1Trad)):''}
       ${r.k401Contrib1Roth>0?dr(p1()+' Roth 401K Contrib',f$(r.k401Contrib1Roth)):''}
@@ -8645,13 +8633,13 @@ function renderYD(){
       ${r.k401Contrib2Roth>0?dr(p2()+' Roth 401K Contrib',f$(r.k401Contrib2Roth)):''}
     </div>
     <div class="yd-panel">
-      <div class="sh">AGI Diagnostic</div>
+      <div class="sh">Adjusted Gross Income Breakdown</div>
       ${agiDriverRows || '<div style="font-size:11px;color:#aaa;padding:3px 0">No taxable AGI drivers in this year</div>'}
-      ${Math.abs(agiResidual)>2?dr('Unexplained / Rounding',f$(agiResidual),'','color:#8b0000'):''}
-      ${dr('AGI Parts Total',f$(agiPartsTotal),'tot')}
-      ${dr('Adjusted Gross Income',f$(r.agi),'tot')}
+      ${Math.abs(agiResidual)>2?dr('Income Components Total',f$(agiPartsTotal))+dr('Difference from Projected AGI',f$(agiResidual)):''}
+      ${hasCloseoutAgi?dr('Projected AGI',f$(projectedAgi)):''}
+      ${dr(hasCloseoutAgi?'Adjusted Gross Income (Closeout actual)':'Adjusted Gross Income',f$(r.agi),'tot')}
       ${taxExemptInterest>0?dr('Tax-Exempt Interest Addback',f$(taxExemptInterest)):''}
-      ${taxExemptInterest>0?dr('Medicare MAGI',f$(r.magi || ((r.agi||0)+taxExemptInterest)),'tot'):''}
+      ${taxExemptInterest>0||hasCloseoutMagi?dr(hasCloseoutMagi?'Medicare MAGI (Closeout actual)':'Medicare MAGI',f$(r.magi??(projectedAgi+taxExemptInterest)),'tot'):''}
       ${agiAlertLines}
       ${[1,2].filter(person => r['qcdRequested'+person] > 0).map(person => {
         const name = setupEsc(person === 1 ? p1() : p2());
@@ -8700,6 +8688,7 @@ function renderYD(){
       ${r.caDependentCredit>0?dr('CA Dependent Credit Used',f$(r.caDependentCredit)):''}
       ${dr('CA State Tax After Credits',f$(r.stTax))}
       ${r.treasuryInterest>0?dr('CA-exempt U.S. Treasury Interest',f$(r.treasuryInterest)):''}
+      ${r.caMuniInterest>0?dr('CA Muni Interest',f$(r.caMuniInterest)):''}
       ${caTaxableMuniInterest>0?dr('CA-taxable Non-CA Muni Interest',f$(caTaxableMuniInterest)):''}
       ${r.itemizedUsed ? dr('Itemized Deduction',f$(r.effDed-(r.seniorBonus||0)-(r.charityDed||0)),'','color:#8cf') : dr('Standard Deduction',f$(r.stdDed))}
       ${(r.seniorBonus||0)>0?dr('Enhanced Senior Deduction',f$(r.seniorBonus)):''}
@@ -11528,7 +11517,7 @@ function generateReport(){
     {group:'Required',label:'Funded\nTaxes',show:cfAny((r,v)=>v.taxFunding),cell:(r,v)=>td(dz(v.taxFunding),'r')},
     {group:'Required',label:'Cash\nGap',show:cfAny((r,v)=>v.cashGap),cell:(r,v)=>td(dzGap(v.cashGap),'r')},
     {group:'Required',label:'Total\nReq.',cell:(r,v)=>td(fd(v.fundingRequired,true),'r bold')},
-    {group:'Tax & Medicare',label:'Income\nTax',cell:(r,v)=>td((rowHasCloseoutIncomeTax(r)?'‡ ':'')+fd(r.incomeTax,true),'r')},
+    {group:'Tax & Medicare',label:'Total\nIncome Tax',cell:(r,v)=>td((rowHasCloseoutIncomeTax(r)?'‡ ':'')+fd(r.incomeTax,true),'r')},
     {group:'Tax & Medicare',label:'IRMAA',show:cfAny((r,v)=>r.irmaaTx),cell:(r,v)=>td(dz(r.irmaaTx),'r')},
     {group:'Tax & Medicare',label:'Medicare\nPart B',show:cfAny((r,v)=>r.medicareBase),cell:(r,v)=>td(dz(r.medicareBase),'r')},
     {group:'Tax & Medicare',label:'Eff\nRate',cell:(r,v)=>td(fp(r.effRate),'r')},
@@ -11829,12 +11818,12 @@ function generateReport(){
     </tr></thead><tbody>${cfRequiredRows}</tbody></table>
     <h3>Tax, Medicare &amp; Start-of-Year Balances</h3>
     <table class="cf-print-table"><thead><tr>
-      ${[th('Year'),th('Ages'),thr('Income\nTax'),thr('IRMAA'),thr('Medicare\nPart B'),thr('Eff\nRate'),thr('Marg\nRate'),...cfCashCols.map(c=>thr(c.label)),thr('Sec'),thr('IRA'),...cfRothCols.map(c=>thr(c.label)),thr('HSA'),thr('Inh IRA'),thr('Net\nWorth'),thr('NW Today\n$(PV)')].join('')}
+      ${[th('Year'),th('Ages'),thr('Total\nIncome Tax'),thr('IRMAA'),thr('Medicare\nPart B'),thr('Eff\nRate'),thr('Marg\nRate'),...cfCashCols.map(c=>thr(c.label)),thr('Sec'),thr('IRA'),...cfRothCols.map(c=>thr(c.label)),thr('HSA'),thr('Inh IRA'),thr('Net\nWorth'),thr('NW Today\n$(PV)')].join('')}
     </tr></thead><tbody>${cfTaxBalanceRows}</tbody></table>
   </div>
-  <p class="note cf-screen-only">‡ = value or year updated through Year-End Closeout. Total Funded should generally match Total Required. Funded Taxes may differ from Income Tax when tax funding is overridden. Cash Gap is the amount needed to rebuild the cash floor. Start-of-Year Balances include Cash, Securities, IRA, Roth, HSA + Inherited IRA, and Net Worth. NW Today $ (PV) discounts start-of-year net worth back to the plan start year using spending inflation. Net Worth in red = shortfall year.</p>
+  <p class="note cf-screen-only">‡ = value or year updated through Year-End Closeout. Total Funded should generally match Total Required. Funded Taxes may differ from Total Income Tax when tax funding is overridden. Cash Gap is the amount needed to rebuild the cash floor. Start-of-Year Balances include Cash, Securities, IRA, Roth, HSA + Inherited IRA, and Net Worth. NW Today $ (PV) discounts start-of-year net worth back to the plan start year using spending inflation. Net Worth in red = shortfall year.</p>
   ${rows.some(hasSeparateSpendingCosts) ? '<p class="note">Spending Cash Total includes the Spending Budget plus separately funded insurance premiums and Medicare.</p>' : ''}
-  ${cfInsuranceCols.length ? '<p class="note">Insurance cash receipts are included in Total Funded. ~ marks a planning estimate; Pending amounts are excluded from funding. Surrender tax is included in Income Tax.</p>' : ''}
+  ${cfInsuranceCols.length ? '<p class="note">Insurance cash receipts are included in Total Funded. ~ marks a planning estimate; Pending amounts are excluded from funding. Surrender tax is included in Total Income Tax.</p>' : ''}
   ${showRothCashTransfers ? '<p class="note">Cash After Roth Transfer is used to check the cash floor. Roth balances are shown after scheduled transfers to cash.</p>' : ''}
   <p class="note cf-print-only">Print view uses a single landscape cash-flow table so funding sources, funding needs, tax/Medicare, and start-of-year balances can be audited together. NW Today $ (PV) shows start-of-year net worth in plan-start-year purchasing power.</p>
   </div>
