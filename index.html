@@ -14040,6 +14040,7 @@ let setupAnnualSaved = null;
 let setupCloseoutYear = null;
 let setupStrategyType = '';
 let setupStrategySearch = '';
+let setupStrategyBrowseState = null;
 let setupFixedIraStartYear = null;
 let setupEditingStrategy = null;
 let setupStrategyInitialValues = null;
@@ -16058,9 +16059,6 @@ function renderSetupCloseoutView(){
     </div>
   </div>`;
 }
-const INCOME_SETUP_CHOICE = ['interview-income','Set when income ends',
-  'Open Interview → Income to set separate last years for each person’s W-2 wages and non-wage income.',
-  'retirement retire work paycheck pension'];
 const STRATEGY_GROUPS = [
   {label:'Spending & Cash', choices:[
     ['spending-onetime','One-year spending change','Change spending for a single year, such as a big trip, car purchase, or remodel.'],
@@ -16070,7 +16068,6 @@ const STRATEGY_GROUPS = [
     ['roth-withdrawal-to-cash','Roth Withdrawal to Cash','Move a planned amount from Roth to your cash reserve in a selected year.','brokerage bank transfer money market'],
   ]},
   {label:'Retirement Income & Withdrawals', choices:[
-    INCOME_SETUP_CHOICE,
     ['fixed-ira-withdrawal','Fixed Annual IRA Withdrawal','Schedule regular IRA payments or model a 72(t) SEPP.','early retirement distribution substantially equal'],
     ['qcd','Qualified Charitable Distribution (QCD)','Plan a gift directly from an IRA and see how it applies toward an RMD.','donation charity required minimum distribution'],
   ]},
@@ -16098,7 +16095,7 @@ const STRATEGY_GROUPS = [
     ['inflation','Inflation assumption change','Change projected growth in tax brackets, IRMAA thresholds, or Medicare premiums.'],
   ]},
 ];
-const STRATEGY_CHOICES = STRATEGY_GROUPS.flatMap(group => group.choices).filter(choice => choice !== INCOME_SETUP_CHOICE);
+const STRATEGY_CHOICES = STRATEGY_GROUPS.flatMap(group => group.choices);
 function setupStrategyLabel(type){
   const found = STRATEGY_CHOICES.find(choice => choice[0] === type);
   return found ? found[1] : String(type || '').replace(/-/g,' ');
@@ -16235,18 +16232,43 @@ function setupSaveStrategyEdits() {
   showSaved();
   return true;
 }
+function setupRememberStrategyBrowse(trigger) {
+  if (setupView !== 'strategy' || setupStrategyType || !trigger) return;
+  const root = trigger.closest('#setup-guide-root');
+  if (!root) return;
+  setupStrategyBrowseState = {
+    openSections:new Set(Array.from(root.querySelectorAll('[data-strategy-section][open]'), section => section.dataset.strategySection)),
+    button:trigger.dataset.strategyBrowseButton,
+    buttonTop:trigger.getBoundingClientRect().top,
+    x:window.scrollX ?? window.pageXOffset ?? 0,
+    y:window.scrollY ?? window.pageYOffset ?? 0,
+  };
+}
+function setupStrategySectionAttributes(key) {
+  return `data-strategy-section="${setupEsc(key)}"${setupStrategyBrowseState?.openSections.has(key) ? ' open' : ''}`;
+}
 function setupBrowseStrategies() {
   if (!setupSaveStrategyEdits()) return;
+  const state = setupStrategyBrowseState;
   setupStrategyType = '';
   setupEditingStrategy = null;
   setupFixedIraStartYear = null;
   renderSetupGuide();
-  document.getElementById('strategy-view-title')?.focus();
+  const title = document.getElementById('strategy-view-title');
+  if (!state) {
+    title?.focus();
+    return;
+  }
+  const button = Array.from(document.querySelectorAll('#setup-guide-root [data-strategy-browse-button]'))
+    .find(control => control.dataset.strategyBrowseButton === state.button && !control.closest('[hidden], details:not([open])'));
+  (button || title)?.focus({preventScroll:true});
+  const y = button
+    ? (window.scrollY ?? window.pageYOffset ?? 0) + button.getBoundingClientRect().top - state.buttonTop
+    : state.y;
+  appScrollToXY(state.x, y);
 }
-function setupStrategyChoiceHtml(choice) {
-  const [type, label, summary] = choice;
-  const action = choice === INCOME_SETUP_CHOICE ? "setupOpenInterviewStep('income')" : "setupOpenStrategy('"+type+"')";
-  return `<button type="button" class="strategy-choice" onclick="${action}">
+function setupStrategyChoiceHtml([type, label, summary]) {
+  return `<button type="button" class="strategy-choice" data-strategy-browse-button="choice:${type}" onclick="setupOpenStrategy('${type}',null,this)">
     <strong>${setupEsc(label)}</strong><span>${setupEsc(summary)}</span>
   </button>`;
 }
@@ -16282,7 +16304,7 @@ function renderStrategyFinder() {
     <p id="strategy-finder-status" class="setup-field-note" role="status"></p>
     <div id="strategy-finder-results" class="strategy-choices" hidden></div>
     <div id="strategy-finder-groups">
-      ${STRATEGY_GROUPS.map(group => `<details class="strategy-disclosure">
+      ${STRATEGY_GROUPS.map(group => `<details class="strategy-disclosure" ${setupStrategySectionAttributes(group.label)}>
         <summary>${setupEsc(group.label)}</summary>
         <div class="strategy-choices">${group.choices.map(setupStrategyChoiceHtml).join('')}</div>
       </details>`).join('')}
@@ -16411,9 +16433,10 @@ function renderSetupAcaIncomeTargetFields(row) {
       (row ? '' : '<div class="setup-field-note">Choose Add Strategy to save the ACA target before testing a fixed payment.</div>')+'</div>'+
     '</div>';
 }
-function setupOpenStrategy(type, year = null) {
+function setupOpenStrategy(type, year = null, trigger = null) {
   if (!STRATEGY_CHOICES.some(choice => choice[0] === type) ||
       !setupLeaveAnnual() || !setupSaveStrategyEdits()) return;
+  setupRememberStrategyBrowse(trigger);
   setupFixedIraStartYear = year;
   setupEditingStrategy = null;
   setupStrategyType = type;
@@ -17068,8 +17091,9 @@ function setupCollectStrategyRows(filterType){
 function setupJsString(v){
   return JSON.stringify(String(v || ''));
 }
-function setupEditStrategyRow(editType, tableKey, rowIndex){
+function setupEditStrategyRow(editType, tableKey, rowIndex, trigger = null){
   if (!setupSaveStrategyEdits()) return;
+  setupRememberStrategyBrowse(trigger);
   setupStrategyType = editType || setupStrategyType;
   setupEditingStrategy = {tableKey:tableKey, rowIndex:parseInt(rowIndex, 10) || 0};
   setupView = 'strategy';
@@ -17115,9 +17139,10 @@ function renderSavedStrategyGroup(rows) {
     <h4>${setupEsc(label)}</h4>
     ${description ? `<p class="strategy-saved-description">${setupEsc(description)}</p>` : ''}
     <ul class="strategy-saved-list">${rows.map(row => {
-      const editCall = 'setupEditStrategyRow('+setupJsString(row.editType)+','+setupJsString(row.tableKey)+','+Number(row.rowIndex)+')';
+      const editCall = 'setupEditStrategyRow('+setupJsString(row.editType)+','+setupJsString(row.tableKey)+','+Number(row.rowIndex)+',this)';
+      const button = setupEsc('row:'+row.tableKey+':'+row.rowIndex);
       return `<li class="strategy-saved-row">
-        <button type="button" class="btn btn-light btn-sm" aria-label="Edit ${setupEsc(label)} ${setupEsc(row.range)}" onclick='${editCall}'>Edit</button>
+        <button type="button" class="btn btn-light btn-sm" data-strategy-browse-button="${button}" aria-label="Edit ${setupEsc(label)} ${setupEsc(row.range)}" onclick='${editCall}'>Edit</button>
         <div class="strategy-saved-summary">
           <strong>${setupEsc(row.range)}</strong><span>${setupEsc(row.parts.join(' · '))}</span>
         </div>
@@ -17143,7 +17168,7 @@ function renderSavedStrategies() {
   return `<section class="strategy-section" aria-labelledby="saved-strategies-heading">
     <h3 id="saved-strategies-heading" class="setup-section-title">Strategies in This Plan</h3>
     ${current.length ? current.map(renderSavedStrategyGroup).join('') : `<p class="setup-section-copy">${past.length ? 'No current or upcoming strategies.' : 'No saved strategies yet.'}</p>`}
-    ${past.length ? `<details class="strategy-disclosure"><summary>Past Strategies</summary>
+    ${past.length ? `<details class="strategy-disclosure" ${setupStrategySectionAttributes('Past Strategies')}><summary>Past Strategies</summary>
       ${past.map(renderSavedStrategyGroup).join('')}</details>` : ''}
   </section>`;
 }
