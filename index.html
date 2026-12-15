@@ -1891,6 +1891,7 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <button class="btn btn-light" hidden id="gh-receive" onclick="ghForceLoad()">Review download from GitHub</button>
 <button class="btn btn-light" id="gh-check" onclick="p2Check()">Check again</button>
 </div></div>
+<p role="status" id="sync-retry" hidden><span></span> <button class="btn btn-light" onclick="retryOriginalSync()">Try again</button></p>
 <div id="gh-setup-view">
 <p style="margin-bottom:12px">Connect a private repository to sync this profile. You’ll review the first transfer before anything is uploaded or downloaded into your plan.</p>
           <div class="field-row" style="margin-bottom:8px">
@@ -1910,7 +1911,7 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <p style="font-size:13px">Anyone with repository access can read the plan. <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens" target="_blank" rel="noopener">GitHub token help</a></p>
 </div>
 <details id="gh-details"><summary>Profile sync code and settings</summary>
-<p>To open this plan in another browser, enter this sync code when creating the profile and connect the same private repository.</p>
+<p id="sync-help">To open this plan in another browser, enter this sync code when creating the profile and connect the same private repository.</p>
 <p>Sync code · <code id="p4-code-label"></code></p>
 <p>GitHub file · <code id="p4-filename"></code></p>
 <p>Only share repository access with people who may read this plan. Profile passphrases do not protect GitHub files or JSON exports.</p>
@@ -6427,7 +6428,7 @@ function calcSuggestedWithholdPct(grossWages, k401TradPct, k401RothPct, filing, 
 
 // ── localStorage persistence ─────────────────────────────────────────────────
 // Version 1.5. Each browser profile holds one local working plan.
-// Never share storage, sync credentials or a remote file with the released app.
+// Plan storage and credentials are scoped to the active profile.
 const STORAGE_KEY=p4Base(p4.profile.id), GH_CONFIG_KEY=STORAGE_KEY+':github';
 const recovery = {
   queue:Promise.resolve(), pending:0, dirty:false, disk:undefined, db:null, timer:null,
@@ -6518,7 +6519,9 @@ function p2Notice(title,msg,mode='check'){
 function syncMatches(remote){
   if(!remote?.raw||!recovery.disk)return false;
   const data=reValidate(remote.raw);
-  return p2Equal(data,JSON.parse(recovery.disk))&&p2Equal(data,JSON.parse(JSON.stringify(S)));
+  const plan=JSON.parse(recovery.disk);
+  return p2Equal(plan,JSON.parse(JSON.stringify(S)))&&
+    (p2Equal(data,plan)||(ghGetConfig()?.originalFile===true&&sameEarlierPlan(remote.raw,plan)));
 }
 function syncPresent(remote,verified=false){
   const same=syncMatches(remote);
@@ -6589,10 +6592,16 @@ async function p2Check(resume=false){
     reAssert();
     if(!current())return;
     const seq=recovery.seq,disk=recovery.disk;
-    const remote=await reRemoteRead(ghGetConfig());
+    const cfg=ghGetConfig();
+    if(cfg.originalFile){
+      const valid=await ghValidate(cfg.token,cfg.owner,cfg.repo);
+      reCheck(valid.ok,valid.error);
+    }
+    const remote=await reRemoteRead(cfg);
     if(!current())return;
     reAssert();
     reCheck(seq===recovery.seq&&disk===recovery.disk&&!recovery.busy&&!recovery.pending,'Plan changed during the check. Check again.');
+    if(cfg.originalFile)reCheck(remote.raw,'Original file unavailable. Check your repository.');
     recovery.remote=remote;
     const ready=syncMatches(remote)&&!recovery.blocked&&!recovery.dirty&&!recovery.failed&&!edits;
     if(ready&&(resume||localStorage.getItem(key+':paused')!=='1')){
@@ -6633,9 +6642,14 @@ function p2Value(path,v){
 function reCheck(ok,message){ if(!ok) throw Error(message); }
 function reScope(){
   const cfg=ghGetConfig();
+  // A continued connection keeps the original local history and decisions.
+  if(cfg?.originalFile===true)return 'local';
   return cfg ? 'repo/'+cfg.owner.toLowerCase()+'/'+cfg.repo.toLowerCase() : 'local';
 }
-function reKey(){ return STORAGE_KEY+':history:'+reScope(); }
+function reKey(){
+ const cfg=ghGetConfig();
+ return STORAGE_KEY+':history:'+(cfg?.originalFile?'original/'+priorRepo(cfg):reScope());
+}
 function reAssert(){
   reCheck(reScope()===recovery.scope && p4Get(STORAGE_KEY)===recovery.disk,
     'Another tab or connection changed this plan. Export your edits and reopen before continuing.');
@@ -7557,6 +7571,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
       await reHistory();
     }catch(e){if(remote)p2RemoteError(e);reEl('re-error').textContent=e.message;}
     finally{apply.disabled=false;recovery.busy=false;}
+    if(!dialog.open&&action==='import'&&sourceLabel.startsWith('GitHub · ')&&p4.profile.originalSource===sourceLabel.slice('GitHub · '.length).toLowerCase()&&!ghIsConfigured())await retryOriginalSync();
   };
   dialog.oncancel=e=>{if(recovery.busy)e.preventDefault();};
   const strategyDraft=action==='plan edits'&&!prior&&edits?.label==='Strategy'?edits:null;
@@ -7871,14 +7886,87 @@ function ghMode() {
 }
 
 // GitHub API: get file SHA (needed to update existing file)
-// Profile sync only reads and writes its own file in a user-selected private repository.
-const reRemoteFile='finance_model_stable15_'+p4.profile.syncId+'.json';
+// Only this profile's original transfer can inherit the browser's old connection.
+// Do not infer ownership from a name, current balances or the presence of a token.
+const priorFile='finance_model_data.json';
+const profileFile='finance_model_stable15_'+p4.profile.syncId+'.json';
+let reRemoteFile=ghGetConfig()?.originalFile===true?priorFile:profileFile;
+const priorStop=STORAGE_KEY+':originalSyncOff';
+function priorRepo(cfg){return (cfg.owner+'/'+cfg.repo).toLowerCase();}
+function syncFileUI(){
+  const original=reRemoteFile===priorFile;
+  reEl('p4-filename').textContent=reRemoteFile;
+  reEl('p4-code-label').textContent=p4.profile.syncId;
+  reEl('p4-code-label').parentElement.hidden=original;
+  reEl('sync-help').textContent=original?'This plan continues using your original GitHub file. A new profile uses a separate file.':'To open this plan in another browser, enter this sync code when creating the profile and connect the same private repository.';
+}
+function sameEarlierPlan(raw,local){
+  const original=reValidate(raw);
+  if(p2Equal(original,local))return true;
+  const {candidate,result}=reCandidate(raw);
+  const clean=JSON.parse(JSON.stringify(candidate));
+  return p2Equal(clean,local)&&onlyTransferMetadata(original,clean,result);
+}
+async function earlierProof(cfg,earlier){
+  const profile=p4.profile;
+  if(profile.newPlanDefaults||profile.originalSource==='browser'||localStorage.getItem(priorStop))return null;
+  if(profile.originalSource&&profile.originalSource!==priorRepo(cfg))return null;
+  if(earlier)return earlier.remote?{raw:earlier.raw,confirmed:true}:null;
+  const rows=await reRows();
+  if(rows.some(r=>r.reason==='Before connection'||r.reason==='Before disconnect'))return null;
+  const transfer=rows.find(r=>!r.pending&&r.kind==='routine'&&r.reason==='Version 1.5 transfer')||
+    rows.find(r=>!r.pending&&r.kind==='protected'&&r.reason==='Original Version 1.5 plan');
+  if(transfer){
+    const saved=await reRead(transfer.id);
+    return {raw:saved.raw,confirmed:profile.originalSource===priorRepo(cfg)};
+  }
+  // The earlier manual flow recorded the GitHub source on the accepted import.
+  for(const row of await reRows(recovery.scope,true)){
+    const item=JSON.parse((await reRead(row.id)).raw);
+    if(item.status==='Accepted'&&item.action==='import'&&item.label?.toLowerCase()==='github · '+priorRepo(cfg))
+      return {raw:item.raw,confirmed:true};
+  }
+  return null;
+}
+async function restoreEarlierSync(earlier){
+  if(!recovery.disk||recovery.blocked||recovery.failed||p4Get(GH_CONFIG_KEY)!==null||localStorage.getItem(priorStop))return;
+  const old=earlierConfig();
+  if(!old||p4List()[0]?.id!==p4.profile.id)return;
+  const cfg={owner:old.owner,repo:old.repo,token:old.token,originalFile:true};
+  try{
+    const proof=await earlierProof(cfg,earlier);
+    if(!proof)return;
+    const ok=await ghValidate(cfg.token,cfg.owner,cfg.repo);
+    reCheck(ok.ok,ok.error);
+    const remote=await reRemoteRead(cfg);
+    reCheck(remote.raw,'The original GitHub file is missing.');
+    // Old transfers carried no source tag. Require a match to the verified
+    // transfer checkpoint or its unchanged earlier browser source.
+    if(!proof.confirmed){
+      const origin=reValidate(proof.raw),browser=localStorage.getItem('financeModelV3');
+      const same=sameEarlierPlan(remote.raw,origin)||sameEarlierPlan(remote.raw,reValidate(recovery.disk));
+      reCheck(same||(browser&&sameEarlierPlan(browser,origin)),'The original GitHub connection could not be verified.');
+    }
+    const unchanged=()=>{
+      reAssert();
+      reCheck(!p4.leaving&&!localStorage.getItem(priorStop)&&p4List()[0]?.id===p4.profile.id&&
+        p2Equal(earlierConfig(),old)&&p4Get(GH_CONFIG_KEY)===null,'Connection changed. Reopen the plan.');
+    };
+    unchanged();
+    await p4Put(GH_CONFIG_KEY,JSON.stringify(cfg),unchanged);
+    reRemoteFile=priorFile;
+    recovery.paused=true;
+  }catch(e){
+    recovery.restoreError='Sync paused. '+e.message+' Your plan is saved in this browser.';
+  }
+}
+
 function reRemoteURL(cfg){
-  return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+'/contents/'+reRemoteFile;
+  return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+'/contents/'+(cfg.originalFile===true?priorFile:profileFile);
 }
 function reHeaders(cfg){return {Authorization:'token '+cfg.token,Accept:'application/vnd.github.v3+json'};}
 async function reRemoteRead(cfg){
-  const res=await fetch(reRemoteURL(cfg),{headers:reHeaders(cfg),cache:'no-store',signal:AbortSignal.timeout(20000)});
+  const res=await fetch(reRemoteURL(cfg),{redirect:'error',credentials:'omit',headers:reHeaders(cfg),cache:'no-store',signal:AbortSignal.timeout(20000)});
   if(res.status===404){
     const valid=await ghValidate(cfg.token,cfg.owner,cfg.repo);
     reCheck(valid.ok,'Unable to verify private repository access. No changes applied.');
@@ -7899,6 +7987,7 @@ function rePause(persist=true){
 }
 async function rePush(raw,base,guard,automatic=false){
   const cfg=ghGetConfig();
+  reCheck((cfg?.originalFile===true?priorFile:profileFile)===reRemoteFile,'Sync file changed. Reopen the plan.');
   reCheck(cfg&&base,'Review the current GitHub plan before uploading.');
   const identity=JSON.stringify(cfg);
   const check=()=>{
@@ -7910,12 +7999,12 @@ async function rePush(raw,base,guard,automatic=false){
   reCheck(validation.ok,validation.error);
   const current=await reRemoteRead(cfg);
   reCheck(current.sha===base.sha&&current.raw===base.raw,'GitHub changed. Review the latest version before uploading.');
-  if(!current.raw||!p2Equal(reValidate(current.raw),reValidate(raw))){
+  if(!current.raw||!(cfg.originalFile?sameEarlierPlan(current.raw,reValidate(raw)):p2Equal(reValidate(current.raw),reValidate(raw)))){
     if(current.raw)await rePoint(current.raw,'Before GitHub upload');
     const body={message:'Version 1.5 plan',content:btoa(unescape(encodeURIComponent(raw)))};
     if(current.sha)body.sha=current.sha;
     check();
-    const result=await fetch(reRemoteURL(cfg),{method:'PUT',headers:{...reHeaders(cfg),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const result=await fetch(reRemoteURL(cfg),{method:'PUT',redirect:'error',credentials:'omit',headers:{...reHeaders(cfg),'Content-Type':'application/json'},body:JSON.stringify(body)});
     reCheck(result.ok,'GitHub write failed or the remote version changed. Review before retrying.');
     const written=await result.json();
     reCheck(written.content?.sha,'GitHub could not confirm this upload.');
@@ -7941,9 +8030,25 @@ function ghScheduleSave(raw){
     reCheck(version===recovery.seq&&raw===recovery.disk,'A newer edit needs review.');
   },true)).catch(p2RemoteError),1500);
 }
+async function retryOriginalSync(){
+ if(recovery.busy||recovery.checking||edits||p4.leaving||ghIsConfigured())return;
+ recovery.busy=true;
+ try{
+   await recovery.queue;
+   await restoreEarlierSync(null);
+   if(ghIsConfigured()){
+     recovery.restoreError=null;syncFileUI();updateHeader();showDemoBanner(false);
+   }
+   renderExport();
+ }finally{recovery.busy=false;}
+ if(ghIsConfigured())await p2Check();
+}
 async function initGitHubLoad(){
   showDemoBanner(!ghIsConfigured());
-  if(!ghIsConfigured()){updateSyncStatus('demo');return;}
+  if(!ghIsConfigured()){
+    updateSyncStatus(recovery.restoreError?'error':'demo');
+    return;
+  }
   await p2Check();
 }
 async function ghConnect(){
@@ -7952,6 +8057,7 @@ async function ghConnect(){
   try{
     reCheck(token&&/^[\w.-]+$/.test(owner)&&/^[\w.-]+$/.test(repo),'Enter a token, owner and repository.');
     const cfg={owner,repo,token};
+    if(localStorage.getItem(priorStop)===priorRepo(cfg))cfg.originalFile=true;
     const ok=await ghValidate(token,owner,repo);reCheck(ok.ok,ok.error);
     const remote=await reRemoteRead(cfg);
     if(p4.leaving||!confirm('Connect to '+owner+'/'+repo+' for this profile? No plan will be uploaded or replaced.'))return;
@@ -7960,6 +8066,8 @@ async function ghConnect(){
     if(recovery.disk)await rePoint(recovery.disk,'Before connection');
     reAssert();
     await ghSetConfig(cfg);
+    reRemoteFile=cfg.originalFile?priorFile:profileFile;syncFileUI();
+    recovery.restoreError=null;
     recovery.scope=reScope();recovery.remote=remote;rePause();pcRender();
     reEl('gh-token-input').value='';
     renderExport();updateHeader();showDemoBanner(false);
@@ -7972,7 +8080,11 @@ async function ghDisconnect(){
   try{
     rePause();await recovery.queue;reAssert();
     if(recovery.disk)await rePoint(recovery.disk,'Before disconnect');
+    const cfg=ghGetConfig();
+    if(cfg?.originalFile)localStorage.setItem(priorStop,priorRepo(cfg));
+    else if(!localStorage.getItem(priorStop))localStorage.setItem(priorStop,'off');
     localStorage.removeItem(GH_CONFIG_KEY);p4.saved.delete(GH_CONFIG_KEY);p4.cache.delete(GH_CONFIG_KEY);
+    reRemoteFile=profileFile;syncFileUI();
     recovery.scope=reScope();recovery.remote=null;pcRender();
     updateSyncStatus('demo');showDemoBanner(true);reEl('p2-state').hidden=true;
     reEl('gh-repo-display').textContent='';
@@ -7987,7 +8099,12 @@ async function reRemoteReview(push){
     reCheck(!edits&&!recovery.checking&&!recovery.busy,'Please wait for the active check to finish.');
     rePause();await recovery.queue;reAssert();
     p2Notice('Checking GitHub…','Preparing the comparison.','checking');
-    const remote=await reRemoteRead(ghGetConfig());
+    const cfg=ghGetConfig();
+    if(cfg?.originalFile){
+      const ok=await ghValidate(cfg.token,cfg.owner,cfg.repo);
+      reCheck(ok.ok,ok.error);
+    }
+    const remote=await reRemoteRead(cfg);
     reAssert();
     reCheck(push||remote.raw,'No GitHub file found. No changes made.');
     if(push)reCheck(!recovery.dirty&&!recovery.blocked,'Save or recover the local plan before uploading.');
@@ -8001,7 +8118,7 @@ function ghForceLoad(){return reRemoteReview(false);}
 async function ghValidate(token, owner, repo) {
   try {
     const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`,
-      { headers: { Authorization: `token ${token}`, Accept: 'application/vnd.github.v3+json' } });
+      { redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000),headers: { Authorization: `token ${token}`, Accept: 'application/vnd.github.v3+json' } });
     if (!res.ok) return { ok: false, error: 'Repository not found or token lacks access.' };
     const d = await res.json();
     if (!d.private) return { ok: false, error: 'Repository must be private to protect your financial data.' };
@@ -8013,7 +8130,14 @@ async function ghValidate(token, owner, repo) {
 function updateSyncStatus(status) {
   const el = document.getElementById('sync-status');
   if (!el) return;
-  if (status === 'paused') {el.textContent='Sync paused';el.style.color='#b8860b';return;}
+  if(status==='paused'||status==='error'){
+    const link=document.createElement('button');
+    link.type='button';link.textContent=status==='paused'?'Sync paused · Review':'Sync paused · Check GitHub';
+    link.style.cssText='cursor:pointer;color:#ffdb83;background:#382712;border:1px solid #bc963c;border-radius:5px;padding:4px 7px';
+    link.onclick=()=>{ST('export');reEl('gh-setup-panel').scrollIntoView({block:'start'});};
+    el.replaceChildren(link);return;
+  }
+
   if (status === 'saved') {
     el.textContent = '☁ Synced';
     el.style.color = '#5a8a5a';
@@ -8021,9 +8145,7 @@ function updateSyncStatus(status) {
   } else if (status === 'saving') {
     el.textContent = '☁ Saving…';
     el.style.color = '#888';
-  } else if (status === 'error') {
-    el.textContent = '⚠ Sync failed';
-    el.style.color = '#c04040';
+
   } else if (status === 'demo') {
     el.textContent = '💾 Local mode';
     el.style.color = '#b8900a';
@@ -12619,6 +12741,9 @@ function renderExport() {
   reHistory();
   const configured = ghIsConfigured();
   const cfg = ghGetConfig();
+  const retry=reEl('sync-retry');
+  retry.hidden=configured||!recovery.restoreError;
+  retry.querySelector('span').textContent=recovery.restoreError||'';
   // Toggle views
   const sv = document.getElementById('gh-setup-view');
   const cv = document.getElementById('gh-configured-view');
@@ -19722,6 +19847,13 @@ async function p4UnwrapRow(row){
 
 // Wait for Chart.js then init
 // First open from pre-profile Version 1.5. Never replace a saved plan.
+function onlyTransferMetadata(original,clean,result){
+    // Only bookkeeping additions may be carried forward without review.
+    const metadata=new Set(['calculationVersion','_m_irmaaLevelSchemeV2','_m_irmaaPartDIncluded','annualCheckInHistory']);
+    return Object.keys(original).every(k=>Object.hasOwn(clean,k)&&p2Equal(original[k],clean[k]))&&
+      Object.keys(clean).every(k=>Object.hasOwn(original,k)||metadata.has(k))&&
+      calcId(original)===calcId(clean)&&p2Equal(calcRows(original),result)&&p2Equal(calcRows(clean),result);
+}
 async function openEarlierPlan(transfer){
   const {raw,guard}=transfer;
   try{
@@ -19729,11 +19861,7 @@ async function openEarlierPlan(transfer){
     const original=reValidate(raw);
     const {candidate,result}=reCandidate(raw);
     const clean=JSON.parse(JSON.stringify(candidate));
-    // Only bookkeeping additions may be carried forward without review.
-    const metadata=new Set(['calculationVersion','_m_irmaaLevelSchemeV2','_m_irmaaPartDIncluded','annualCheckInHistory']);
-    const same=Object.keys(original).every(k=>Object.hasOwn(clean,k)&&p2Equal(original[k],clean[k]))&&
-      Object.keys(clean).every(k=>Object.hasOwn(original,k)||metadata.has(k))&&
-      calcId(original)===calcId(clean)&&p2Equal(calcRows(original),result)&&p2Equal(calcRows(clean),result);
+    const same=onlyTransferMetadata(original,clean,result);
     const data=same&&!p2Equal(original,clean)?JSON.stringify(clean):raw;
     await reEnqueue(async()=>{
       guard();reAssert();
@@ -19754,15 +19882,15 @@ async function p4Launch(earlier=null){
   appScrollTopAfterLoad();
   await recovery.queue;
   const ready=(!earlier||await openEarlierPlan(earlier))&&await calcCheckSaved();
+  if(ready)await restoreEarlierSync(earlier);
   annualInitializing=ready&&p4.profile.newPlanDefaults===true&&recovery.disk===null&&!recovery.blocked;
   if(annualInitializing)await taxUpdateCheck(false,true);
   document.body.classList.remove('p4-locked');
   if(ready){
     initApp();annualInitializing=false;pcRender();
-    if(earlier?.remote)reStatus('Opened your GitHub plan. Changes save in this browser. To sync future edits, connect GitHub in Export/Import.',true);
+
   }
-  p4El('p4-filename').textContent=reRemoteFile;
-  p4El('p4-code-label').textContent=p4.profile.syncId;
+  syncFileUI();
 }
 
 </script>
@@ -19845,7 +19973,7 @@ function earlierHint(){
   p4El('legacy-heading').textContent=github?'Use your existing GitHub plan':
     choice==='review'?'Use your plan from this browser':choice==='file'?'Import a saved plan':'Start with an empty plan';
   p4El('legacy-help').textContent=github?
-    'Review a one-time copy from '+cfg.owner+'/'+cfg.repo+'. Your original stays unchanged. Set up ongoing sync separately.':
+    'Review the saved plan from '+cfg.owner+'/'+cfg.repo+'. Your original stays unchanged.':
     choice==='review'?'Review a copy before accepting. If you edited your plan elsewhere, this browser’s copy may be older.':
     choice==='file'?'Choose a JSON file to review before accepting.':'Your earlier plan stays in place.';
   const previous=!p4El('legacy-notice').hidden;
@@ -19958,6 +20086,7 @@ async function p4Start(e){
         p4El('p4-error').textContent='';
         const browser=localStorage.getItem('financeModelV3'),config=localStorage.getItem('financeModelV2_gh');
         transfer=await earlierRead(choice);
+        profile.originalSource=choice==='github'?p4El('legacy-gh').dataset.repo.toLowerCase():'browser';
         if(automatic){
           if(choice==='github'&&browser!==null){
             let match=false;
@@ -19968,6 +20097,7 @@ async function p4Start(e){
             if(!match)throw Error('Your browser and GitHub plans differ. Review the GitHub copy or choose Other options for the browser copy. Neither has been changed.');
           }
           transfer.remote=choice==='github';
+
           transfer.guard=()=>{
             if(localStorage.getItem('financeModelV3')!==browser||localStorage.getItem('financeModelV2_gh')!==config)
               throw Error('Your previous plan or connection changed. Reload to check again.');
@@ -20027,7 +20157,7 @@ async function p4Start(e){
         const {raw,label}=transfer;
         rePreview(raw,'import',null,null,label);
         reEl('re-title').textContent='Review · '+label;
-        reEl('p2-notes').textContent+=' The original stays in place. Sync is separate.';
+        reEl('p2-notes').textContent+=transfer.label.startsWith('GitHub · ')?' The original stays in place. After acceptance, sync resumes only if the plans match.':' The original stays in place.';
       }catch(err){reFail(err);}
     }
   }catch(e){if(!p4.profile)release?.();p4El('p4-error').textContent=e.message;}
