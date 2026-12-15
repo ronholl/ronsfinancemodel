@@ -783,7 +783,7 @@ body:not(.p4-locked) #p4-home{display:none}
 <div id="p4-home"><main>
 <div class="p4-brand">◈ &nbsp; RON’S RETIREMENT FINANCE MODEL &nbsp; / &nbsp; 1.5</div>
 <article><div id="pm-chooser"><h1 id="p4-heading">Choose a profile</h1>
-<p>Each profile has its own plan, year history, Lab settings and sync connection.</p>
+<p id="p4-intro">Each profile has its own plan, year history, Lab settings and sync connection.</p>
 <form id="p4-form" autocomplete="off">
 <label id="p4-choose">Profile on this browser<select id="p4-list"></select></label>
 <div id="p4-create" hidden>
@@ -791,13 +791,13 @@ body:not(.p4-locked) #p4-home{display:none}
 <p id="legacy-help"></p>
 <button type="button" id="legacy-more" aria-expanded="false" aria-controls="legacy-options">Other options</button>
 <div id="legacy-options" hidden>
-<label>Start this profile<select id="legacy-choice"><option value="file">Review a saved JSON file</option><option id="legacy-gh" value="github">Review the GitHub plan</option><option id="legacy-local" value="review">Review this browser’s copy</option><option value="empty">Start empty</option></select></label>
+<label>Plan source<select id="legacy-choice"><option value="file">Review a saved JSON file</option><option id="legacy-gh" value="github">Review the GitHub plan</option><option id="legacy-local" value="review">Review this browser’s copy</option><option value="empty">Start empty</option></select></label>
 <label id="legacy-picker" hidden>Saved plan<input type="file" id="legacy-file" accept=".json,application/json"></label>
 </div></div>
 <p id="legacy-other">Have a recent plan export? Create a profile and review your JSON file in Export/Import.</p>
-<label>Profile name<input id="p4-name" maxlength="48" placeholder="e.g. My retirement plan" autocomplete="off"></label>
+<div id="p4-settings"><label>Profile name<input id="p4-name" maxlength="48" placeholder="e.g. My retirement plan" autocomplete="off"></label>
 <details><summary>Already using Version 1.5 on another device?</summary><label>Existing sync code<input id="p4-sync" placeholder="Leave blank for a new plan" autocomplete="off"></label></details>
-<label><input type="checkbox" id="p4-protect"> Protect this profile with a passphrase</label>
+<label><input type="checkbox" id="p4-protect"> Protect this profile with a passphrase</label></div>
 </div>
 <div id="p4-auth" hidden><label>Passphrase<input type="password" id="p4-pass" autocomplete="off"></label>
 <label id="p4-repeat">Confirm passphrase<input type="password" id="p4-again" autocomplete="off"></label></div>
@@ -15860,6 +15860,7 @@ function showWelcomeModal() {
           Welcome to Ron's Retirement Finance Model
         </h2>
         <p style="color:#8a7a5a;font-size:12px;margin:0">Your personal retirement planning dashboard</p>
+        ${!p4.profile.protected?`<p style="color:#e7d4a9;margin:12px 0">Anyone using this browser can open this plan. <button type="button" style="background:none;border:0;color:#ffdb83;text-decoration:underline;cursor:pointer;font:inherit" onclick="p4Switch(true)">Set a passphrase</button></p>`:''}
       </div>
 
       <div style="background:#221808;border-left:3px solid #c8960c;border-radius:0 6px 6px 0;
@@ -19720,16 +19721,46 @@ async function p4UnwrapRow(row){
 }
 
 // Wait for Chart.js then init
-async function p4Launch(){
+// First open from pre-profile Version 1.5. Never replace a saved plan.
+async function openEarlierPlan(transfer){
+  const {raw,guard}=transfer;
+  try{
+    reCheck(recovery.disk===null&&!recovery.blocked&&!recovery.failed,'This browser already has saved data. Reopen the app.');
+    const original=reValidate(raw);
+    const {candidate,result}=reCandidate(raw);
+    const clean=JSON.parse(JSON.stringify(candidate));
+    // Only bookkeeping additions may be carried forward without review.
+    const metadata=new Set(['calculationVersion','_m_irmaaLevelSchemeV2','_m_irmaaPartDIncluded','annualCheckInHistory']);
+    const same=Object.keys(original).every(k=>Object.hasOwn(clean,k)&&p2Equal(original[k],clean[k]))&&
+      Object.keys(clean).every(k=>Object.hasOwn(original,k)||metadata.has(k))&&
+      calcId(original)===calcId(clean)&&p2Equal(calcRows(original),result)&&p2Equal(calcRows(clean),result);
+    const data=same&&!p2Equal(original,clean)?JSON.stringify(clean):raw;
+    await reEnqueue(async()=>{
+      guard();reAssert();
+      reCheck(recovery.disk===null&&!recovery.blocked,'A saved plan was found. Reopen the app.');
+      if(data!==raw)await rePoint(raw,'Original Version 1.5 plan');
+      await reCommit(data,'Version 1.5 transfer',null,guard);
+    });
+    if(!same){p2Hold(raw);return false;}
+    return true;
+  }catch(error){
+    p2Hold(raw,'Your earlier plan is unchanged. '+error.message);
+    return false;
+  }
+}
+async function p4Launch(earlier=null){
   appDisableScrollRestoration();
   reInit();
   appScrollTopAfterLoad();
   await recovery.queue;
-  const ready=await calcCheckSaved();
+  const ready=(!earlier||await openEarlierPlan(earlier))&&await calcCheckSaved();
   annualInitializing=ready&&p4.profile.newPlanDefaults===true&&recovery.disk===null&&!recovery.blocked;
   if(annualInitializing)await taxUpdateCheck(false,true);
   document.body.classList.remove('p4-locked');
-  if(ready){initApp();annualInitializing=false;pcRender();}
+  if(ready){
+    initApp();annualInitializing=false;pcRender();
+    if(earlier?.remote)reStatus('Opened your GitHub plan. Changes save in this browser. To sync future edits, connect GitHub in Export/Import.',true);
+  }
   p4El('p4-filename').textContent=reRemoteFile;
   p4El('p4-code-label').textContent=p4.profile.syncId;
 }
@@ -19817,7 +19848,15 @@ function earlierHint(){
     'Review a one-time copy from '+cfg.owner+'/'+cfg.repo+'. Your original stays unchanged. Set up ongoing sync separately.':
     choice==='review'?'Review a copy before accepting. If you edited your plan elsewhere, this browser’s copy may be older.':
     choice==='file'?'Choose a JSON file to review before accepting.':'Your earlier plan stays in place.';
-  if(!p4El('legacy-notice').hidden)p4El('p4-go').textContent=choice==='empty'?'Create profile':'Create profile & review plan';
+  const previous=!p4El('legacy-notice').hidden;
+  const simple=previous&&p4El('legacy-options').hidden;
+  p4El('p4-settings').hidden=simple;
+  p4El('p4-intro').hidden=previous;
+  if(previous){
+    p4El('p4-heading').textContent='Welcome back';
+    p4El('p4-go').textContent=choice==='empty'?'Start a new plan':'Review plan';
+    if(simple)p4El('p4-tip').textContent='Anyone using this browser can open the saved copy. For a passphrase, choose Other options.';
+  }
 }
 async function earlierRead(choice){
   let raw,label;
@@ -19860,8 +19899,10 @@ function p4Mode(create){
     more.setAttribute('aria-expanded','false');
   }
   more.onclick=()=>{
+    if(!options.hidden&&p4El('p4-protect').checked){p4El('p4-pass').focus();return;}
     options.hidden=!options.hidden;
     more.setAttribute('aria-expanded',String(!options.hidden));
+    earlierHint();
   };
   p4El('legacy-choice').onchange=earlierHint;
   if(create&&p4El('p4-create').hidden){
@@ -19876,13 +19917,13 @@ function p4Mode(create){
   p4El('p4-create').hidden=!create;p4El('p4-choose').hidden=create;
   p4El('p4-heading').textContent=create?'Create a profile':'Choose a profile';
   p4El('p4-go').textContent=create?'Create profile':protect?'Unlock profile':'Open profile';
-  earlierHint();
   p4El('p4-toggle').textContent=create?'Use an existing profile':'Create another profile';
   p4El('p4-auth').hidden=!protect;p4El('p4-repeat').hidden=!create;
   p4El('p4-pass').value=p4El('p4-again').value=p4El('p4-error').textContent='';
   p4El('p4-tip').textContent=protect?
     (create?'Use at least 12 characters. A lost passphrase cannot be reset. Keep a separate JSON backup.':'Unlock this profile to access the plan. Lock or close each open tab before leaving a shared device.'):
     'Anyone using this browser can open this profile, including its plan and sync credentials. Use only on a private device.';
+  earlierHint();
 }
 async function p4Start(e){
   e?.preventDefault();
@@ -19898,6 +19939,8 @@ async function p4Start(e){
     const password=p4El('p4-pass').value;
     let profile,key=null;
     if(creating){
+      const automatic=!e;
+      if(automatic&&(!['empty','review','github'].includes(choice)||p4El('p4-protect').checked||p4El('p4-sync').value.trim()||p4El('p4-name').value!=='My Plan'))throw Error('Check your settings before continuing.');
       const label=p4El('p4-name').value.trim().normalize('NFC');
       if(!label)throw Error('Enter a profile name.');
       const syncId=p4El('p4-sync').value.trim().toLowerCase()||crypto.randomUUID();
@@ -19913,10 +19956,28 @@ async function p4Start(e){
       if(choice==='empty'&&!p4El('p4-sync').value.trim())profile.newPlanDefaults=true;
       if(choice!=='empty'){
         p4El('p4-error').textContent='';
+        const browser=localStorage.getItem('financeModelV3'),config=localStorage.getItem('financeModelV2_gh');
         transfer=await earlierRead(choice);
+        if(automatic){
+          if(choice==='github'&&browser!==null){
+            let match=false;
+            try{
+              const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+              match=canonical(JSON.parse(browser))===canonical(JSON.parse(transfer.raw));
+            }catch{}
+            if(!match)throw Error('Your browser and GitHub plans differ. Review the GitHub copy or choose Other options for the browser copy. Neither has been changed.');
+          }
+          transfer.remote=choice==='github';
+          transfer.guard=()=>{
+            if(localStorage.getItem('financeModelV3')!==browser||localStorage.getItem('financeModelV2_gh')!==config)
+              throw Error('Your previous plan or connection changed. Reload to check again.');
+          };
+        }
       }
       const add=()=>{
         const rows=p4List();
+        if(automatic&&transfer)transfer.guard();
+        if(automatic&&!transfer&&(rows.length||localStorage.getItem('financeModelV3')!==null||earlierConfig()))throw Error('A plan was found. Reload to open it.');
         if(transfer&&rows.length)throw Error('Another profile was created. Reopen to review it.');
         if(rows.some(r=>r.syncId===syncId))throw Error('Another profile already uses this sync code. Open the existing profile instead.');
         if(rows.some(r=>r.label.toLowerCase()===label.toLowerCase()))throw Error('That name is already in use. Choose another or open the existing profile.');
@@ -19955,11 +20016,12 @@ async function p4Start(e){
     const app=document.createElement('script');
     app.textContent=p4El('p4-code').textContent;
     document.body.append(app);
-    await p4Launch();
+    const direct=!e&&creating&&transfer;
+    await p4Launch(direct||null);
     // The preference is optional. Never treat a storage limit as a failed plan save.
     try{sessionStorage.setItem(p4Last,profile.id);}catch{}
     try{localStorage.setItem(p4Last,profile.id);}catch{}
-    if(transfer&&recovery.disk===null&&!recovery.blocked){
+    if(transfer&&!direct&&recovery.disk===null&&!recovery.blocked){
       closeWelcomeModal('export');
       try{
         const {raw,label}=transfer;
@@ -20282,13 +20344,30 @@ const p4Last=p4Index+':last';
 async function p4Reopen(){
   if(!p4El('pm-panel').hidden)return;
   const previous=sessionStorage.getItem(p4Last)||localStorage.getItem(p4Last);
-  const active=p4List().filter(row=>!row.archived);
+  const rows=p4List();
+  // A previously configured connection uses the same read-only startup request as old Version 1.5.
+  if(!rows.length&&!previous){
+    if(localStorage.getItem('financeModelV3')===''||(!earlierConfig()&&localStorage.getItem('financeModelV2_gh'))){
+      p4El('p4-error').textContent='An earlier plan or connection could not be read. Check your saved copy before starting over.';
+      return;
+    }
+    const home=p4El('p4-home');
+    const loading=document.createElement('p');
+    loading.textContent='Opening your plan…';
+    loading.style.cssText='color:#ffda8b;text-align:center;padding:24px';
+    const card=home.querySelector('article');card.hidden=true;home.querySelector('main').append(loading);
+    try{await p4Start(null);}
+    finally{card.hidden=false;loading.remove();}
+    return;
+  }
+  const active=rows.filter(row=>!row.archived);
   // Older installations have no last selection. Never guess among profiles.
   const row=previous?active.find(r=>r.id===previous):active.length===1?active[0]:null;
   if(!row)return;
   p4El('p4-list').value=row.id;
   p4Mode(false);
-  if(row.protected||!localStorage.getItem(p4Base(row.id)))return;
+  if(row.protected)return;
+  if(!localStorage.getItem(p4Base(row.id))&&!(row.newPlanDefaults&&rows.length===1&&!earlierConfig()&&localStorage.getItem('financeModelV3')===null))return;
   const home=p4El('p4-home');
   home.style.visibility='hidden';
   try{await p4Start(null);}
@@ -20301,6 +20380,7 @@ function p4Boot(){
     p4El('p4-protect').onchange=()=>p4Mode(true);
     p4El('p4-toggle').onclick=()=>{p4El('p4-sync').value='';p4Mode(p4El('p4-create').hidden);};
     p4El('p4-form').onsubmit=p4Start;pmBoot();
+    if(new URLSearchParams(location.search).has('profiles'))return;
     p4Reopen().catch(e=>{p4El('p4-error').textContent=e.message;});
   }catch(e){p4El('p4-error').textContent=e.message;p4El('p4-go').disabled=true;}
 }
