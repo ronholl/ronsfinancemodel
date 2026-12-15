@@ -1,36 +1,46 @@
 {
   "active": true,
-  "id": "message_2026_12_version_1_5_insurance_roth_cash_checkin",
+  "id": "message_2026_12_v15_annual_tables_dynamic_irmaa_02",
   "audience": "returning",
   "icon": "📣",
-  "title": "What's New in Version 1.5",
+  "title": "Tax and Medicare updates and new IRMAA options for Roth conversions",
   "subtitle": "Message from Ron",
-  "intro": "Version 1.5 adds optional life insurance planning and a Roth-to-Cash strategy. With year-end approaching, it is also a good time to review your plan for the coming year.",
+  "intro": "You can keep using your plan as usual. Checking updates and previewing strategies leave your saved plan unchanged. No GitHub account is needed.",
   "items": [
     {
-      "icon": "🛡️",
-      "title": "Optional life insurance planning",
-      "body": "Find it in Setup Guide → Interview → Life Insurance. Model term or universal life premiums, coverage dates, death benefits for a surviving spouse, and cash surrender choices. Leave it off if it does not apply to you. Enter insurer values when available; app planning estimates are clearly identified."
-    },
-    {
-      "icon": "💵",
-      "title": "Roth to Cash",
-      "body": "Go to Setup Guide → Strategy Builder and choose Roth Withdrawal to Cash. Schedule an amount from either person's Roth account to move into cash in a selected year, to build a cash reserve or fund planned spending. Review the transfer and resulting balances in Cash Flow."
-    },
-    {
       "icon": "📅",
-      "title": "Year-end reminder: Annual Check-In",
-      "body": "Open Setup Guide → Annual Check-In as you prepare for the new year. Choose the year you are updating, review income and spending, and enter beginning-of-year account balances when they are known. Leave fields blank to use the displayed projections; enter 0 only for an actual zero. Save your changes when ready."
+      "title": "What’s available",
+      "body": "2026 California income taxes, 2027 federal income taxes, 2027 Medicare premiums and 2027 IRMAA thresholds. IRMAA determines whether you pay an extra Medicare premium based on income."
+    },
+    {
+      "icon": "🔎",
+      "title": "How to check",
+      "body": "Open Plan Changes → Annual reference updates and select Check for updates. If an item says In plan, you already have it."
+    },
+    {
+      "icon": "✓",
+      "title": "You decide what to apply",
+      "body": "Choose Review update to compare values and see how your yearly projections would change. Select Accept update to apply that item or Review later to decide another time."
+    },
+    {
+      "icon": "🎯",
+      "title": "Dynamic IRMAA targets for Roth conversions",
+      "body": "Open Setup Guide → Strategy Builder → Roth Conversion Target. Under Target method, choose the income year’s ceiling, the latest official ceiling in your plan, or the projected ceiling two years ahead. You can also enter a fixed MAGI target."
+    },
+    {
+      "icon": "🔍",
+      "title": "Compare before saving",
+      "body": "For example, the projected option uses the estimated 2028 Medicare ceiling for 2026 income. Future thresholds can change. Choose a bracket and safety buffer, then select Review strategy to see projected conversions, taxes and surcharges. Only Save changes applies the strategy."
     }
   ],
   "actions": [
     {
-      "label": "Open Setup Guide",
-      "view": "setup"
+      "label": "Open Plan Changes",
+      "view": "changes"
     },
     {
-      "label": "Open Cash Flow",
-      "view": "cashflow"
+      "label": "Open Setup Guide",
+      "view": "setup"
     }
   ]
 }

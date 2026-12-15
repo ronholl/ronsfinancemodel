@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-11-20",
+  "publishedAt": "2026-12-15",
   "repository": "ronholl/ronsfinancemodel",
   "updates": [
     {
@@ -12,23 +12,369 @@
       "source": {
         "agency": "IRS",
         "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf",
-        "published": "2026-11-06",
-        "reference": "Revenue Procedure 2026-35"
+        "published": "2026-11-05",
+        "reference": "Revenue Procedure 2026-35",
+        "secondary": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts"
       },
       "values": {
-        "fedOrdBkts": [[0, 0.10], [25601, 0.12], [104051, 0.22], [218251, 0.24], [416651, 0.32], [529101, 0.35], [793651, 0.37]],
-        "fedLtcgBkts": [[0, 0], [102101, 0.15], [633601, 0.20]],
+        "fedOrdBkts": [
+          [
+            0,
+            0.1
+          ],
+          [
+            25601,
+            0.12
+          ],
+          [
+            104051,
+            0.22
+          ],
+          [
+            218251,
+            0.24
+          ],
+          [
+            416651,
+            0.32
+          ],
+          [
+            529101,
+            0.35
+          ],
+          [
+            793651,
+            0.37
+          ]
+        ],
+        "fedLtcgBkts": [
+          [
+            0,
+            0
+          ],
+          [
+            102101,
+            0.15
+          ],
+          [
+            633601,
+            0.2
+          ]
+        ],
         "fedStdBase": 33200,
         "fedStdSr": 1700,
-        "fedOrdBktsSingle": [[0, 0.10], [12801, 0.12], [52026, 0.22], [109126, 0.24], [208326, 0.32], [264551, 0.35], [661376, 0.37]],
-        "fedLtcgBktsSingle": [[0, 0], [51051, 0.15], [563201, 0.20]],
+        "fedOrdBktsSingle": [
+          [
+            0,
+            0.1
+          ],
+          [
+            12801,
+            0.12
+          ],
+          [
+            52026,
+            0.22
+          ],
+          [
+            109126,
+            0.24
+          ],
+          [
+            208326,
+            0.32
+          ],
+          [
+            264551,
+            0.35
+          ],
+          [
+            661376,
+            0.37
+          ]
+        ],
+        "fedLtcgBktsSingle": [
+          [
+            0,
+            0
+          ],
+          [
+            51051,
+            0.15
+          ],
+          [
+            563201,
+            0.2
+          ]
+        ],
         "fedStdBaseSingle": 16600,
         "fedStdSrSingle": 2100,
-        "fedOrdBktsHOH": [[0, 0.10], [18251, 0.12], [69651, 0.22], [109101, 0.24], [208301, 0.32], [264551, 0.35], [661351, 0.37]],
-        "fedLtcgBktsHOH": [[0, 0], [68351, 0.15], [598401, 0.20]],
+        "fedOrdBktsHOH": [
+          [
+            0,
+            0.1
+          ],
+          [
+            18251,
+            0.12
+          ],
+          [
+            69651,
+            0.22
+          ],
+          [
+            109101,
+            0.24
+          ],
+          [
+            208301,
+            0.32
+          ],
+          [
+            264551,
+            0.35
+          ],
+          [
+            661351,
+            0.37
+          ]
+        ],
+        "fedLtcgBktsHOH": [
+          [
+            0,
+            0
+          ],
+          [
+            68351,
+            0.15
+          ],
+          [
+            598401,
+            0.2
+          ]
+        ],
         "fedStdBaseHOH": 24925,
         "fedStdSrHOH": 2100
       }
+    },
+    {
+      "id": "ftb-2026-xyz-v1",
+      "section": "california",
+      "year": 2026,
+      "title": "California income tax",
+      "summary": "Schedules X, Y and Z, standard deductions and exemption credits. Exemption phaseout limits remain estimates pending final FTB instructions.",
+      "source": {
+        "agency": "California FTB",
+        "url": "https://www.ftb.ca.gov/about-ftb/newsroom/tax-news/2026/10.html",
+        "published": "2026-10",
+        "reference": "October Tax News · Schedules X, Y and Z",
+        "secondary": "https://www.ftb.ca.gov/forms/2026/2026-540-tax-rate-schedules.pdf"
+      },
+      "values": {
+        "caOrdBkts": [
+          [
+            0,
+            0.01
+          ],
+          [
+            22912,
+            0.02
+          ],
+          [
+            54314,
+            0.04
+          ],
+          [
+            85722,
+            0.06
+          ],
+          [
+            118996,
+            0.08
+          ],
+          [
+            150394,
+            0.093
+          ],
+          [
+            768218,
+            0.103
+          ],
+          [
+            921854,
+            0.113
+          ],
+          [
+            1536426,
+            0.123
+          ]
+        ],
+        "caStd": 11800,
+        "caOrdBktsSingle": [
+          [
+            0,
+            0.01
+          ],
+          [
+            11456,
+            0.02
+          ],
+          [
+            27157,
+            0.04
+          ],
+          [
+            42861,
+            0.06
+          ],
+          [
+            59498,
+            0.08
+          ],
+          [
+            75197,
+            0.093
+          ],
+          [
+            384109,
+            0.103
+          ],
+          [
+            460927,
+            0.113
+          ],
+          [
+            768213,
+            0.123
+          ]
+        ],
+        "caStdSingle": 5900,
+        "caOrdBktsHOH": [
+          [
+            0,
+            0.01
+          ],
+          [
+            22927,
+            0.02
+          ],
+          [
+            54316,
+            0.04
+          ],
+          [
+            70018,
+            0.06
+          ],
+          [
+            86654,
+            0.08
+          ],
+          [
+            102356,
+            0.093
+          ],
+          [
+            522385,
+            0.103
+          ],
+          [
+            626864,
+            0.113
+          ],
+          [
+            1044771,
+            0.123
+          ]
+        ],
+        "caStdHOH": 11800,
+        "caPersonal": 158,
+        "caSenior": 158,
+        "caDependent": 491
+      }
+    },
+    {
+      "id": "cms-2027-premiums-v1",
+      "section": "medicare",
+      "year": 2027,
+      "title": "Medicare premiums",
+      "summary": "Full Part B costs $209.40 per person per month. Part B and Part D income adjustments are combined annually. The $292 Part B deductible is informational only.",
+      "source": {
+        "agency": "CMS",
+        "url": "https://www.cms.gov/newsroom/fact-sheets/2027-medicare-parts-b-premiums-deductibles",
+        "published": "2026-11-17",
+        "reference": "Full Part B and Part D · SSA HI 01101.020, December 2026",
+        "secondary": "https://secure.ssa.gov/apps10/poms.nsf/lnx/0601101020"
+      },
+      "values": {
+        "partBBase": 2512.8,
+        "irmaaSurch": [
+          0,
+          1189.2,
+          2989.2,
+          4788,
+          6586.8,
+          7185.6
+        ],
+        "partBMonthly": [
+          0,
+          83.7,
+          209.4,
+          335,
+          460.6,
+          502.4
+        ],
+        "partDMonthly": [
+          0,
+          15.4,
+          39.7,
+          64,
+          88.3,
+          96.4
+        ]
+      }
+    },
+    {
+      "id": "cms-2027-thresholds-v1",
+      "section": "irmaa",
+      "year": 2027,
+      "title": "IRMAA thresholds",
+      "summary": "Use 2025 MAGI and return status for 2027 premiums. Only the highest tier starts at the stated threshold. SSA can use 2024 when 2025 is unavailable.",
+      "source": {
+        "agency": "CMS",
+        "url": "https://www.cms.gov/newsroom/fact-sheets/2027-medicare-parts-b-premiums-deductibles",
+        "published": "2026-11-17",
+        "reference": "Full Part B and Part D · SSA HI 01101.020, December 2026",
+        "secondary": "https://secure.ssa.gov/apps10/poms.nsf/lnx/0601101020"
+      },
+      "values": {
+        "irmaaThresh": [
+          0,
+          224000,
+          282000,
+          354000,
+          424000,
+          750000
+        ],
+        "irmaaThreshSingle": [
+          0,
+          112000,
+          141000,
+          177000,
+          212000,
+          500000
+        ],
+        "irmaaThreshHOH": [
+          0,
+          112000,
+          141000,
+          177000,
+          212000,
+          500000
+        ],
+        "topInclusive": 1
+      }
     }
-  ]
+  ],
+  "revision": 1
 }
