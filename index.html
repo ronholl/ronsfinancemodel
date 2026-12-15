@@ -1916,6 +1916,8 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <p>GitHub file · <code id="p4-filename"></code></p>
 <p>Only share repository access with people who may read this plan. Profile passphrases do not protect GitHub files or JSON exports.</p>
 <button class="btn btn-light" onclick="exportJSON()">Download local copy</button>
+<button class="btn btn-light" id="gh-original" hidden onclick="reviewOriginalFile()">Use original GitHub data file</button>
+<p id="gh-original-status" role="status" hidden></p>
 <button class="btn btn-light" id="gh-disconnect" hidden onclick="ghDisconnect()">Disconnect GitHub</button>
 </details></section>
 <section class="panel" id="re-panel">
@@ -6643,7 +6645,7 @@ function reCheck(ok,message){ if(!ok) throw Error(message); }
 function reScope(){
   const cfg=ghGetConfig();
   // A continued connection keeps the original local history and decisions.
-  if(cfg?.originalFile===true)return 'local';
+  if(cfg?.originalFile===true&&!cfg.keepRepoHistory)return 'local';
   return cfg ? 'repo/'+cfg.owner.toLowerCase()+'/'+cfg.repo.toLowerCase() : 'local';
 }
 function reKey(){
@@ -6651,7 +6653,8 @@ function reKey(){
  return STORAGE_KEY+':history:'+(cfg?.originalFile?'original/'+priorRepo(cfg):reScope());
 }
 function reAssert(){
-  reCheck(reScope()===recovery.scope && p4Get(STORAGE_KEY)===recovery.disk,
+  reCheck((ghGetConfig()?.originalFile===true?priorFile:profileFile)===reRemoteFile &&
+    reScope()===recovery.scope && p4Get(STORAGE_KEY)===recovery.disk,
     'Another tab or connection changed this plan. Export your edits and reopen before continuing.');
 }
 function reStatus(msg,warning=false){
@@ -7529,7 +7532,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
     ? pcReview({action,raw,working,data,sourceLabel,prior,guard,previous,result,release,lab}) : null;
   if(action==='plan edits')reEl('re-caption').textContent=ghIsConfigured()?'Saving creates a recovery copy and pauses sync until you review an upload.':'Saving creates a recovery copy. Cancel returns to your draft.';
   apply.onclick=async()=>{
-    if(recovery.busy)return;
+    if(recovery.busy||action==='sync file')return;
     recovery.busy=true;apply.disabled=true;
     clearTimeout(_ghSaveTimer);
     try{
@@ -7895,6 +7898,8 @@ const priorStop=STORAGE_KEY+':originalSyncOff';
 function priorRepo(cfg){return (cfg.owner+'/'+cfg.repo).toLowerCase();}
 function syncFileUI(){
   const original=reRemoteFile===priorFile;
+  reEl('gh-original').hidden=original||!ghIsConfigured()||p4List()[0]?.id!==p4.profile.id;
+  reEl('gh-original-status').hidden=true;
   reEl('p4-filename').textContent=reRemoteFile;
   reEl('p4-code-label').textContent=p4.profile.syncId;
   reEl('p4-code-label').parentElement.hidden=original;
@@ -8057,7 +8062,10 @@ async function ghConnect(){
   try{
     reCheck(token&&/^[\w.-]+$/.test(owner)&&/^[\w.-]+$/.test(repo),'Enter a token, owner and repository.');
     const cfg={owner,repo,token};
-    if(localStorage.getItem(priorStop)===priorRepo(cfg))cfg.originalFile=true;
+    if(localStorage.getItem(priorStop)===priorRepo(cfg)){
+      cfg.originalFile=true;
+      if(localStorage.getItem(priorStop+':history')===priorRepo(cfg))cfg.keepRepoHistory=true;
+    }
     const ok=await ghValidate(token,owner,repo);reCheck(ok.ok,ok.error);
     const remote=await reRemoteRead(cfg);
     if(p4.leaving||!confirm('Connect to '+owner+'/'+repo+' for this profile? No plan will be uploaded or replaced.'))return;
@@ -8074,6 +8082,79 @@ async function ghConnect(){
     syncPresent(remote,true);
   }catch(e){status.textContent=e.message;reFail(e);}
 }
+// Only the primary profile can opt into the shared original file.
+// Compare using the normal review dialog, but commit only a connection change.
+async function reviewOriginalFile(){
+  const button=reEl('gh-original'),status=reEl('gh-original-status');
+  if(button.disabled||button.hidden)return;
+  button.disabled=true;
+  status.hidden=false;
+  status.textContent='Checking the original file…';
+  try{
+    const cfg=ghGetConfig(),disk=recovery.disk,seq=recovery.seq;
+    const guard=()=>{
+      reAssert();
+      reCheck(!p4.leaving&&p4List()[0]?.id===p4.profile.id&&ghIsConfigured()&&!cfg.originalFile&&
+        p2Equal(cfg,ghGetConfig())&&seq===recovery.seq&&disk===recovery.disk,
+        'Connection or plan changed. Reopen the plan and try again.');
+      reCheck(disk&&!recovery.failed&&!recovery.blocked&&!recovery.dirty&&!edits&&!recovery.checking&&
+        !y3Unsaved()&&!setupAnnualHasEdits()&&!setupStrategyHasEdits()&&p2Equal(JSON.parse(disk),JSON.parse(JSON.stringify(S))),
+        'Finish saving the local plan and wait for sync to finish before switching.');
+    };
+    const target={...cfg,originalFile:true,keepRepoHistory:true};
+    const read=async()=>{
+      guard();
+      const valid=await ghValidate(target.token,target.owner,target.repo);
+      reCheck(valid.ok,valid.error);
+      const file=await reRemoteRead(target);
+      guard();
+      reCheck(file.raw,'No finance_model_data.json found in this repository. No file was created.');
+      return file;
+    };
+    reCheck(!recovery.busy&&!recovery.pending&&!reEl('re-dialog').open,'Finish the current operation first.');
+    const remote=await read();
+    reCheck(!recovery.pending&&!reEl('re-dialog').open,'Finish the current operation first.');
+    const same=sameEarlierPlan(remote.raw,JSON.parse(disk));
+    rePreview(remote.raw,'sync file');
+    const dialog=reEl('re-dialog'),apply=reEl('re-apply');
+    reEl('re-title').textContent='Use original GitHub data file?';
+    reEl('re-caption').textContent=cfg.owner+'/'+cfg.repo+' · '+profileFile+' → '+priorFile+
+      '. Switching saves a local recovery copy and leaves both GitHub files and your local plan unchanged.';
+    reEl('p2-notes').hidden=false;
+    reEl('p2-notes').textContent=same?
+      'The plans match. After verification, future edits will sync to '+priorFile+'.':
+      'The plans differ. Current shows your local plan. Proposed shows the original GitHub plan. Switching leaves sync paused until you review a download or upload separately.';
+    status.hidden=true;
+    apply.textContent=same?'Switch and resume sync':'Switch and keep sync paused';
+    apply.onclick=async()=>{
+      if(recovery.busy||!dialog.open)return;
+      recovery.busy=true;apply.disabled=true;
+      try{
+        await reEnqueue(async()=>{
+          const latest=await read();
+          reCheck(latest.sha===remote.sha&&latest.raw===remote.raw,'GitHub changed. Cancel and review the original file again.');
+          await rePoint(disk,'Before switching to original GitHub file');
+          guard();
+          localStorage.setItem(STORAGE_KEY+':history:original/'+priorRepo(target)+':paused','1');
+          await p4Put(GH_CONFIG_KEY,JSON.stringify(target),guard);
+          clearTimeout(_ghSaveTimer);
+          recovery.paused=true;
+          reRemoteFile=priorFile;
+          recovery.remote=latest;
+          recovery.scope=reScope();
+          recovery.seq++;
+        });
+        dialog.close();
+        reEl('gh-last-sync').textContent='None this session';
+        syncFileUI();updateSyncStatus('paused');syncPresent(remote,true);
+        reHistory();
+      }catch(e){reEl('re-error').textContent=e.message;return;}
+      finally{recovery.busy=false;apply.disabled=false;}
+      if(same)await p2Check(true);
+    };
+  }catch(e){status.textContent=e.message;}
+  finally{button.disabled=false;}
+}
 async function ghDisconnect(){
   if(recovery.checking||recovery.busy)return;
   if(!confirm('Disconnect GitHub sync? The current plan stays in this browser. Repository history stays separate.'))return;
@@ -8081,7 +8162,10 @@ async function ghDisconnect(){
     rePause();await recovery.queue;reAssert();
     if(recovery.disk)await rePoint(recovery.disk,'Before disconnect');
     const cfg=ghGetConfig();
-    if(cfg?.originalFile)localStorage.setItem(priorStop,priorRepo(cfg));
+    if(cfg?.originalFile){
+      localStorage.setItem(priorStop,priorRepo(cfg));
+      if(cfg.keepRepoHistory)localStorage.setItem(priorStop+':history',priorRepo(cfg));
+    }
     else if(!localStorage.getItem(priorStop))localStorage.setItem(priorStop,'off');
     localStorage.removeItem(GH_CONFIG_KEY);p4.saved.delete(GH_CONFIG_KEY);p4.cache.delete(GH_CONFIG_KEY);
     reRemoteFile=profileFile;syncFileUI();
