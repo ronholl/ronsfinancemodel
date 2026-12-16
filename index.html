@@ -1641,11 +1641,31 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 </div>
 
 <!-- ═══════════ TAX TABLES ═══════════ -->
+<style>
+#tt-releases{width:100%;border-collapse:collapse;margin:10px 0;white-space:normal}
+#tt-releases :is(th,td){position:static;padding:7px 10px;text-align:left;font:inherit;white-space:normal;border-bottom:1px solid #e3d9bf}
+#tt-releases th{font-weight:bold;background:#f5efdf;color:var(--ink)}
+#tt-releases :is(th,td):last-child:not([colspan]){text-align:right}
+#tt-releases .btn{padding:6px 10px}
+#tt-releases [hidden]{display:none}
+#tt-releases .tt-info{background:#fffbef;line-height:1.6;overflow-wrap:anywhere}
+#tt-releases .tt-info p{margin:4px 0}
+#tt-releases .tt-state{font-weight:700}
+@media(max-width:650px){
+ #tt-releases,#tt-releases tbody{display:block}
+ #tt-releases thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ #tt-releases tr{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid #e3d9bf;padding:6px 0}
+ #tt-releases td{display:block;padding:4px 2px;border:none}
+ #tt-releases td[colspan]{grid-column:1/-1}
+ #tt-releases td:nth-child(2){text-align:right}
+}
+</style>
 <div id="pane-taxtables" class="pane">
   <div class="panel-grid">
 
     <div class="panel" style="grid-column:1/-1">
       <div class="sh">Tax Table Settings</div>
+      <div id="tt-summary" role="status" style="margin-bottom:12px;font-weight:700"></div>
       <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-bottom:12px">
         <div class="field" style="min-width:220px">
           <label>Editing Year</label>
@@ -1653,7 +1673,6 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
             <select id="tt-year-sel" onchange="ttSelectYear()"
               style="font-family:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--gold);background:var(--cream);border-radius:4px;flex:1"></select>
             <button onclick="ttAddYear()" style="padding:5px 12px;background:#2a5934;color:#fff;border:none;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">+ Add Year</button>
-            <button id="tt-load-2027-btn" onclick="ttLoadOfficialFederal2027()" title="Load official 2027 federal brackets and deductions" style="padding:5px 12px;background:#7a5700;color:#fff;border:none;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">Review 2027 Federal</button>
             <button id="tt-del-btn" onclick="ttDeleteYear()" title="Delete this year's table" style="padding:5px 10px;background:#8b0000;color:#fff;border:none;border-radius:4px;font-size:12px;cursor:pointer;white-space:nowrap">Delete Year</button>
           </div>
           <div class="note">Each year uses exact brackets entered. Years between defined years use the prior year's table.</div>
@@ -1674,26 +1693,22 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
           <div class="note">How fast Part B base premiums and IRMAA surcharge dollars grow after the latest defined table. Use this separately from income thresholds so Medicare costs are not understated.</div>
         </div>
       </div>
-      <div style="padding:10px;background:#fffbf0;border:1px solid #e0cc80;border-radius:6px;font-size:12px;color:#5a4000">
-        <strong>Annual reference data</strong> · Review changes here or in Plan Changes. Published releases are kept separate from your plan until you accept them.
-      </div>
       <div style="margin-top:10px">
-        <div style="font-size:10px;letter-spacing:.1em;color:var(--gold);font-weight:700;margin-bottom:6px">SELECTED YEAR DATA STATUS</div>
+        <div style="font-size:10px;letter-spacing:.1em;color:var(--gold);font-weight:700;margin-bottom:6px" id="tt-status-title">Tax Table Status</div>
         <div id="tt-source-status" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px"></div>
         <div class="note" style="margin-top:5px">Projected means the app carried a prior table forward using your inflation assumptions. Entered means values were edited but the app cannot verify their source. Choose Official after checking the applicable IRS, California FTB, or CMS release.</div>
       </div>
       <div style="margin-top:12px;padding:10px;border:1px solid #cdb873;border-left:5px solid var(--gold);border-radius:6px;background:#fffdf7">
-        <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap">
-          <div class="field" style="flex:1;min-width:260px">
-            <label>Official Tax-Data Updates</label>
-            <select id="tt-update-select" onchange="taxUpdateRenderSelection()" style="width:100%;font-family:inherit;font-size:12px;padding:6px 8px;border:1px solid var(--gold);background:var(--cream);border-radius:4px">
-              <option value="">Checking GitHub…</option>
-            </select>
-          </div>
-          <button class="btn btn-light" onclick="taxUpdateCheck(true)" style="padding:7px 11px">Check Now</button>
-          <button class="btn btn-dark" id="tt-update-apply" onclick="taxUpdateApplySelected()" style="padding:7px 11px;display:none">Review update</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <strong id="tt-releases-title">Annual Reference Updates</strong>
+          <button type="button" class="btn btn-light" onclick="taxUpdateCheck(true)">Check for updates</button>
         </div>
-        <div id="tt-update-detail" class="note" style="margin-top:7px">The app checks the public update file in ronholl/ronsfinancemodel at most weekly. No plan data is sent.</div>
+        <div id="tt-update-detail" role="status" class="note"></div>
+        <table id="tt-releases" aria-labelledby="tt-releases-title">
+          <thead><tr><th scope="col">Reference data</th><th scope="col">Year</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+          <tbody id="tt-release-list"></tbody>
+        </table>
+        <div class="note" id="tt-waiting"></div>
       </div>
     </div>
 
@@ -11918,7 +11933,7 @@ function renderTaxTables() {
   sv('tt-minfl', pct100(S.medicareCostInfl ?? S.irmaaInfl ?? 0));
   renderTTPreviewSel();
   renderTTPreview();
-  taxUpdateRenderPicker();
+  ttRenderReleases();
 }
 
 // ── Year selector helpers ─────────────────────────────────────────────────────
@@ -12021,37 +12036,6 @@ function ttEnsureSourceStatus(T) {
   return T._sourceStatus;
 }
 
-function ttUpdateFederal2027Button() {
-  const btn = document.getElementById('tt-load-2027-btn');
-  if (!btn) return;
-  const table = S.taxTables && S.taxTables[2027];
-  const release=taxUpdateList().find(u=>u.section==='federal'&&u.year===2027);
-  const official=release&&taxUpdateIsCurrent(release);
-  if(!release){btn.disabled=true;btn.textContent='2027 release unavailable';return;}
-  if (official) {
-    btn.textContent = '✓ 2027 Federal Loaded';
-    btn.title = 'The official 2027 federal values are installed. Future-year updates appear under Official Tax-Data Updates.';
-    btn.disabled = true;
-    btn.style.background = '#2a6b35';
-    btn.style.opacity = '0.82';
-    btn.style.cursor = 'default';
-  } else if (table) {
-    btn.textContent = 'Review 2027 Federal';
-    btn.title = 'Restore the official IRS 2027 federal brackets and deductions. Other 2027 sections will not change.';
-    btn.disabled = false;
-    btn.style.background = '#7a5700';
-    btn.style.opacity = '1';
-    btn.style.cursor = 'pointer';
-  } else {
-    btn.textContent = 'Review 2027 Federal';
-    btn.title = 'Create 2027 and load the official IRS federal brackets and deductions.';
-    btn.disabled = false;
-    btn.style.background = '#7a5700';
-    btn.style.opacity = '1';
-    btn.style.cursor = 'pointer';
-  }
-}
-
 function ttRenderSourceStatus() {
   const el = document.getElementById('tt-source-status');
   if (!el) return;
@@ -12074,7 +12058,7 @@ function ttRenderSourceStatus() {
    if(ttEditYear==2026||table.caLimit!=null)note.textContent+=' · AGI limits '+(table.caLimit==null?'(estimated) ':'')+'Single '+value('caLimitSingle')+' / Joint '+value('caLimit')+' / HOH '+value('caLimitHOH');
    el.append(note);
   }
-  ttUpdateFederal2027Button();
+  reEl('tt-status-title').textContent=ttEditYear+' Tax Table Status';
 }
 
 function ttSetSourceStatus(...args){return editRun('Tax tables',()=>draft_ttSetSourceStatus(...args));}
@@ -12100,10 +12084,6 @@ const TAX_UPDATE_URLS = [
 const TAX_UPDATE_CACHE_KEY = 'stable15_rfm_tax_update_manifest_v1';
 const TAX_UPDATE_CHECK_KEY = 'stable15_rfm_tax_update_checked_at_v1';
 let taxUpdateManifest = annualValidate({"schemaVersion": 1, "publishedAt": "2026-12-15", "repository": "ronholl/ronsfinancemodel", "updates": [{"id": "irs-federal-2027-rp-26-35-v1", "year": 2027, "section": "federal", "title": "Federal tax tables", "summary": "Official 2027 ordinary-income and long-term capital-gains brackets, standard deductions, and age/blind additions.", "source": {"agency": "IRS", "url": "https://www.irs.gov/pub/irs-drop/rp-26-35.pdf", "published": "2026-11-05", "reference": "Revenue Procedure 2026-35", "secondary": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2027-taxpayers-continue-to-benefit-from-the-working-families-tax-cuts"}, "values": {"fedOrdBkts": [[0, 0.1], [25601, 0.12], [104051, 0.22], [218251, 0.24], [416651, 0.32], [529101, 0.35], [793651, 0.37]], "fedLtcgBkts": [[0, 0], [102101, 0.15], [633601, 0.2]], "fedStdBase": 33200, "fedStdSr": 1700, "fedOrdBktsSingle": [[0, 0.1], [12801, 0.12], [52026, 0.22], [109126, 0.24], [208326, 0.32], [264551, 0.35], [661376, 0.37]], "fedLtcgBktsSingle": [[0, 0], [51051, 0.15], [563201, 0.2]], "fedStdBaseSingle": 16600, "fedStdSrSingle": 2100, "fedOrdBktsHOH": [[0, 0.1], [18251, 0.12], [69651, 0.22], [109101, 0.24], [208301, 0.32], [264551, 0.35], [661351, 0.37]], "fedLtcgBktsHOH": [[0, 0], [68351, 0.15], [598401, 0.2]], "fedStdBaseHOH": 24925, "fedStdSrHOH": 2100}}, {"id": "ftb-2026-xyz-v1", "section": "california", "year": 2026, "title": "California income tax", "summary": "Schedules X, Y and Z, standard deductions and exemption credits. Exemption phaseout limits remain estimates pending final FTB instructions.", "source": {"agency": "California FTB", "url": "https://www.ftb.ca.gov/about-ftb/newsroom/tax-news/2026/10.html", "published": "2026-10", "reference": "October Tax News · Schedules X, Y and Z", "secondary": "https://www.ftb.ca.gov/forms/2026/2026-540-tax-rate-schedules.pdf"}, "values": {"caOrdBkts": [[0, 0.01], [22912, 0.02], [54314, 0.04], [85722, 0.06], [118996, 0.08], [150394, 0.093], [768218, 0.103], [921854, 0.113], [1536426, 0.123]], "caStd": 11800, "caOrdBktsSingle": [[0, 0.01], [11456, 0.02], [27157, 0.04], [42861, 0.06], [59498, 0.08], [75197, 0.093], [384109, 0.103], [460927, 0.113], [768213, 0.123]], "caStdSingle": 5900, "caOrdBktsHOH": [[0, 0.01], [22927, 0.02], [54316, 0.04], [70018, 0.06], [86654, 0.08], [102356, 0.093], [522385, 0.103], [626864, 0.113], [1044771, 0.123]], "caStdHOH": 11800, "caPersonal": 158, "caSenior": 158, "caDependent": 491}}, {"id": "cms-2027-premiums-v1", "section": "medicare", "year": 2027, "title": "Medicare premiums", "summary": "Full Part B costs $209.40 per person per month. Part B and Part D income adjustments are combined annually. The $292 Part B deductible is informational only.", "source": {"agency": "CMS", "url": "https://www.cms.gov/newsroom/fact-sheets/2027-medicare-parts-b-premiums-deductibles", "published": "2026-11-17", "reference": "Full Part B and Part D · SSA HI 01101.020, December 2026", "secondary": "https://secure.ssa.gov/apps10/poms.nsf/lnx/0601101020"}, "values": {"partBBase": 2512.8, "irmaaSurch": [0, 1189.2, 2989.2, 4788, 6586.8, 7185.6], "partBMonthly": [0, 83.7, 209.4, 335, 460.6, 502.4], "partDMonthly": [0, 15.4, 39.7, 64, 88.3, 96.4]}}, {"id": "cms-2027-thresholds-v1", "section": "irmaa", "year": 2027, "title": "IRMAA thresholds", "summary": "Use 2025 MAGI and return status for 2027 premiums. Only the highest tier starts at the stated threshold. SSA can use 2024 when 2025 is unavailable.", "source": {"agency": "CMS", "url": "https://www.cms.gov/newsroom/fact-sheets/2027-medicare-parts-b-premiums-deductibles", "published": "2026-11-17", "reference": "Full Part B and Part D · SSA HI 01101.020, December 2026", "secondary": "https://secure.ssa.gov/apps10/poms.nsf/lnx/0601101020"}, "values": {"irmaaThresh": [0, 224000, 282000, 354000, 424000, 750000], "irmaaThreshSingle": [0, 112000, 141000, 177000, 212000, 500000], "irmaaThreshHOH": [0, 112000, 141000, 177000, 212000, 500000], "topInclusive": 1}}], "revision": 1});
-
-function taxUpdateSafeText(value) {
-  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
 
 function taxUpdateAllowedKeys(section) {
   return {
@@ -12134,60 +12114,76 @@ function taxUpdateList() {
   return updates.filter(update => taxUpdateAllowedKeys(update && update.section).length > 0);
 }
 
-function taxUpdateRenderPicker() {
-  const sel = document.getElementById('tt-update-select');
-  if (!sel) return;
-  const updates = taxUpdateList();
-  if (!taxUpdateManifest) {
-    sel.innerHTML = '<option value="">Updates have not been checked</option>';
-    return;
-  }
-  if (!updates.length) {
-    sel.innerHTML = '<option value="">No published updates</option>';
-    taxUpdateRenderSelection();
-    return;
-  }
-  const previous = sel.value;
-  const pending = updates.filter(u => !taxUpdateIsCurrent(u));
-  const ordered = [...pending,...updates.filter(u => taxUpdateIsCurrent(u))];
-  sel.innerHTML = ordered.map(u => `<option value="${taxUpdateSafeText(u.id)}">${taxUpdateIsCurrent(u)?'✓ Current':'Update available'} · ${taxUpdateSafeText(u.year)} ${taxUpdateSafeText(u.title || u.section)}</option>`).join('');
-  if (ordered.some(u=>u.id===previous)) sel.value = previous;
-  taxUpdateRenderSelection();
+// Keep only release decisions for the active scope, never full plan snapshots.
+let ttDecisions=[],ttDecisionScope;
+function ttReleaseDetails(u,cell){
+ const meta=document.createElement('p'),link=document.createElement('a');
+ link.href=u.source.url;link.textContent=u.source.agency+' ↗';link.target='_blank';link.rel='noopener noreferrer';
+ meta.append(annualPeriod(u)+' · ',link);
+ if(u.source.published)meta.append(' · Published '+u.source.published);
+ annualExtraSource(u,meta);
+ cell.append(meta,u.summary||'');
+ const fields={fedOrdBkts:'ordinary brackets',fedLtcgBkts:'capital gains brackets',fedStdBase:'standard deduction',fedStdSr:'age/blind addition'};
+ for(const key of Object.keys(u.values)){
+  const line=document.createElement('p'),label=document.createElement('strong');
+  const filing=key.endsWith('Single')?'Single':key.endsWith('HOH')?'Head of household':'Joint';
+  const base=key.replace(/(Single|HOH)$/,'');
+  label.textContent=annualLabels[key]||filing+' '+(fields[base]||base);
+  line.append(label,' · '+annualPrint(u.values,key,u.year));
+  cell.append(line);
+ }
 }
-
-function taxUpdateRenderSelection() {
-  const sel = document.getElementById('tt-update-select');
-  const detail = document.getElementById('tt-update-detail');
-  const apply = document.getElementById('tt-update-apply');
-  if (!sel || !detail || !apply) return;
-  const update = taxUpdateList().find(u => u.id === sel.value);
-  if (!update) {
-    apply.style.display = 'none';
-    detail.textContent = taxUpdateManifest ? 'The GitHub update file is current. No action is required.' : 'Click Check Now to look for official tax-data updates.';
-    return;
+function ttRenderReleases(){
+ const list=reEl('tt-release-list'),summary=reEl('tt-summary'),updates=taxUpdateList();
+ const expanded=new Set([...list.querySelectorAll('[aria-expanded="true"]')].map(b=>b.dataset.release));
+ list.replaceChildren();
+ const decisions=ttDecisionScope===reScope()?ttDecisions:[];
+ let count=0;
+ for(const [index,u] of updates.entries()){
+  const current=taxUpdateIsCurrent(u);
+  if(current)count++;
+  const status=decisions.find(d=>annualSame(d.release,u))?.status;
+  const held=status==='Deferred'||status==='Rejected';
+  const row=list.insertRow(),name=u.title||u.section;
+  row.dataset.section=u.section;
+  row.insertCell().textContent=name;
+  row.insertCell().textContent=u.year;
+  const state=row.insertCell(),action=row.insertCell();
+  state.className='tt-state';
+  state.textContent=current?'✓ In plan':held?status:'Update available';
+  state.style.color=current?'#2a6b35':held?'#62594d':'#914407';
+  if(!current){
+   const review=reButton(status==='Rejected'?'Reconsider':'Review update',()=>annualReview(u));
+   review.className='btn btn-dark';
+   action.append(review);
+   continue;
   }
-  const current = taxUpdateIsCurrent(update);
-  const source = update.source || {};
-  const table = annualTable(S,update.year);
-  const fieldLabels = {
-    fedOrdBkts:'MFJ ordinary brackets',fedLtcgBkts:'MFJ capital-gains brackets',fedStdBase:'MFJ standard deduction',fedStdSr:'MFJ age/blind addition',
-    fedOrdBktsSingle:'Single ordinary brackets',fedLtcgBktsSingle:'Single capital-gains brackets',fedStdBaseSingle:'Single standard deduction',fedStdSrSingle:'Single age/blind addition',
-    fedOrdBktsHOH:'HOH ordinary brackets',fedLtcgBktsHOH:'HOH capital-gains brackets',fedStdBaseHOH:'HOH standard deduction',fedStdSrHOH:'HOH age/blind addition',
-    caOrdBkts:'CA MFJ brackets',caStd:'CA MFJ standard deduction',caOrdBktsSingle:'CA Single brackets',caStdSingle:'CA Single standard deduction',caOrdBktsHOH:'CA HOH brackets',caStdHOH:'CA HOH standard deduction',
-    irmaaThresh:'IRMAA MFJ thresholds',irmaaThreshSingle:'IRMAA Single thresholds',irmaaThreshHOH:'IRMAA HOH thresholds',irmaaSurch:'Part B + D IRMAA surcharges',partBBase:'Standard Part B premium'
-  };
-  const formatValue = value => Array.isArray(value)
-    ? value.map(item => Array.isArray(item) ? '$'+Number(item[0]).toLocaleString()+' at '+Number((100*item[1]).toFixed(5))+'%' : '$'+Number(item).toLocaleString()).join(', ')
-    : (typeof value === 'number' ? '$'+Number(value).toLocaleString(undefined,{maximumFractionDigits:2}) : String(value == null ? '—' : value));
-  Object.assign(fieldLabels,annualLabels);
-  const changedRows = Object.entries(update.values || {}).filter(([key,value]) => JSON.stringify(table[key]) !== JSON.stringify(value)).map(([key,value]) =>
-    `<div style="display:grid;grid-template-columns:minmax(150px,1fr) minmax(180px,2fr) minmax(180px,2fr);gap:8px;padding:4px 0;border-top:1px solid #e8dfc8"><strong>${taxUpdateSafeText(fieldLabels[key]||key)}</strong><span>Current: ${taxUpdateSafeText(annualPrint(table,key,update.year))}</span><span>Official: ${taxUpdateSafeText(annualPrint(update.values,key,update.year))}</span></div>`
-  ).join('');
-  detail.innerHTML = `<strong>${current?'Already installed':'Available to review'}:</strong> ${taxUpdateSafeText(update.summary || '')}` +
-    (source.url ? ` <a href="${taxUpdateSafeText(source.url)}" target="_blank" rel="noopener" style="color:var(--gold)">Official ${taxUpdateSafeText(source.agency || 'source')} ↗</a>` : '') +
-    (source.published ? ` · Published ${taxUpdateSafeText(source.published)}` : '') +
-    (!current && changedRows ? `<details style="margin-top:7px"><summary style="cursor:pointer;font-weight:700;color:var(--ink)">Review old versus official values</summary><div style="margin-top:5px;overflow-x:auto;min-width:680px">${changedRows}</div></details>` : '');
-  apply.style.display = current ? 'none' : 'inline-block';
+  const info=list.insertRow(),cell=info.insertCell();
+  info.id='tt-info-'+index;cell.colSpan=4;cell.className='tt-info';
+  const toggle=document.createElement('button');
+  toggle.type='button';toggle.className='btn btn-light';toggle.dataset.release=u.id;
+  toggle.setAttribute('aria-controls',info.id);
+  function show(open){
+   if(open&&!cell.childNodes.length)ttReleaseDetails(u,cell);
+   info.hidden=!open;
+   toggle.setAttribute('aria-expanded',String(open));
+   toggle.textContent=open?'Hide details':'View details';
+  }
+  toggle.onclick=()=>show(info.hidden);
+  show(expanded.has(u.id));action.append(toggle);
+ }
+ const total=updates.length,all=total>0&&count===total;
+ summary.style.color=all?'#2a6b35':'#805300';
+ summary.textContent=!total?'No published updates to display.':all?
+   (total===1?'✓ The published update is in your plan':'✓ All '+total+' published updates are in your plan'):
+   count+' of '+total+' published updates in your plan';
+ reEl('tt-update-detail').textContent=annualStatus+'. Checking for updates leaves your plan unchanged.';
+ reEl('tt-waiting').textContent=annualWaiting(updates);
+}
+function annualWaiting(updates){
+ const latest=Math.max(...updates.map(u=>u.year));
+ return Number.isFinite(latest)&&!updates.some(u=>u.section==='california'&&u.year===latest)?
+  latest+' California income tax · Awaiting publication in the reference file. Projections remain estimates.':'';
 }
 
 // Only public reference information enters this cache. Decisions remain in the profile database.
@@ -12430,6 +12426,9 @@ function annualNotice(releases){
  box.hidden=false;
 }
 function annualShow(list){
+ ttDecisionScope=reScope();
+ ttDecisions=list.filter(d=>d.release).map(({release,status})=>({release,status}));
+ ttRenderReleases();
  const box=reEl('annual-list');box.replaceChildren();
  reEl('annual-status').textContent=annualStatus+'. Checking updates leaves your accepted plan unchanged.';
  let count=0;const reminders=[];
@@ -12462,9 +12461,9 @@ function annualShow(list){
   box.append(row);
  }
  if(!box.childElementCount)box.textContent='No additional releases to review.';
- const latest=Math.max(...taxUpdateList().map(u=>u.year));
- if(Number.isFinite(latest)&&!taxUpdateList().some(u=>u.section==='california'&&u.year===latest)){
-  const info=document.createElement('p');info.textContent=latest+' California income tax · Awaiting publication in the reference file. Projections remain estimates.';box.append(info);
+ const waiting=annualWaiting(taxUpdateList());
+ if(waiting){
+  const info=document.createElement('p');info.textContent=waiting;box.append(info);
  }
  annualNotice(reminders);
  return count;
@@ -12483,11 +12482,11 @@ async function taxUpdateCheck(force,initial=false){
  }catch{}
  function display(m,status){
   if(request!==annualRequest)return;
-  taxUpdateManifest=m;annualStatus=status;ttUpdateFederal2027Button();
-  if(!initial){taxUpdateRenderPicker();pcRender();}
+  taxUpdateManifest=m;annualStatus=status;
+  if(!initial){ttRenderReleases();pcRender();}
  }
  if(!initial&&!force&&cached&&now-last<604800000)return display(cached,'Saved reference data checked '+new Date(last).toLocaleDateString());
- reEl('annual-status').textContent='Checking published data…';
+ reEl('tt-update-detail').textContent=reEl('annual-status').textContent='Checking published data…';
  const results=await Promise.all(TAX_UPDATE_URLS.map(async base=>{
   try{
    const response=await fetch(base+'?v='+now,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(initial?2500:10000)});
@@ -12506,16 +12505,6 @@ async function taxUpdateCheck(force,initial=false){
  try{localStorage.setItem(TAX_UPDATE_CACHE_KEY,JSON.stringify(newest));localStorage.setItem(TAX_UPDATE_CHECK_KEY,String(now));}catch{}
  display(newest,'Reference file '+newest.publishedAt+' checked '+new Date(now).toLocaleDateString());
 }
-function taxUpdateApplySelected(){
- const u=taxUpdateList().find(u=>u.id===reEl('tt-update-select').value);
- if(u&&!taxUpdateIsCurrent(u))return annualReview(u);
-}
-function ttLoadOfficialFederal2027(){
- const u=taxUpdateList().find(u=>u.year===2027&&u.section==='federal');
- if(u)return annualReview(u);
- reEl('tt-update-detail').textContent='No 2027 federal release in the current file. Check for updates.';
-}
-
 function ttLoadYear() {
   const T = ttGetCurrentTable();
   const D = DEFAULT_TAX_TABLE_2026;
