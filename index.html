@@ -675,6 +675,8 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .mt-scroll td{background:var(--panel);border-bottom:1px solid var(--cream3)}
 @media(max-width:720px){.mt-line{grid-template-columns:1fr}.mt-panel .setup-field-grid{grid-template-columns:minmax(0,1fr)}.mt-panel .mt-scroll table,.mt-panel .mt-scroll tbody,.mt-panel .mt-scroll tr,.mt-panel .mt-scroll td{display:block;min-width:0;width:100%}.mt-panel .mt-scroll thead{display:none}.mt-panel .mt-scroll td:first-child:before{content:"Income → premium · "}.mt-panel .mt-scroll td:last-child:before{content:"Effective MAGI · "}.mt-line strong{grid-column:1/-1}}
 .setup-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:11px}
+.setup-field-grid.closeout-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:640px){.setup-field-grid.closeout-totals{grid-template-columns:minmax(0,1fr)}}
 .setup-field{margin-bottom:0}
 .setup-field label{display:block;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--ink2);margin-bottom:4px}
 .setup-field input,.setup-field select{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:4px;background:var(--cream);color:var(--ink);font-family:'Lora',serif;font-size:13px;outline:none}
@@ -913,7 +915,7 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 </style>
 <dialog id="strategy-details" class="strategy-popup" aria-label="Saved strategy details"><div id="strategy-detail-body"></div><footer><button class="btn btn-dark" autofocus onclick="this.closest('dialog').close()">Close</button></footer></dialog>
 <dialog id="re-dialog" aria-labelledby="re-title">
-<div class="re-wrap"><h2 id="re-title"></h2><p id="re-caption"></p><section id="strategy-review-summary" hidden></section><details id="re-details" open><summary id="re-details-toggle" hidden>View details</summary><p id="p2-notes" hidden></p><p id="re-count" style="margin:12px 0;font-weight:bold"></p>
+<div class="re-wrap"><h2 id="re-title"></h2><p id="re-caption"></p><section id="locked-year-review" hidden></section><section id="strategy-review-summary" hidden></section><details id="re-details" open><summary id="re-details-toggle" hidden>View details</summary><p id="p2-notes" hidden></p><p id="re-count" style="margin:12px 0;font-weight:bold"></p>
 <details id="magi-review" hidden></details>
 <details id="funding-review" hidden></details>
 <details><summary>Compare plan values</summary><div class="re-scroll"><table><thead><tr><th>Field</th><th>Current</th><th>Proposed</th></tr></thead><tbody id="re-fields"></tbody></table></div></details>
@@ -1003,6 +1005,7 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
       <span style="font-size:11px;color:#999">click to collapse</span>
     </div>
     <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied.</div>
+    <div id="summary-net-worth-view"></div>
     <div id="summary-table-wrap" style="margin-top:12px;overflow-x:auto;border-radius:6px;border:1px solid #444;background:#fffdf5;isolation:isolate">
       <table id="summary-table" style="border-collapse:collapse;width:max-content;min-width:100%;font-family:'JetBrains Mono',monospace;font-size:11px">
         <thead id="sum-thead"></thead>
@@ -1572,7 +1575,9 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <!-- ═══════════ CASH FLOW ═══════════ -->
 <div id="pane-cashflow" class="pane">
   <div class="sh">Complete Year-by-Year Cash Flow</div>
-  <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied; <strong>‡</strong> = year or value updated through Year-End Closeout. A ‡ Total Income Tax may not equal the still-projected federal/state component columns. An IRA gift (QCD) goes directly to charity. Regular RMD columns show the cash still payable after the gift.</div>
+  <div id="cf-net-worth-view"></div>
+  <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied; <strong>‡</strong> before a value = saved Closeout actual; <strong>Completed</strong> = closeout finished. Partial actuals do not mark a year completed. A ‡ Total Income Tax may not equal the still-projected federal/state component columns. An IRA gift (QCD) goes directly to charity. Regular RMD columns show the cash still payable after the gift.</div>
+  <div class="marker-legend">Double-click a row, or select its year, to open Year Detail. Green rows marked Locked require specific approval before their data can change.</div>
   <div id="cf-insurance-summary"></div>
   <div id="cf-spending-cost-note" class="marker-legend" hidden>Spending Cash Total includes the Spending Budget plus separately funded insurance premiums and Medicare.</div>
   <div class="marker-legend" id="cf-aca-note" hidden>Household shows the tax household size and the ages claimed dependents turn that year. ACA targets reflect any cushion entered in Strategy Builder. ACA household MAGI uses projected federal AGI, tax-exempt interest, nontaxable Social Security, and any additional ACA income entered. Future guidelines marked Projected use the plan's spending inflation rate.</div>
@@ -1856,6 +1861,16 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 #re-dialog{border:1px solid var(--gold);border-radius:12px;margin:auto;background:var(--panel);width:min(940px,96vw);max-height:88vh;padding:0}
 #re-dialog::backdrop{background:#1a120875}
 #re-dialog.compact-strategy-review{width:min(720px,96vw)}
+#locked-year-review{border:2px solid #8b6220;background:#fff1cf;border-radius:7px;padding:12px;margin:12px 0}
+#locked-year-review p{margin:5px 0}
+#locked-year-review label{display:flex;align-items:flex-start;gap:8px;font-weight:700;margin-top:10px}
+#locked-year-review input{flex:0 0 auto;margin-top:4px}
+#locked-year-review table{margin-top:8px}
+#cf-body tr{cursor:pointer}
+#cf-body tr:focus-visible{outline:3px solid #39734d;outline-offset:-3px}
+#cf-body .cf-year-link{border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+#cf-body .cf-locked-label{display:block;font-size:8px;line-height:1.2;font-weight:700}
+#cf-body .cf-locked-year td{border-bottom-color:#b5cbbb!important}
 #strategy-review-summary h3{margin:14px 0 6px}
 #strategy-review-summary .strategy-review-item{padding:12px 0;border-bottom:1px solid var(--cream3)}
 #strategy-review-summary ul{margin:6px 0 0;padding-left:20px}
@@ -3062,8 +3077,8 @@ function calcId(plan){
  reCheck(typeof id==='string'&&Object.hasOwn(calcMethods,id),'This calculation version is unavailable. Use the application that saved the plan. No replacement method was selected.');
  return id;
 }
-function runProjection(plan,checkIn){
- return calcMethods[calcId(plan)].run(plan,checkIn);
+function runProjection(plan,checkIn,comparison){
+ return calcMethods[calcId(plan)].run(plan,checkIn,comparison);
 }
 let calcVerified=null,calcMismatch=null;
 function calcRows(plan){
@@ -3776,7 +3791,7 @@ function magiReview(a,b,old,next){
 }
 
 
-function calcBaseline(S, checkIn) {
+function calcBaseline(S, checkIn, comparison) {
   S=magiProjection(S);
   // A withholding election changes how a conversion's tax is paid, not the
   // conversion target itself. Build a normal-funding counterfactual once and
@@ -3793,7 +3808,7 @@ function calcBaseline(S, checkIn) {
       referenceState.ovRothTaxFunding = (referenceState.ovRothTaxFunding || []).map(r =>
         normalizeRothTaxFunding(r.method) === 'WITHHOLD' ? Object.assign({}, r, {method:'NORMAL'}) : r
       );
-      normalFundingReferenceByYear = new Map(runProjection(referenceState).map(r => [r.yr, r]));
+      normalFundingReferenceByYear = new Map(runProjection(referenceState,undefined,comparison).map(r => [r.yr, r]));
     }
   }
   const rows = [];
@@ -4090,8 +4105,13 @@ function calcBaseline(S, checkIn) {
       insurance,yr,spendBaseYr,ovSpend!=null,S.spendInfl,
       (1+survivorSpendAdj)*(ovSpendPct!=null?1+parseF(ovSpendPct)/100:1)));
     const spending=spendingBeforeInsurance-insuranceBudgetReduction;
-    const separateMedicare=medicareFundingMode(S,yr)==='separate';
-    const householdSpending=spending;
+    // Optional presentation-only comparison. Replace the Medicare estimate
+    // already inside the accepted spending budget, then fund the scenario's
+    // calculated premiums. Ordinary plan runs never receive this argument.
+    const embeddedMedicare=comparison?.medicareReference?.[yr];
+    const replaceEmbeddedMedicare=Number.isFinite(embeddedMedicare);
+    const separateMedicare=medicareFundingMode(S,yr)==='separate'||replaceEmbeddedMedicare;
+    const householdSpending=replaceEmbeddedMedicare?Math.max(0,spending-embeddedMedicare):spending;
     const returnYear=yr-2;
     const premiumFiling=tables.topInclusive===1?(rows[rows.length-2]?.taxFiling||getFilingForYearForState(S,returnYear)):taxFiling;
     const recordedMagi=tables.topInclusive===1?S.yearEndCloseouts?.[returnYear]?.magi:null;
@@ -6780,9 +6800,13 @@ async function rePrune(){
   if(remove.length) await reStore('readwrite',store=>{for(const row of remove)store.delete(row.id);});
 }
 // Stage and verify before changing the live slot. A crash leaves both payloads recoverable.
-async function reCommit(raw,reason,working,guard,reviewed=null){
+async function reCommit(raw,reason,working,guard,reviewed=null,lockedConsent=null){
   reAssert();
   const old=recovery.disk;
+  if(old&&old!==raw&&lockedYearChanges(reValidate(old),reValidate(raw),reviewed).length){
+    if(!lockedConsent)throw Object.assign(new Error('A locked year would change. Review and explicitly allow it first.'),{lockedYearChange:true});
+    lockedConsent.assert(old,raw);
+  }
   reEl('re-file').textContent='';
   if(old===raw && !reason){
     const recent=(await reRows()).find(r=>!r.pending&&r.raw===raw);
@@ -6853,6 +6877,13 @@ function saveState(state){
     if(ghIsConfigured()&&changed) ghScheduleSave(raw);
     return true;
   }).catch(e=>{
+    if(e.lockedYearChange){
+      if(seq===recovery.seq){
+        S=reValidate(recovery.disk);proj=runProjection(S);recovery.dirty=recovery.failed=false;
+        loadUI();renderAll();reStatus(e.message+' The accepted plan is unchanged.',true);
+      }
+      return false;
+    }
     recovery.failed=true;
     if(ghIsConfigured()){p2Notice('Sync paused','Resolve the local save before checking again.');try{rePause();}catch{}}
     reStatus('Changes have not been saved safely. '+e.message+' Export your current plan or retry.',true);
@@ -7312,6 +7343,7 @@ function labAnnual(lab,before,after){
 }
 function pcStrategyDraft(item){return item.action==='plan edits'&&item.label==='Strategy';}
 function pcClear(){
+ reEl('locked-year-review').hidden=true;reEl('locked-year-review').replaceChildren();reEl('re-apply').disabled=false;
  reEl('re-dialog').classList.remove('compact-strategy-review');
  reEl('strategy-review-summary').hidden=true;reEl('strategy-review-summary').replaceChildren();
  reEl('re-details').open=true;reEl('re-details-toggle').hidden=true;
@@ -7583,6 +7615,59 @@ function compactStrategyReview(before,after,base,result){
  }else add('p','No projected dollar amounts change.');
 }
 
+// Check actual year data, including indirect effects from global rules and earlier years.
+function lockedYearChanges(before,after,afterRows=null){
+ const years=[...new Set([...Object.keys(before.annualCheckInLocks||{}),...Object.keys(before.frozenYearResults||{})])]
+   .map(Number).filter(y=>checkInReadOnly(before,y)).sort((a,b)=>a-b);
+ if(!years.length)return [];
+ const rows=plan=>{try{return new Map(runProjection(structuredClone(plan)).map(r=>[r.yr,r]));}catch{return new Map();}};
+ const old=rows(before),next=afterRows?new Map(afterRows.map(r=>[r.yr,r])):rows(after);
+ const financial=row=>row?Object.fromEntries(Object.entries(row).filter(([key])=>key!=='resultsFrozen'&&!key.startsWith('frozen'))):null;
+ return years.filter(year=>!p2Equal(financial(old.get(year)),financial(next.get(year)))||
+   !p2Equal(before.soy?.[year]??null,after.soy?.[year]??null)||
+   (checkInLocked(before,year)&&!checkInLocked(after,year))||
+   (yearResultsFrozen(before,year)&&!yearResultsFrozen(after,year)))
+   .map(year=>({year,before:old.get(year),after:next.get(year)}));
+}
+function lockedApprovalState(plan){const copy=structuredClone(plan);delete copy.yearRevisions;return copy;}
+function renderLockedYearReview(before,after,result){
+ const box=reEl('locked-year-review');box.hidden=true;box.replaceChildren();
+ const changes=lockedYearChanges(before,after,result);
+ if(!changes.length)return null;
+ box.hidden=false;
+ const append=(tag,text,parent=box)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;};
+ const years=changes.map(row=>row.year).join(', ');
+ append('strong','Locked '+(changes.length===1?'year':'years')+' would change: '+years);
+ append('p',(changes.length===1?'This year is protected.':'These years are protected.')+' Review the change below, then explicitly allow it to save. Discard keeps the locked data unchanged.');
+ const table=append('table',''),head=table.createTHead().insertRow();
+ for(const text of ['Year / value','Current','After saving'])append('th',text,head);
+ const body=table.createTBody();
+ const fields=[['Medicare MAGI','magi'],['AGI','agi'],['Income tax','incomeTax'],['Dividends & interest paid to cash','divs'],['Roth conversion','rothConv'],['Spending','spending'],['End cash','endCash'],['Net worth','netWorth']];
+ for(const change of changes){
+  let count=0;
+  for(const [label,key] of fields){
+   const a=change.before?.[key],b=change.after?.[key];
+   if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)<.005)continue;
+   const row=body.insertRow();row.insertCell().textContent=change.year+' · '+label;
+   row.insertCell().textContent=magiMoney(a);row.insertCell().textContent=magiMoney(b);
+   if(++count===3)break;
+  }
+  if(!count){const row=body.insertRow();row.insertCell().textContent=String(change.year);row.insertCell().textContent='Locked year';row.insertCell().textContent=change.after?'Year data or protection changes':'Year removed from plan';}
+ }
+ const label=append('label',''),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.id='locked-year-confirm';label.append(checkbox);
+ append('span','I allow this change to locked '+(changes.length===1?'year ':'years ')+years+'.',label);
+ const profile=p4.profile,scope=reScope(),accepted=lockedApprovalState(before),proposed=lockedApprovalState(after);
+ const approved=()=>reEl('re-dialog').open&&checkbox.isConnected&&box.contains(checkbox)&&checkbox.checked;
+ checkbox.onchange=()=>{reEl('re-apply').disabled=recovery.busy||!approved();};
+ reEl('re-apply').disabled=true;
+ return {approved,assert(oldRaw,newRaw){
+  reCheck(profile===p4.profile&&scope===reScope()&&approved()&&
+    p2Equal(accepted,lockedApprovalState(reValidate(oldRaw)))&&p2Equal(proposed,lockedApprovalState(reValidate(newRaw))),
+    'Locked year '+years+' is protected. Explicitly allow this change or discard it.');
+  return true;
+ }};
+}
+
 function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null,lab=null){
   reCheck(!edits||action==='plan edits','Review or discard your draft first.');
   if(action==='plan edits')editValidate(JSON.parse(raw));
@@ -7667,6 +7752,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
   if(action==='plan edits')reEl('re-caption').textContent=sourceLabel==='Strategy'
     ? 'Save changes applies this strategy and keeps a recovery copy. Discard changes keeps your saved plan unchanged.'+(ghIsConfigured()?' GitHub backup updates automatically.':'')
     : ghIsConfigured()?'Saving creates a recovery copy and updates your GitHub backup automatically.':'Saving creates a recovery copy. Cancel returns to your draft.';
+  let lockedConsent=null;
   apply.onclick=async()=>{
     if(recovery.busy||action==='sync file')return;
     recovery.busy=true;apply.disabled=true;
@@ -7674,6 +7760,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
     try{
       await reEnqueue(async()=>{
         guard();reAssert();
+        if(lockedConsent)lockedConsent.assert(working,data);
         if(push){await rePush(working,remote,guard);reStatus('GitHub verified. Automatic sync resumed.');return;}
         if(remote){
           const latest=await reRemoteRead(ghGetConfig());
@@ -7681,8 +7768,8 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
           reCheck(syncEquivalent(latest.raw,remote.raw),'GitHub changed since review. Close this preview and compare again.');
         }
         if(raw!==data && !['reset','restore','migration'].includes(action))await rePoint(raw,'Original file before '+action);
-        if(decision){approvalGuard();await decision.commit(()=>reCommit(data,action,working,approvalGuard,result));}
-        else await reCommit(data,action,held?null:working,guard);
+        if(decision){approvalGuard();await decision.commit(()=>reCommit(data,action,working,approvalGuard,result,lockedConsent));}
+        else await reCommit(data,action,held?null:working,guard,result,lockedConsent);
         recovery.seq++;
         S=candidate;proj=result;
         if(action==='plan edits')editFinish();
@@ -7713,7 +7800,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
       if(remote)p2RemoteError(e);reEl('re-error').textContent=e.message;
       if(push&&e.syncConflict){apply.textContent='Review latest GitHub version';apply.onclick=()=>{dialog.close();ghForceSave();};}
     }
-    finally{apply.disabled=false;recovery.busy=false;}
+    finally{recovery.busy=false;apply.disabled=!!lockedConsent&&!lockedConsent.approved();}
     if(!dialog.open&&action==='import'&&sourceLabel.startsWith('GitHub · ')&&p4.profile.originalSource===sourceLabel.slice('GitHub · '.length).toLowerCase()&&!ghIsConfigured())await retryOriginalSync();
   };
   dialog.oncancel=e=>{if(recovery.busy)e.preventDefault();};
@@ -7735,6 +7822,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
     if(held&&recovery.blocked)reEl('p2-reason').textContent='No changes applied. Your original is preserved. You can review it again here or reopen the app later.';
   };
   if(action==='plan edits'&&sourceLabel==='Strategy')compactStrategyReview(current||{},candidate,previous,result);
+  if(!push)lockedConsent=renderLockedYearReview(current||{},candidate,result);
   dialog.showModal();
   dialog.scrollTop=0;
 }
@@ -7752,7 +7840,7 @@ async function importJSON(event){
 }
 function reReset(){try{rePreview(JSON.stringify(defaultState()),'reset');}catch(e){reFail(e);}}
 // Version 1.5. Year revisions travel with the plan. They never feed the projection engine.
-const y3CloseFields=['wages','dividends','capitalGains','regularIraDistributions','pre2020InheritedDistributions','post2020InheritedDistributions','rothConversions','agi','magi','federalIncomeTax','stateIncomeTax','incomeTax'];
+const y3CloseFields=['wages','dividends','capitalGains','regularIraDistributions','pre2020InheritedDistributions','post2020InheritedDistributions','rothConversions','agi','taxExemptInterest','magi','federalIncomeTax','stateIncomeTax','incomeTax'];
 const y3Blank=v=>v==null||v==='';
 const y3Clone=x=>JSON.parse(JSON.stringify(x));
 const y3Final=(s,y)=>s.yearEndCloseouts?.[y]?.status==='final';
@@ -7777,7 +7865,7 @@ function y3Planned(row){
     regularIraDistributions:(row.rmd1||0)+(row.rmd2||0)+(row.ira1Addl||0)+(row.ira2Addl||0),
     pre2020InheritedDistributions:(row.pre2020InhDraw||0)+(row.pre2020InhAddl||0),
     post2020InheritedDistributions:row.post2020InhDraw||0,rothConversions:row.rothConv||0,
-    agi:row.projectedAgi??row.agi??0,magi:row.projectedMagi??row.magi??0,
+    agi:row.projectedAgi??row.agi??0,taxExemptInterest:row.taxExemptInterest||0,magi:row.projectedMagi??row.magi??0,
     federalIncomeTax:projectedFederalTax(row),stateIncomeTax:row.stTax||0
   };
 }
@@ -7838,7 +7926,7 @@ function y3Review(y,label,edit,mode='year',message=''){
     if(p2Equal(before,after)){alert('These entries are already in use.');return;}
     reCheck(!before.frozen||mode==='unfreeze','Unfreeze this year before making changes.');
     reCheck(!before.locked||p2Equal(before.checkIn,after.checkIn),'Unlock this Annual Check-In before replacing its entries.');
-    reCheck(!y3Final(S,y)||p2Equal(before.closeout,after.closeout)||mode==='reopen','Reopen final actuals before correcting them.');
+    reCheck(!y3Final(S,y)||p2Equal(before.closeout,after.closeout)||mode==='reopen','Reopen the completed closeout before correcting it.');
     if(!p2Equal(before.checkIn,after.checkIn)){
       next.annualCheckInHistory??={};
       const h=next.annualCheckInHistory[y]??={};
@@ -7858,6 +7946,7 @@ function y3Review(y,label,edit,mode='year',message=''){
     reEl('p2-legend').textContent='Highlighted cells show current → proposed. Both projections use the current calculation methods.';
     reEl('re-error').textContent='';
     const button=reEl('re-apply');
+    const lockedConsent=renderLockedYearReview(S,next,result);
     button.textContent='Accept '+y+' changes';
     let applied=false;
     const guard=()=>reCheck(scope===reScope()&&seq===recovery.seq&&raw===JSON.stringify(S),'The plan changed. Close and review again.');
@@ -7868,11 +7957,12 @@ function y3Review(y,label,edit,mode='year',message=''){
       try{
         await reEnqueue(async()=>{
           guard();reAssert();
+          if(lockedConsent)lockedConsent.assert(raw,JSON.stringify(next));
           const accepted=y3Clone(next);
           y3Remember(accepted,y,label,base,result);
           const data=JSON.stringify(accepted);
           reValidate(data);
-          await reCommit(data,label+' · '+y,raw,guard);
+          await reCommit(data,label+' · '+y,raw,guard,null,lockedConsent);
           S=accepted;proj=result;recovery.seq++;recovery.failed=recovery.dirty=false;
           applied=true;
           reMarkLocal(data);
@@ -7883,7 +7973,7 @@ function y3Review(y,label,edit,mode='year',message=''){
           reStatus('Year changes saved. GitHub backup updates automatically.');
         }
       }catch(e){reEl('re-error').textContent=e.message;}
-      finally{button.disabled=recovery.busy=false;}
+      finally{recovery.busy=false;button.disabled=!!lockedConsent&&!lockedConsent.approved();}
     };
     dlg.oncancel=e=>{if(recovery.busy)e.preventDefault();};
     dlg.onclose=()=>{if(!applied&&mode==='field'){if(document.querySelector('#pane-soy.active'))renderSOY();else renderSetupGuide(true);}};
@@ -7919,11 +8009,34 @@ function setupClearCloseout(y){
 }
 function y3Reopen(y){
   if(yearResultsFrozen(S,y)||!y3Final(S,y))return;
-  y3Review(y,'Reopen final actuals',next=>{next.yearEndCloseouts[y].status='preliminary';},'reopen','This changes the status only. Review any corrections separately before marking this year final again.');
+  y3Review(y,'Reopen completed closeout',next=>{next.yearEndCloseouts[y].status='preliminary';},'reopen','This changes the status only. Review any corrections separately before marking this year completed again.');
+}
+function y3HasActuals(row){return y3CloseFields.some(key=>!y3Blank(row?.[key]));}
+function y3SavedStatus(row){return row?.status==='final'?'Completed':y3HasActuals(row)?'Actuals saved':'Projected';}
+function y3ManualMagi(row){return row?.magiSource==='manual'||(row?.magiSource!=='actual-inputs'&&!y3Blank(row?.magi));}
+function y3CalculatedMagi(row){
+ // SSA HI 01101.010: Medicare MAGI = AGI plus tax-exempt interest.
+ if(y3Blank(row?.agi)||y3Blank(row?.taxExemptInterest))return null;
+ const agi=Number(row.agi),interest=Number(row.taxExemptInterest);
+ return Number.isFinite(agi)&&Number.isFinite(interest)&&interest>=0?Math.round((agi+interest)*100)/100:null;
+}
+function y3UpdateMagiPreview(y,row){
+ const control=reEl('y3-magi-manual'),output=reEl('y3-magi-preview');if(!control||!output)return;
+ reEl('y3-manual-magi').hidden=!control.checked;reEl('y3-auto-magi').hidden=control.checked;
+ if(control.checked)return;
+ const calculated=y3CalculatedMagi(row);
+ if(calculated!=null){
+  output.textContent='Calculated Medicare MAGI: '+magiMoney(calculated);
+  reEl('y3-magi-preview-note').textContent='AGI '+magiMoney(Number(row.agi))+' + tax-exempt interest '+magiMoney(Number(row.taxExemptInterest))+'. Takes effect after review and saving.';
+ }else{
+  output.textContent=!y3Blank(row.magi)?'Saved Medicare MAGI: '+magiMoney(Number(row.magi)):'Medicare MAGI: projected';
+  reEl('y3-magi-preview-note').textContent='Enter actual AGI and actual tax-exempt interest (0 if none) to calculate it. Review and save to apply the calculated amount.';
+ }
 }
 function y3Draft(y,validate=false){
-  const row={...S.yearEndCloseouts?.[y]},prior=row.status||'projected';
-  let status=reEl('closeout-status').value;
+  const original=S.yearEndCloseouts?.[y]||{},row={...original},prior=row.status||'projected';
+  let status=prior;
+  const complete=reEl('closeout-complete')?.checked===true;
   const fields=[...document.querySelectorAll('[data-y3-field]')];
   for(const input of fields){
     if(validate&&!input.reportValidity())return null;
@@ -7931,16 +8044,37 @@ function y3Draft(y,validate=false){
     if(input.value===String(row[k]??''))continue;
     if(input.value==='')delete row[k];else row[k]=input.value;
   }
-  const entered=y3CloseFields.some(k=>!y3Blank(row[k]));
-  if(status==='projected'&&entered)status='preliminary';
-  if(status!==prior||row.status||entered)row.status=status;
-  if(validate&&status==='final'&&!entered){alert('Enter at least one verified actual before finalizing.');return null;}
+  const manual=reEl('y3-magi-manual')?.checked??y3ManualMagi(original);
+  const modeChanged=manual!==y3ManualMagi(original);
+  const inputsChanged=['agi','taxExemptInterest'].some(key=>String(row[key]??'')!==String(original[key]??''));
+  if(manual){
+    if((modeChanged||String(row.magi??'')!==String(original.magi??''))&&!y3Blank(row.magi))row.magiSource='manual';
+    if(y3Blank(row.magi)&&row.magiSource==='actual-inputs')delete row.magiSource;
+  }else if(modeChanged||inputsChanged){
+    const calculated=y3CalculatedMagi(row);
+    const partial=!y3Blank(row.agi)||!y3Blank(row.taxExemptInterest);
+    if(validate&&partial&&calculated==null){alert('Enter actual AGI and actual tax-exempt interest, including 0 if none. Both amounts are needed to calculate Medicare MAGI.');return null;}
+    if(calculated!=null){row.magi=calculated;row.magiSource='actual-inputs';}
+    else{delete row.magi;delete row.magiSource;}
+  }
+  const entered=y3HasActuals(row);
+  const values=record=>{const copy={...record};delete copy.status;return copy;};
+  const changed=!p2Equal(values(row),values(original));
+  if(complete&&entered)status='final';
+  else if(changed)status=entered?'preliminary':'projected';
+  if(status!==prior||Object.hasOwn(original,'status')||(changed&&entered))row.status=status;
+  if(validate&&status==='final'&&!entered){alert('Enter at least one verified actual before completing closeout.');return null;}
   return row;
 }
 function y3DraftChanged(y){
   const el=reEl('y3-draft');if(!el)return;
   const row=y3Draft(y),changed=!p2Equal(row,S.yearEndCloseouts?.[y]||{})||!!document.querySelector('[data-y3-field]:invalid');
-  if(row.status==='preliminary'&&reEl('closeout-status').value==='projected')reEl('closeout-status').value='preliminary';
+  y3UpdateMagiPreview(y,row);
+  const complete=reEl('closeout-complete');
+  if(complete){
+    complete.disabled=yearResultsFrozen(S,y)||y3Final(S,y)||!y3HasActuals(row);
+    if(!y3HasActuals(row)&&!y3Final(S,y))complete.checked=false;
+  }
   el.dataset.pending=String(changed);
   el.textContent=changed?'Draft only · Saved figures are unchanged.':'No unsaved changes';
   for(const b of document.querySelectorAll('[data-y3-action]'))b.disabled=changed;
@@ -7950,13 +8084,13 @@ function y3DraftChanged(y){
 function y3SaveClose(y){
   if(yearResultsFrozen(S,y)||y3Final(S,y)||setupCloseoutYear!==y)return;
   const row=y3Draft(y,true);if(!row)return;
-  y3Review(y,row.status==='final'?'Finalize actuals':'Update actuals',next=>{
+  y3Review(y,row.status==='final'?'Complete closeout':'Save actuals',next=>{
     next.yearEndCloseouts??={};next.yearEndCloseouts[y]=row;
   },'closeout','Confirm only amounts you have verified. Blank amounts remain estimates, including in a final year. Final entries must be reopened before editing.');
 }
 function y3Controls(y){
   if(yearResultsFrozen(S,y))return '';
-  if(y3Final(S,y))return '<div class="check-in-toolbar"><strong>Final actuals are protected.</strong> Reopen to make a correction. <button type="button" class="btn btn-light" onclick="y3Reopen('+y+')">Reopen for correction</button></div>';
+  if(y3Final(S,y))return '<div class="check-in-toolbar"><strong>Completed closeout is protected.</strong> Reopen to make a correction. <button type="button" class="btn btn-light" onclick="y3Reopen('+y+')">Reopen closeout</button></div>';
   return '<div class="check-in-toolbar"><div id="y3-draft" role="status">No unsaved changes</div><div class="setup-mini-actions"><button type="button" class="btn btn-dark" data-y3-edit disabled onclick="y3SaveClose('+y+')">Review actuals</button><button type="button" class="btn btn-light" data-y3-edit disabled onclick="if(y3Discard())renderSetupGuide(true)">Discard edits</button></div></div>';
 }
 function setupSetYearFreeze(year,action){
@@ -8007,12 +8141,12 @@ function y3History(y,index){
     '<tr><td>'+setupEsc(p2Field(k))+'</td>'+[first.checkIn,r.checkIn,S.soy[y]||{}].map(v=>'<td>'+setupEsc(p2Value(k,v[k]))+'</td>').join('')+'</tr>').join('');
   const reason=yearResultsFrozen(S,y)?'Unfreeze the current year first.':
     checkInLocked(S,y)&&!p2Equal(S.soy[y]||{},r.checkIn)?'Unlock the Check-In first.':
-    y3Final(S,y)&&!p2Equal(current,r.closeout)?'Reopen final actuals first.':
+    y3Final(S,y)&&!p2Equal(current,r.closeout)?'Reopen the completed closeout first.':
     '';
   return '<details class="y3-log" '+(index!=null?'open':'')+'>'+title+
     '<p>First projection is the earliest version captured here. Dates show when copies were recorded. A dash in an actuals column means no amount was entered.</p>'+
     '<label>Saved version <select aria-label="Saved version" onchange="this.closest(\'details\').outerHTML=y3History('+y+',Number(this.value))">'+options+'</select></label>'+
-    '<p>Selected version · '+setupEsc(r.closeout.status||'projected')+' · Check-In '+(r.locked?'locked':'unlocked')+' · '+(r.freeze?'frozen results':'calculated results')+'</p>'+
+    '<p>Selected version · '+setupEsc(y3SavedStatus(r.closeout))+' · Check-In '+(r.locked?'locked':'unlocked')+' · '+(r.freeze?'frozen results':'calculated results')+'</p>'+
     '<div class="y3-table"><table><thead><tr><th>Closeout</th><th>First projection</th><th>Selected projection</th><th>Selected actual</th><th>Current actual</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     (check?'<details><summary>Annual Check-In entries</summary><div class="y3-table"><table><thead><tr><th>Field</th><th>First recorded</th><th>Selected</th><th>Current</th></tr></thead><tbody>'+check+'</tbody></table></div></details>':'')+
     (reason?'<p>'+reason+'</p>':'<button data-y3-action type="button" class="btn btn-light" onclick="y3Restore('+y+',y3List(S,'+y+')['+i+'])">Review restoring this version</button>')+'</details>';
@@ -9816,6 +9950,199 @@ function todayDollarValueForYear(value, year){
   const discountRate = Math.max(0, rawRate || rawRate === 0 ? rawRate : 0);
   return (value || 0) * rothLabDiscountFactor(year || baseYear, baseYear, discountRate);
 }
+
+// Display-only valuation. Never write estimates into S, projection rows or year snapshots.
+const nwViewPreferences = new Map();
+const nwBaseFields=['sowNetWorth','sowNetWorthToday','sowAfterTaxNetWorth','sowAfterTaxNetWorthToday'];
+const nwComparisonFields=['noConvNetWorth','noConvNetWorthToday','noConvAfterTaxNetWorth','noConvAfterTaxNetWorthToday'];
+const nwAdvantageFields=['rothConversionAdvantage','rothConversionAdvantageToday'];
+function nwPresetColumns(mode){return mode==='all'?nwBaseFields.slice():mode==='afterTax'?nwBaseFields.slice(2):nwBaseFields.slice(0,2);}
+function nwViewMode(){
+  const key=STORAGE_KEY+':netWorthTableView';
+  if(!nwViewPreferences.has(key)){
+    let mode=p4Get(key);
+    if(!['balances','afterTax','all'].includes(mode)){
+      // Retain the current-plan portion of old checkbox preferences only.
+      // Retired comparison/advantage choices can never reactivate here.
+      let fields;try{fields=JSON.parse(p4Get(STORAGE_KEY+':netWorthColumns')||'null');}catch{}
+      if(Array.isArray(fields)){
+        const balances=fields.some(f=>nwBaseFields.slice(0,2).includes(f));
+        const estimated=fields.some(f=>nwBaseFields.slice(2).includes(f));
+        mode=balances&&estimated?'all':estimated?'afterTax':'balances';
+      }else{
+        const prior=p4Get(STORAGE_KEY+':netWorthView');
+        mode=['balances','afterTax','all'].includes(prior)?prior:'balances';
+      }
+    }
+    nwViewPreferences.set(key,mode);
+  }
+  return nwViewPreferences.get(key);
+}
+function nwViewSelection(){return nwPresetColumns(nwViewMode());}
+function setNetWorthView(mode){
+  if(!['balances','afterTax','all'].includes(mode))return;
+  const key=STORAGE_KEY+':netWorthTableView',focus=document.activeElement?.id;
+  nwViewPreferences.set(key,mode);p4Settings(key,mode);
+  renderSummaryTable();renderCF();
+  if(focus)document.getElementById(focus)?.focus({preventScroll:true});
+}
+function nwColumns(selection=nwViewSelection(),cashFlow=false){
+  const fields=Array.isArray(selection)?selection:nwPresetColumns(selection);
+  const base=[
+    {f:'sowNetWorth',h:cashFlow?'SOY Net\nWorth':'Net Worth',bold:true,green:cashFlow},
+    {f:'sowNetWorthToday',h:cashFlow?'SOY NW\nToday $':'NW Today\n$(PV)',bold:true},
+    {f:'sowAfterTaxNetWorth',h:'Est. After-tax\nNW',bold:true,green:true,estimate:true,showZero:true},
+    {f:'sowAfterTaxNetWorthToday',h:'Est. After-tax\nNW Today $',bold:true,estimate:true,showZero:true}
+  ];
+  return base.filter(c=>fields.includes(c.f));
+}
+
+let nwComparisonCache=null;
+function nwNoConversionScenario(rows=proj,state=S){
+  const calendarYear=new Date().getFullYear();
+  const tag=JSON.stringify([calendarYear,state,rows]);
+  if(nwComparisonCache?.tag===tag)return nwComparisonCache.result;
+  const baseline=editCopy(state),st=editCopy(state),preserved=[];
+  for(const row of rows){
+    const closeout=state.yearEndCloseouts?.[row.yr];
+    if(row.yr<calendarYear||checkInReadOnly(state,row.yr)||closeout?.status==='final'||y3HasActuals(closeout||{})){
+      preserved.push(row.yr);
+      if(yearResultsFrozen(st,row.yr))continue;
+      const checkIn={year:row.yr,captureResults:true};
+      const saved=runProjection(baseline,checkIn).at(-1);
+      if(!saved||!checkIn.carry)throw Error('Cannot preserve '+row.yr+' for the net-worth comparison.');
+      st.frozenYearResults??={};
+      st.frozenYearResults[row.yr]=editCopy({version:1,active:true,row:saved,carry:checkIn.carry,
+        checkIn:{values:checkIn.values,inheritedAccounts:checkIn.inheritedAccounts},savedEntries:st.soy[row.yr]??null});
+    }
+  }
+  const editable=rows.filter(r=>r.yr>=calendarYear&&!preserved.includes(r.yr));
+  const start=editable[0]?.yr??null;
+  // These are temporary comparison copies. Both fund their calculated taxes;
+  // protected snapshots above retain the accepted year and its original carry.
+  const withState=editCopy(st);
+  if(start!=null)rothLabStripTaxFundingOverrides(withState,start,state.endYear);
+  const options={medicareReference:Object.fromEntries(editable.filter(r=>medicareFundingMode(state,r.yr)==='included')
+    .map(r=>[r.yr,Math.max(0,r.medicareBase||0)+Math.max(0,r.irmaaTx||0)]))};
+  const withRows=start==null?editCopy(rows):runProjection(withState,undefined,options);
+  const noState=editCopy(withState);
+  if(start!=null)rothLabApplyScenario(noState,{kind:'none'},start,state.endYear);
+  const alternate=start==null?editCopy(rows):runProjection(noState,undefined,options);
+  const result={rows:alternate,state:noState,withRows,withState,options,start,preserved,taxBasis:'calculated'};
+  nwComparisonCache={tag,result};return result;
+}
+function nwRowBalances(row){
+  return (row.startCashBal||0)+(row.startSec||0)+(row.startIRA1||0)+(row.startIRA2||0)+(row.startRoth1||0)+(row.startRoth2||0)+(row.startHSA||0)+(row.startPre2020Inh1||0)+(row.startPre2020Inh2||0)+(row.startPost2020Inh||0);
+}
+function nwComparisonNote(comparison){
+  return (comparison.start==null?'There are no future unlocked projection years to change.':`No future conversions starts in ${comparison.start}.`)+
+    ' Both temporary scenarios fund their own calculated taxes and IRMAA; future tax-funding dollar overrides are excluded from both. Past, locked/frozen and saved-actual years retain their accepted results and carry balances. For Medicare included in spending, the accepted premium estimate is removed from the budget and replaced by each scenario’s calculated premiums; non-Medicare spending is held at that remainder, with a minimum of zero. Separately funded Medicare is kept separate. Other assumptions and future Check-In balances still apply. After-tax values use the same valuation rates, derived from the with-conversions scenario. Advantage is with conversions minus no future conversions: positive favors conversions; negative favors no conversions. All NW values use start-of-year balances, so a conversion first affects the following row. These comparison values do not change the saved plan or the cash-flow and account-balance columns elsewhere in the table.';
+}
+function nwBuildPresentation(columns=nwViewSelection()){
+  // Main tables always describe the saved plan; Roth comparisons belong in Roth Lab.
+  const estimates=columns.some(f=>/AfterTax/.test(f))?nwAfterTaxEstimates(proj,S):new Map();
+  const values=new Map();
+  for(const row of proj){
+    const gross=nwRowBalances(row),e=estimates.get(row.yr);
+    const v={sowNetWorth:gross,sowNetWorthToday:todayDollarValueForYear(gross,row.yr)};
+    if(e){v.sowAfterTaxNetWorth=e.value;v.sowAfterTaxNetWorthToday=todayDollarValueForYear(e.value,row.yr);}
+    values.set(row.yr,v);
+  }
+  return {columns,estimates,values,method:estimates.size?nwEstimateNote():''};
+}
+function nwColumnTitle(col,year,presentation){return col.estimate?nwEstimateTitle(presentation.estimates.get(year)):'';}
+function nwPlanIncomeTax(row,state,ordinaryExSS,gains){
+  const filing=row.taxFiling||getFilingForYearForState(state,row.yr)||state.filing||'MFJ';
+  const tables=getScaledTables(state,row.yr);
+  const hasSecond=state.householdMode!=='single'&&!!String(state.name2||'').trim()&&filing==='MFJ';
+  const grossSS=(row.grossSS1||0)+(row.grossSS2||0);
+  const exSS=Math.max(0,ordinaryExSS)+Math.max(0,gains);
+  const taxableSS=calcTaxableSS(grossSS,exSS+grossSS,filing,row.taxExemptInterest||0);
+  const agi=exSS+taxableSS;
+  const itemized=row.itemizedUsed?Math.max(0,(row.effDed||0)-(row.seniorBonus||0)-(row.charityDed||0)):null;
+  const deps=countTaxDependents(state.dependents,row.yr);
+  const fed=calcFedTax(agi,(row.qualDivsForTax||0)+Math.max(0,gains),filing,row.age1||0,row.age2||0,hasSecond,tables,itemized,row.charityDed||0,deps);
+  const nii=Math.max(0,(row.netInvestmentIncome??((row.fedTaxableDivInt||0)+(row.taxableStkGain||0)))-(row.taxableStkGain||0)+Math.max(0,gains));
+  const niit=calcNIIT(agi,nii,filing).tax;
+  const ovState=resolveOverride(state.ovStateTax||[],row.yr,'state');
+  const hasStateOverride=(state.ovStateTax||[]).some(r=>row.yr>=(parseInt(r.startYear)||0)&&row.yr<=(parseInt(r.endYear)||9999));
+  const effectiveState=hasStateOverride?(ovState&&ovState!=='NONE'?ovState:''):state.state;
+  const caAgi=agi-taxableSS-(row.treasuryInterest||0)+(row.caTaxableMuniInterest||0);
+  const caItemized=parseF(resolveOverrideNonBlank(state.ovDeductions,row.yr,'caItemized'));
+  const seniorCount=row.caSeniorCount??(Number((row.age1||0)>=64)+Number(hasSecond&&(row.age2||0)>=64));
+  const st=calcStateTax(caAgi,filing,effectiveState,tables,caItemized,{federalAgi:agi,seniorCount,dependentCount:deps.children+deps.others}).tax;
+  return fed.ordTax+fed.ltcgTax+niit+st;
+}
+function nwTaxSample(row,state){
+  const gains=Math.max(0,row.taxableStkGain||0);
+  const conversion=Math.max(0,row.rothConv||0)+Math.max(0,row.rothConvTaxIraWithdrawal||0);
+  const ordinary=Math.max(0,(row.projectedAgi??row.agi??0)-(row.taxableSS||0)-gains-conversion);
+  const taxableDivs=row.fedTaxableDivInt??row.qualDivs??row.divs??0;
+  const iraGross=row.taxableRMDs!=null?row.taxableRMDs-taxableDivs:
+    (row.rmd1||0)+(row.rmd2||0)+(row.pre2020InhDraw||0)+(row.pre2020InhAddl||0)+(row.post2020InhDraw||0)+(row.ira1Addl||0)+(row.ira2Addl||0);
+  const ira=Math.min(ordinary,Math.max(0,iraGross-(row.rothConvTaxIraWithdrawal||0)));
+  const total=nwPlanIncomeTax(row,state,ordinary,gains);
+  return {row,ordinary,gains,ira,
+    iraTax:Math.max(0,total-nwPlanIncomeTax(row,state,ordinary-ira,gains)),
+    gainsTax:Math.max(0,total-nwPlanIncomeTax(row,state,ordinary,0))};
+}
+function nwAfterTaxEstimates(rows=proj,state=S){
+  const samples=rows.map(row=>nwTaxSample(row,state));
+  const estimates=new Map();
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  for(const row of rows){
+    let future=samples.filter(s=>s.row.yr>=row.yr);
+    const retired=future.filter(s=>(s.row.w2AGI||s.row.grossWages1||s.row.grossWages2||0)<0.5&&(s.row.ptWages||0)<0.5);
+    if(retired.length)future=retired;
+    const noConversions=future.filter(s=>(s.row.rothConv||0)<0.5);
+    if(noConversions.length)future=noConversions;
+    const last=future[future.length-1];
+    if(!last)continue;
+    const iraAmount=future.reduce((a,s)=>a+s.ira,0),gainsAmount=future.reduce((a,s)=>a+s.gains,0);
+    const iraRate=clamp(iraAmount>0.5?future.reduce((a,s)=>a+s.iraTax,0)/iraAmount:
+      (nwPlanIncomeTax(last.row,state,last.ordinary+10000,last.gains)-nwPlanIncomeTax(last.row,state,last.ordinary,last.gains))/10000);
+    const gainRate=clamp(gainsAmount>0.5?future.reduce((a,s)=>a+s.gainsTax,0)/gainsAmount:
+      (nwPlanIncomeTax(last.row,state,last.ordinary,last.gains+10000)-nwPlanIncomeTax(last.row,state,last.ordinary,last.gains))/10000);
+    const iraBalance=(row.startIRA1||0)+(row.startIRA2||0)+(row.startPre2020Inh1||0)+(row.startPre2020Inh2||0)+(row.startPost2020Inh||0);
+    const gross=(row.startCashBal||0)+(row.startSec||0)+iraBalance+(row.startRoth1||0)+(row.startRoth2||0)+(row.startHSA||0);
+    const gainRaw=resolveOverrideNonBlank(state.ovStkGainPct,row.yr,'rate');
+    const gainPct=clamp(gainRaw!=null?parseF(gainRaw)/100:(state.stkGainPct||0));
+    const iraReserve=Math.max(0,iraBalance)*iraRate;
+    const gainsReserve=Math.max(0,row.startSec||0)*gainPct*gainRate;
+    const value=gross-iraReserve-gainsReserve;
+    const source=future[0].row.yr===last.row.yr?String(last.row.yr):future[0].row.yr+'–'+last.row.yr;
+    estimates.set(row.yr,{value,gross,iraRate,gainRate,gainPct,iraReserve,gainsReserve,source,
+      iraMethod:iraAmount>0.5?'planned withdrawals':'$10,000 sample withdrawal',
+      gainMethod:gainsAmount>0.5?'planned gains':'$10,000 sample gain'});
+  }
+  return estimates;
+}
+function nwEstimateTitle(estimate){
+  if(!estimate)return '';
+  const e=estimate,pct=v=>(v*100).toFixed(1)+'%';
+  return `Estimated future income taxes: IRA ${pct(e.iraRate)} (${e.iraMethod}); securities gains ${pct(e.gainRate)} (${e.gainMethod}), applied to ${pct(e.gainPct)} assumed gain. Plan years ${e.source}.`;
+}
+function nwEstimateNote(){
+  return 'Estimated after-tax NW shows what you might keep after future income taxes. It allows for taxes on IRA withdrawals and gains in taxable investments, using estimates from your plan. Today’s dollars also account for inflation. It excludes Medicare surcharges, withdrawal penalties and estate taxes. Your saved plan stays unchanged.';
+}
+function nwEstimateAssumptions(){
+  return [
+    'Traditional and inherited IRA balances are treated as taxable when withdrawn. Growth is already included in the IRA balance.',
+    'Cash stays at full value. Qualified Roth withdrawals and HSA funds used for eligible medical expenses are treated as tax-free.',
+    'Tax rates reflect federal and modeled state taxes on future withdrawals and investment gains. The estimate favors retirement years without Roth conversions and weights each rate by the planned amounts.',
+    'If no withdrawals or gains are planned, the estimate tests a $10,000 withdrawal or gain in the final available year. Conversion income and IRA withdrawals used to pay conversion taxes are left out of these rate estimates.',
+    'The estimate assumes withdrawals over time. It uses current plan tax settings, even for locked years, without changing any saved results.'
+  ];
+}
+function renderNetWorthControls(id,presentation){
+  const root=document.getElementById(id);if(!root)return;
+  const {estimates}=presentation,mode=nwViewMode();
+  const open=root.querySelector('.nw-method')?.open;
+  const detailOpen=root.querySelector('.nw-tax-details')?.open;
+  root.innerHTML=`<div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0"><label for="${id}-select" style="font-weight:600">Net worth view</label><select id="${id}-select" onchange="setNetWorthView(this.value)" style="width:auto;min-width:190px;padding:7px 10px" aria-label="Net worth view">${[['balances','NW'],['afterTax','Estimated after-tax NW'],['all','Both']].map(([value,label])=>`<option value="${value}" ${value===mode?'selected':''}>${label}</option>`).join('')}</select><span style="font-size:12px">Includes today’s dollars</span></div>`+
+    (!estimates.size?'':`<details class="nw-method" ${open?'open':''} style="margin:0 0 12px"><summary style="cursor:pointer">How the after-tax estimate works</summary><p style="max-width:1000px;margin:10px 0;font-size:13px">${nwEstimateNote()}</p><details class="nw-tax-details" ${detailOpen?'open':''}><summary style="cursor:pointer;font-size:12px">Tax assumptions and yearly rates</summary><ul style="max-width:1000px;font-size:12px;line-height:1.5">${nwEstimateAssumptions().map(note=>`<li style="margin:6px 0">${note}</li>`).join('')}</ul><div style="max-height:220px;overflow:auto"><table style="font-size:12px;border-collapse:separate;border-spacing:12px 3px;text-align:left"><thead><tr><th>Year</th><th>IRA tax rate</th><th>Gains tax rate</th><th>Rate source</th></tr></thead><tbody>${Array.from(estimates,([year,e])=>`<tr title="${setupEsc(nwEstimateTitle(e))}"><td>${year}</td><td>${(e.iraRate*100).toFixed(1)}%</td><td>${(e.gainRate*100).toFixed(1)}%</td><td>${e.source} · ${e.iraMethod}; ${e.gainMethod}</td></tr>`).join('')}</tbody></table></div></details></details>`);
+}
+
 function hasSeparateSpendingCosts(row){
   return row.medicareFundingMode === 'separate' || (row.insurancePremiumsAdded || 0) > 0.49;
 }
@@ -9889,6 +10216,9 @@ function toggleSummary(){
 }
 
 function renderSummaryTable(){
+  const netWorthPresentation=nwBuildPresentation();
+  const netWorthEstimates=netWorthPresentation.estimates;
+  renderNetWorthControls('summary-net-worth-view',netWorthPresentation);
   const n1=p1(), n2=p2(), hp=hasP2();
   const showRothCashTransfers = proj.some(r => r.rothCashRequested1 > 0 || r.rothCashRequested2 > 0);
   const W   = (n, showZero) => {
@@ -9968,8 +10298,7 @@ function renderSummaryTable(){
       
       {f:'startHSA',      h:'HSA'},
       {f:'startAllInh',   h:'Inherited\nIRA'},
-      {f:'sowNetWorth',   h:'Net Worth',  bold:true},
-      {f:'sowNetWorthToday', h:'NW Today\n$(PV)', bold:true},
+      ...nwColumns(netWorthPresentation.columns),
     ]},
   ];
 
@@ -9988,7 +10317,7 @@ function renderSummaryTable(){
     return Math.abs(r[field]||0) > 0.49;
   });
   const alwaysSummaryCols = new Set(['medicareFunded','spendingCash','yr','age1','age2','spending','totalRequired','totalFunding','agi','incomeTax','effRate','margRate','sowNetWorth','sowNetWorthToday','rothCashPaid']);
-  groups = groups.map(g => Object.assign({}, g, {cols:g.cols.filter(c => c.showZero || alwaysSummaryCols.has(c.f) || hasSummaryColumnData(c.f))}))
+  groups = groups.map(g => Object.assign({}, g, {cols:g.cols.filter(c => c.showZero || nwBaseFields.includes(c.f) || alwaysSummaryCols.has(c.f) || hasSummaryColumnData(c.f))}))
                  .filter(g => g.cols.length);
 
   // thead: 2 rows — group labels + col headers
@@ -10041,7 +10370,10 @@ function renderSummaryTable(){
     const cashDraw      = r.cashDraw || 0;
     const fundingWages   = (r.atWages||0) + (r.ptWages||0);
     const afterTransfer = balancesAfterRothCashTransfer(r);
-    const derived = {insuranceSurrender:liSurrenderDisplay(r),
+    const estimate=netWorthEstimates.get(r.yr);
+    const derived = {...netWorthPresentation.values.get(r.yr),sowAfterTaxNetWorth:estimate?.value,
+      sowAfterTaxNetWorthToday:estimate?todayDollarValueForYear(estimate.value,r.yr):undefined,
+      insuranceSurrender:liSurrenderDisplay(r),
       spendingCash:r.spendingCash??r.spending, rmdTotal, iraTotal, inhDrawTotal, rothDrawTotal, cashDraw,
       actualTax, iraSOY, rothSOY, startAllInh, sowNetWorth, sowNetWorthToday, fundingWages,
       rothCashPaid:(r.rothCashPaid1 || 0) + (r.rothCashPaid2 || 0),
@@ -10063,18 +10395,20 @@ function renderSummaryTable(){
         const raw  = isAge && hideAgeField(r, col.f) ? null
                    : derived[col.f]!==undefined ? derived[col.f] : r[col.f];
         let val    = typeof raw==='string'?raw:col.pct ? PCT(raw) : isYr ? raw : isAge && (raw==null||raw<=0) ? '—' : W(raw, col.showZero);
+        if (col.advantage && raw>0) val='+'+val;
         if (isYr && r.resultsFrozen) val = r.yr + frozenResultsBadge(r);
         if(col.f==='irmaaTx' && r.irmaaSurvivorRelief) val = String(val) + ssa44YearMarker(r);
         if(col.ovr && r[col.ovr]) val = '✦ ' + val; // override active marker (thin space)
         let extra  = '';
         if(col.bold)  extra += 'font-weight:700;';
         if(col.green && raw>0) extra += 'color:#1a6a1a;';
+        if(col.negativeRed && raw<0) extra += 'color:#8b0000;';
         if(col.red   && raw>0) extra += 'color:#8b0000;';
         if(col.warn  && raw>0) extra += 'color:#7a5200;';
         if(col.f==='netWorth') extra += 'color:#1a4a1a;font-weight:800;';
         if(col.f==='totalTax') extra += 'color:#8b0000;';
         if(col.f==='unfunded'&&raw>0) extra += 'color:#8b0000;font-weight:700;';
-        cells += `<td style="padding:3px 9px;text-align:${isF?'center':'right'};
+        cells += `<td ${col.estimate||col.comparison?`title="${setupEsc(nwColumnTitle(col,r.yr,netWorthPresentation))}"`:""} style="padding:3px 9px;text-align:${isF?'center':'right'};
           font-size:11px;border-bottom:1px solid #e8e0d0;${w}${bdr}${pos}${extra}">${val}</td>`;
       });
     });
@@ -10087,7 +10421,9 @@ function frozenResultsBadge(row) {
   return row.resultsFrozen ? '<br><small title="Saved Year-End Closeout results">Frozen</small>' : '';
 }
 function closeoutYearLabel(row) {
-  return (row.closeoutStatus && row.closeoutStatus !== 'projected' ? '‡ ' : '') + row.yr + frozenResultsBadge(row);
+  const actuals=y3HasActuals(row.closeoutActuals),final=actuals&&row.closeoutStatus==='final';
+  const status=final?'<br><small title="Closeout completed">Completed</small>':'';
+  return (final?'‡ ':'')+row.yr+status+frozenResultsBadge(row);
 }
 function rowHasCloseoutIncomeTax(r){
   const c=(r&&r.closeoutActuals)||{};
@@ -10211,7 +10547,17 @@ function renderCashFlowPlanningSummary(acaRows, scheduledRows) {
   root.hidden = !parts.length;
 }
 
+function openCashFlowYear(year,event){
+  event?.stopPropagation();
+  if(!proj.some(row=>row.yr===Number(year)))return;
+  ST('yeardetail');
+  if(!reEl('pane-yeardetail').classList.contains('active'))return;
+  reEl('yd-sel').value=String(year);renderYD();reEl('yd-sel').focus({preventScroll:true});
+}
 function renderCF(){
+  const netWorthPresentation=nwBuildPresentation();
+  const netWorthEstimates=netWorthPresentation.estimates;
+  renderNetWorthControls('cf-net-worth-view',netWorthPresentation);
   const n1=p1(), n2=p2(), hp=hasP2();
   const W   = (n) => {
     if(n==null||isNaN(n)) return '—';
@@ -10368,8 +10714,7 @@ function renderCF(){
       {f:'startHSA',     h:'HSA'},
       {f:'startPre2020Inh', h:'Pre-2020\nInherited IRA', showZero:true},
       {f:'startPost2020Inh', h:'Post-2020\nInherited IRA', showZero:true},
-      {f:'sowNetWorth',  h:'SOY Net\nWorth', bold:true, green:true},
-      {f:'sowNetWorthToday', h:'SOY NW\nToday $', bold:true},
+      ...nwColumns(netWorthPresentation.columns,true),
     ]},
   ];
 
@@ -10462,7 +10807,8 @@ function renderCF(){
   // Pre-compute taxable income components per row (may not be on row object)
   document.getElementById('cf-body').innerHTML = proj.map((r,ri)=>{
     const even = ri%2===0;
-    const rowBg = even ? '#fffdf5' : '#f5f0e8';
+    const locked=checkInReadOnly(S,r.yr);
+    const rowBg = locked ? '#e5efe7' : even ? '#fffdf5' : '#f5f0e8';
     let cells = '';
 
     // Frozen cells
@@ -10472,12 +10818,12 @@ function renderCF(){
       const isAge = col.f==='age1'||col.f==='age2';
       let fval = isAge && hideAgeField(r, col.f) ? '—'
         : isAge && r[col.f]<=0 ? '—' : r[col.f];
-      if (col.f==='yr') fval = closeoutYearLabel(r);
+      if (col.f==='yr') fval = '<button type="button" class="cf-year-link" aria-label="Open '+r.yr+' in Year Detail'+(locked?', locked year':'')+'" onclick="openCashFlowYear('+r.yr+',event)">'+closeoutYearLabel(r)+(locked&&!r.resultsFrozen?'<small class="cf-locked-label">Locked</small>':'')+'</button>';
       cells += `<td style="position:sticky;left:${left}px;z-index:2;
         width:${col.w}px;min-width:${col.w}px;max-width:${col.w}px;
         padding:3px 4px;text-align:center;font-family:'JetBrains Mono',monospace;
         font-size:11px;font-weight:700;border-bottom:1px solid #e8e0d0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${bdr}
-        background:${even?'#2a1e08':'#1e1408'};color:var(--gold2);">${fval}</td>`;
+        background:${locked?'#23432d':even?'#2a1e08':'#1e1408'};color:${locked?'#e7f3dc':'var(--gold2)'};">${fval}</td>`;
     });
 
     // Scrollable cells — derive taxable IRA draws, dividends, stock gains, taxable SS if not on row
@@ -10497,7 +10843,10 @@ function renderCF(){
     const fundingWages = (r.atWages||0) + (r.ptWages||0); // cash received (for MANDATORY FUNDING section)
     const aca = acaRows[ri];
     const difference = aca ? Math.round(aca.difference * 100) / 100 : null;
-    const derived = {insuranceSurrender:liSurrenderDisplay(r),
+    const estimate=netWorthEstimates.get(r.yr);
+    const derived = {...netWorthPresentation.values.get(r.yr),sowAfterTaxNetWorth:estimate?.value,
+      sowAfterTaxNetWorthToday:estimate?todayDollarValueForYear(estimate.value,r.yr):undefined,
+      insuranceSurrender:liSurrenderDisplay(r),
       spendingCash:r.spendingCash??r.spending,taxableRMDs, taxableIRADraws, taxableDivs, taxableStkGain, taxableSS, actualTax, startPre2020Inh, sowNetWorth, sowNetWorthToday, totalWages, fundingWages,
       ...balancesAfterRothCashTransfer(r),
       acaHousehold:showAcaTargets ? (r.resultsFrozen ? r.frozenAcaHousehold : acaHouseholdLabel(r)) : null,
@@ -10514,6 +10863,7 @@ function renderCF(){
         const raw = derived[col.f] !== undefined ? derived[col.f] : r[col.f];
         let val = typeof raw === 'string' ? raw : (col.pct ? PCT(raw) : W(raw));
         if (col.showZero && raw === 0) val = '0';
+        if (col.advantage && raw>0) val='+'+val;
         const closeoutActuals = r.closeoutActuals || {};
         if (col.f==='agi' && closeoutActuals.agi !== null && closeoutActuals.agi !== undefined && closeoutActuals.agi !== '') val = '‡ '+val;
         if (col.f==='incomeTax' && rowHasCloseoutIncomeTax(r)) val = '‡ '+val;
@@ -10522,6 +10872,7 @@ function renderCF(){
         let color='', fw='';
         if(col.bold) fw='font-weight:700;';
         if(col.green && raw>0) color='color:#1a6a1a;';
+        if(col.negativeRed && raw<0) color='color:#8b0000;';
         if(col.red   && raw>0) color='color:#8b0000;';
         if (col.f==='acaDifference' && difference > 0) color='color:#8b0000;';
         if (col.f==='acaDifference' && difference < 0) color='color:#1a6a1a;';
@@ -10546,11 +10897,14 @@ function renderCF(){
         if(col.f==='netWorth') color='color:#1a4a1a;font-weight:800;';
         const householdStyle = col.f === 'acaHousehold'
           ? 'text-align:left;max-width:190px;white-space:normal;overflow-wrap:anywhere;' : '';
-        cells += `<td style="padding:3px 10px;text-align:right;font-family:'JetBrains Mono',monospace;
+        cells += `<td ${col.estimate||col.comparison?`title="${setupEsc(nwColumnTitle(col,r.yr,netWorthPresentation))}"`:""} style="padding:3px 10px;text-align:right;font-family:'JetBrains Mono',monospace;
           font-size:11px;border-bottom:1px solid #e8e0d0;background:${rowBg};${bdr}${color}${fw}${householdStyle}">${val}</td>`;
       });
     });
-    return `<tr>${cells}</tr>`;
+    return `<tr data-year="${r.yr}" class="${locked?'cf-locked-year':''}" tabindex="0"
+      title="${locked?'Locked year. ':''}Double-click to open ${r.yr} in Year Detail"
+      ondblclick="openCashFlowYear(${r.yr},event)"
+      onkeydown="if(event.target===this&&event.key==='Enter'){event.preventDefault();openCashFlowYear(${r.yr},event)}">${cells}</tr>`;
   }).join('');
 }
 
@@ -10872,7 +11226,7 @@ function renderYD(){
   const yr=parseInt(document.getElementById('yd-sel').value)||S.startYear;
   const r=proj.find(x=>x.yr===yr);
   if(!r)return;
-  document.getElementById('yd-badge').textContent=displayAgeText(r)+(r.resultsFrozen?' · Frozen results':'');
+  document.getElementById('yd-badge').textContent=displayAgeText(r)+(checkInLocked(S,yr)?' · Locked':'')+(r.resultsFrozen?' · Frozen results':'');
   const dr=(l,v,cls='')=>`<div class="dr ${cls}"><span class="dl">${l}</span><span class="dv">${v}</span></div>`;
   // Read only the selected year's accepted tables. Never reconstruct a frozen deduction from live settings.
   let caDetail = '';
@@ -10904,6 +11258,8 @@ function renderYD(){
   const agiResidual = projectedAgi - agiPartsTotal;
   const hasCloseoutAgi = setupHasValue(r.closeoutActuals?.agi);
   const hasCloseoutMagi = setupHasValue(r.closeoutActuals?.magi);
+  const hasCloseoutInterest = setupHasValue(r.closeoutActuals?.taxExemptInterest);
+  const magiInterest = hasCloseoutInterest ? Number(r.closeoutActuals.taxExemptInterest) : taxExemptInterest;
   const automaticInflows = r.mandatoryFunding || 0;
   const insuranceDeathCash = (r.insuranceDeathBenefit || 0) - (r.insuranceBrokerageDeathBenefit || 0);
   const insuranceSurrenderCash = (r.insuranceSurrender || 0) - (r.insuranceBrokerageSurrender || 0);
@@ -11024,7 +11380,7 @@ function renderYD(){
       ${Math.abs(agiResidual)>2?dr('Income Components Total',f$(agiPartsTotal))+dr('Difference from Projected AGI',f$(agiResidual)):''}
       ${hasCloseoutAgi?dr('Projected AGI',f$(projectedAgi)):''}
       ${dr(hasCloseoutAgi?'Adjusted Gross Income (Closeout actual)':'Adjusted Gross Income',f$(r.agi),'tot')}
-      ${taxExemptInterest>0?dr('Tax-Exempt Interest Addback',f$(taxExemptInterest)):''}
+      ${hasCloseoutInterest||taxExemptInterest>0?dr(hasCloseoutInterest?'Tax-Exempt Interest (Closeout actual)':'Tax-Exempt Interest Addback',f$(magiInterest)):''}
       ${taxExemptInterest>0||hasCloseoutMagi?dr(hasCloseoutMagi?'Medicare MAGI (Closeout actual)':'Medicare MAGI',f$(r.magi??(projectedAgi+taxExemptInterest)),'tot'):''}
       ${agiAlertLines}
       ${[1,2].filter(person => r['qcdRequested'+person] > 0).map(person => {
@@ -13207,7 +13563,11 @@ function buildReportPayload(){
   const apRows = rows.filter(r => r.yr >= reportActionStartYear && r.yr <= Math.min(S.endYear, reportActionStartYear + 2));
   const reportBucketTargetYear = reportActionStartYear < S.endYear ? reportActionStartYear + 1 : reportActionStartYear;
   const bucketPlan = buildPortfolioBucketPlan(rows, S, reportBucketTargetYear);
-  return { assumptions, rows, apRows, reportActionStartYear, reportBucketTargetYear, overrides, bucketPlan };
+  const columns=nwViewSelection(),mode=nwViewMode();
+  const view=mode==='balances'?null:nwBuildPresentation(columns);
+  const netWorthPresentation=view?{mode,columns,method:view.method,rows:Object.fromEntries(view.estimates),values:Object.fromEntries(view.values)}:null;
+  return { assumptions, rows, apRows, reportActionStartYear, reportBucketTargetYear, overrides, bucketPlan,
+    ...(netWorthPresentation?{netWorthPresentation}:{}) };
 }
 
 function exportReportData(){
@@ -13892,6 +14252,11 @@ function generateReport(){
     ? [{group:'Start-of-Year Balances',label:setupEsc(A.name1)+'\nRoth',cell:(r,v)=>td(fd(v.rothAfterTransfer1,true),'r')},
        ...(has2 ? [{group:'Start-of-Year Balances',label:setupEsc(A.name2)+'\nRoth',cell:(r,v)=>td(fd(v.rothAfterTransfer2,true),'r')}] : [])]
     : [{group:'Start-of-Year Balances',label:'Roth',show:cfAny((r,v)=>v.roth_soy),cell:(r,v)=>td(fd(v.roth_soy,true),'r')}];
+  const cfNetWorthCols=nwColumns(P.netWorthPresentation?.columns||nwPresetColumns('balances')).map(c=>({
+    group:'Start-of-Year Balances',label:c.h,cell:(r,v)=>td(fd(P.netWorthPresentation
+      ?P.netWorthPresentation.values[r.yr][c.f]
+      :(c.f==='sowNetWorthToday'?v.nw_soy_today:v.nw_soy),true),c.advantage?(P.netWorthPresentation.values[r.yr][c.f]<0?'r bold red':'r bold'):(v.sf?'r bold red':'r bold'))
+  }));
   const cfCols=[
     {group:'Year',label:'Year',cell:(r,v)=>td(closeoutYearLabel(r))},
     {group:'Year',label:'Ages',cell:(r,v)=>td(age(r))},
@@ -13928,8 +14293,7 @@ function generateReport(){
     {group:'Start-of-Year Balances',label:'IRA',show:cfAny((r,v)=>v.ira_soy),cell:(r,v)=>td(fd(v.ira_soy,true),'r')},
     ...cfRothCols,
     {group:'Start-of-Year Balances',label:'HSA +\nInh IRA',show:cfAny((r,v)=>v.hsa_inh_soy),cell:(r,v)=>td(fd(v.hsa_inh_soy,true),'r')},
-    {group:'Start-of-Year Balances',label:'Net\nWorth',cell:(r,v)=>td(fd(v.nw_soy,true),v.sf?'r bold red':'r bold')},
-    {group:'Start-of-Year Balances',label:'NW Today\n$(PV)',cell:(r,v)=>td(fd(v.nw_soy_today,true),v.sf?'r bold red':'r bold')},
+    ...cfNetWorthCols,
   ];
   const cfVisibleCols=cfCols.filter(c=>c.show!==false);
   const cfGroups=[];
@@ -13972,7 +14336,7 @@ function generateReport(){
     return `<tr>
       ${td(closeoutYearLabel(r))}${td(age(r))}
       ${td((rowHasCloseoutIncomeTax(r)?'‡ ':'')+fd(r.incomeTax,true),'r')}${td(dz(r.irmaaTx),'r')}${td(dz(r.medicareBase),'r')}${td(fp(r.effRate),'r')}${td(fp(r.margRate),'r')}
-      ${cfCashCols.map(c=>c.cell(r,v)).join('')}${td(fd(v.sec_soy,true),'r')}${td(fd(v.ira_soy,true),'r')}${cfRothCols.map(c=>c.cell(r,v)).join('')}${td(fd(r.startHSA||0,true),'r')}${td(fd((r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0),true),'r')}${td(fd(v.nw_soy,true),v.sf?'r bold red':'r bold')}${td(fd(v.nw_soy_today,true),v.sf?'r bold red':'r bold')}
+      ${cfCashCols.map(c=>c.cell(r,v)).join('')}${td(fd(v.sec_soy,true),'r')}${td(fd(v.ira_soy,true),'r')}${cfRothCols.map(c=>c.cell(r,v)).join('')}${td(fd(r.startHSA||0,true),'r')}${td(fd((r.startPre2020Inh1||0)+(r.startPre2020Inh2||0)+(r.startPost2020Inh||0),true),'r')}${cfNetWorthCols.map(c=>c.cell(r,v)).join('')}
     </tr>`;
   }).join('');
 
@@ -14206,6 +14570,7 @@ function generateReport(){
 
   <div class="cashflow-section">
   <h2>Year-by-Year Cash Flow</h2>
+  ${P.netWorthPresentation?.method?`<p class="note">${P.netWorthPresentation.method}</p>`:''}
   <table class="cf-table cf-screen-only" style="--cf-font:${cfPrintFont}pt;--cf-head-font:${cfPrintHeadFont}pt"><thead>
     <tr class="cf-group">${cfGroupHeader}</tr>
     <tr class="cf-sub">${cfSubHeader}</tr>
@@ -14221,7 +14586,7 @@ function generateReport(){
     </tr></thead><tbody>${cfRequiredRows}</tbody></table>
     <h3>Tax, Medicare &amp; Start-of-Year Balances</h3>
     <table class="cf-print-table"><thead><tr>
-      ${[th('Year'),th('Ages'),thr('Total\nIncome Tax'),thr('IRMAA'),thr('Medicare\nPart B'),thr('Eff\nRate'),thr('Marg\nRate'),...cfCashCols.map(c=>thr(c.label)),thr('Sec'),thr('IRA'),...cfRothCols.map(c=>thr(c.label)),thr('HSA'),thr('Inh IRA'),thr('Net\nWorth'),thr('NW Today\n$(PV)')].join('')}
+      ${[th('Year'),th('Ages'),thr('Total\nIncome Tax'),thr('IRMAA'),thr('Medicare\nPart B'),thr('Eff\nRate'),thr('Marg\nRate'),...cfCashCols.map(c=>thr(c.label)),thr('Sec'),thr('IRA'),...cfRothCols.map(c=>thr(c.label)),thr('HSA'),thr('Inh IRA'),...cfNetWorthCols.map(c=>thr(c.label))].join('')}
     </tr></thead><tbody>${cfTaxBalanceRows}</tbody></table>
   </div>
   <p class="note cf-screen-only">‡ = value or year updated through Year-End Closeout. Total Funded should generally match Total Required. Funded Taxes may differ from Total Income Tax when tax funding is overridden. Cash Gap is the amount needed to rebuild the cash floor. Start-of-Year Balances include Cash, Securities, IRA, Roth, HSA + Inherited IRA, and Net Worth. NW Today $ (PV) discounts start-of-year net worth back to the plan start year using spending inflation. Net Worth in red = shortfall year.</p>
@@ -18272,9 +18637,9 @@ function renderSetupCloseoutView(){
   const field = (label,key,note) => {
     const actual = has(key) ? closeout[key] : '';
     const effective = has(key) ? parseF(closeout[key]) : projected[key];
-    return '<div class="setup-field"><label for="y3-'+key+'">'+setupEsc(label)+'</label><div class="note">Projected · <strong>'+f$(projected[key]||0)+'</strong></div><input id="y3-'+key+'" type="number" step="any" data-y3-field="'+key+'" value="'+setupEsc(String(actual))+'" placeholder="Blank keeps projection" '+(protectedClose?'readonly ':'')+'oninput="y3DraftChanged('+yr+')"><div class="note">Saved · <strong>'+(has(key)?f$(effective):'Projected')+'</strong>. '+setupEsc(note||'')+'</div></div>';
+    return '<div class="setup-field"><label for="y3-'+key+'">'+setupEsc(label)+'</label><div class="note">Projected · <strong>'+f$(projected[key]||0)+'</strong></div><input id="y3-'+key+'" type="number" step="any" '+(key==='taxExemptInterest'?'min="0" ':'')+'data-y3-field="'+key+'" value="'+setupEsc(String(actual))+'" placeholder="Blank keeps projection" '+(protectedClose?'readonly ':'')+'oninput="y3DraftChanged('+yr+')"><div class="note">Saved · <strong>'+(has(key)?f$(effective):'Projected')+'</strong>. '+setupEsc(note||'')+'</div></div>';
   };
-  const status = closeout.status || 'projected';
+  const status = y3SavedStatus(closeout);
   const activity = [
     field('W-2 Wages ($)','wages','Historical comparison only.'),
     field('Taxable Dividends and Interest ($)','dividends','Historical comparison only.'),
@@ -18288,9 +18653,15 @@ function renderSetupCloseoutView(){
   const projectedIraTotal = projected.regularIraDistributions + projected.pre2020InheritedDistributions + projected.post2020InheritedDistributions;
   const effectiveIraTotal = effectiveValue('regularIraDistributions') + effectiveValue('pre2020InheritedDistributions') + effectiveValue('post2020InheritedDistributions');
   const iraTotalHtml = '<div class="setup-check done" style="margin:10px 0 16px"><div class="setup-check-title">Total Taxable IRA Distributions</div><div class="setup-check-body">Projected total: <strong>'+f$(projectedIraTotal)+'</strong> · Used here: <strong>'+f$(effectiveIraTotal)+'</strong>. This total combines the three IRA categories above and excludes Roth conversions.</div></div>';
+  const manualMagi=y3ManualMagi(closeout);
+  const initialMagi=!y3Blank(closeout.magi)?'Saved Medicare MAGI: '+magiMoney(Number(closeout.magi)):'Medicare MAGI: projected';
+  const magiControls='<div style="grid-column:1/-1"><label style="display:flex;gap:8px;align-items:center"><input id="y3-magi-manual" type="checkbox" '+(manualMagi?'checked ':'')+(protectedClose?'disabled ':'')+'onchange="y3DraftChanged('+yr+')">Enter Medicare MAGI separately</label>'+
+    '<div id="y3-manual-magi" '+(manualMagi?'':'hidden')+'>'+field('Medicare MAGI Override ($)','magi','An existing separately entered amount is preserved. Turn off Enter Medicare MAGI separately to calculate from actual AGI and tax-exempt interest.')+'</div>'+
+    '<div id="y3-auto-magi" '+(manualMagi?'hidden':'')+' style="margin-top:10px;padding:12px;border:1px solid var(--cream3);border-radius:6px"><strong id="y3-magi-preview">'+setupEsc(initialMagi)+'</strong><div id="y3-magi-preview-note" class="setup-field-note">Enter actual AGI and actual tax-exempt interest (0 if none). Medicare MAGI is calculated before you review and save.</div></div></div>';
   const totals = [
-    field('Final Adjusted Gross Income — AGI ($)','agi','Overrides the displayed historical AGI for this year.'),
-    field('Final Medicare MAGI ($)','magi','Authoritative for the model\'s IRMAA calculation two years later.'),
+    field('Actual Adjusted Gross Income — AGI ($)','agi','From your federal tax return. Used with actual tax-exempt interest to calculate Medicare MAGI.'),
+    field('Actual Tax-Exempt Interest ($)','taxExemptInterest','Enter the actual amount from your federal tax return, including 0 if none. Required with AGI for automatic Medicare MAGI.'),
+    magiControls,
     field('Actual Federal Income Tax — for Comparison Only ($)','federalIncomeTax','Optional. Enter the actual total federal income tax, including any Net Investment Income Tax (NIIT) and federal additional tax on early IRA distributions. Used only for plan-versus-actual comparison.'),
     field('Actual State Income Tax — for Comparison Only ($)','stateIncomeTax','Optional. Enter the actual state income tax separately. Used only for plan-versus-actual comparison.')
   ].join('');
@@ -18322,27 +18693,28 @@ function renderSetupCloseoutView(){
         </div>
         <div class="setup-field" style="min-width:190px">
           <label for="closeout-status">Closeout Status</label>
-          <select id="closeout-status" ${protectedClose ? 'disabled' : ''} onchange="y3DraftChanged(${yr})">
-            <option value="projected" ${status==='projected' ? 'selected' : ''}>Projected</option>
-            <option value="preliminary" ${status==='preliminary' ? 'selected' : ''}>Preliminary Actuals</option>
-            <option value="final" ${status==='final' ? 'selected' : ''}>Final Actuals</option>
-          </select>
+          <output id="closeout-status" style="display:block;padding:8px 0;font-weight:700" aria-live="polite">${status}</output>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400">
+            <input id="closeout-complete" type="checkbox" style="width:auto;margin-top:3px" ${y3Final(S,yr)?'checked ':''}${protectedClose||!y3HasActuals(closeout)?'disabled ':''}onchange="y3DraftChanged(${yr})">
+            ${y3Final(S,yr)?'Closeout completed':'Mark completed when saving'}
+          </label>
         </div>
       </div>
     </div>
+    ${status==='Projected'?'<div class="setup-field-note">No actual amounts saved. This stays Projected until you review and save your entries.</div>':''}
     ${freezeToolbar}
     ${y3History(yr)}
     ${y3Controls(yr)}
     <div class="setup-check done" style="margin:12px 0">
       <div class="setup-check-title">Medicare MAGI</div>
-      <div class="setup-check-body">The model uses ${yr} Medicare MAGI to estimate ${irmaaYear} IRMAA. Enter Final Medicare MAGI when your tax figures are ready.</div>
+      <div class="setup-check-body">The model uses ${yr} Medicare MAGI to estimate ${irmaaYear} IRMAA. Enter actual AGI and tax-exempt interest below; Medicare MAGI is their sum. Review and save when ready.</div>
     </div>
     <div class="setup-field-note">Enter verified amounts only. Blank fields continue using projections. Totals below reflect saved values until you accept your edits.</div>
     <div class="sh">Activity Comparison</div>
     <div class="setup-field-grid">${activity}</div>
     ${iraTotalHtml}
     <div class="sh">Tax-Return Totals and Comparison</div>
-    <div class="setup-field-grid">${totals}</div>
+    <div class="setup-field-grid closeout-totals">${totals}</div>
     ${taxTotalHtml}
     <div class="setup-check warn" style="margin-top:12px">
       <div class="setup-check-title">How the app uses these entries</div>
