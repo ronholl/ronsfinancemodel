@@ -911,12 +911,9 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 .strategy-popup th,.strategy-popup td{white-space:nowrap;padding:8px;text-align:right}
 #strategy-overlap:not([hidden]){background:#fff0c7;padding:12px;margin:12px 0}
 </style>
-<dialog id="strategy-leave" class="strategy-popup" aria-labelledby="strategy-question">
-<h2 id="strategy-question">Leave this unfinished strategy?</h2><p>Discarding these edits keeps your saved plan unchanged.</p>
-<footer><button class="btn btn-dark" autofocus onclick="this.closest('dialog').close()">Continue editing</button><button class="btn btn-light" id="strategy-discard">Discard changes</button></footer></dialog>
 <dialog id="strategy-details" class="strategy-popup" aria-label="Saved strategy details"><div id="strategy-detail-body"></div><footer><button class="btn btn-dark" autofocus onclick="this.closest('dialog').close()">Close</button></footer></dialog>
 <dialog id="re-dialog" aria-labelledby="re-title">
-<div class="re-wrap"><h2 id="re-title"></h2><p id="re-caption"></p><p id="p2-notes" hidden></p><p id="re-count" style="margin:12px 0;font-weight:bold"></p>
+<div class="re-wrap"><h2 id="re-title"></h2><p id="re-caption"></p><section id="strategy-review-summary" hidden></section><details id="re-details" open><summary id="re-details-toggle" hidden>View details</summary><p id="p2-notes" hidden></p><p id="re-count" style="margin:12px 0;font-weight:bold"></p>
 <details id="magi-review" hidden></details>
 <details id="funding-review" hidden></details>
 <details><summary>Compare plan values</summary><div class="re-scroll"><table><thead><tr><th>Field</th><th>Current</th><th>Proposed</th></tr></thead><tbody id="re-fields"></tbody></table></div></details>
@@ -924,7 +921,7 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <details id="re-transform"><summary>File adjustments for this version</summary><div class="re-scroll"><table><thead><tr><th>Field</th><th>File</th><th>After loading</th></tr></thead><tbody id="re-normal"></tbody></table></div></details>
 <h3 style="margin:14px 0 5px">Year-by-year preview</h3>
 <p id="p2-legend"></p>
-<div class="re-scroll"><table><thead><tr><th>Year</th><th>Net worth</th><th>Income tax</th><th>Medicare + IRMAA</th><th>IRA withdrawals</th><th>Cash</th></tr></thead><tbody id="re-annual"></tbody></table></div></div>
+<div class="re-scroll"><table><thead><tr><th>Year</th><th>Net worth</th><th>Income tax</th><th>Medicare + IRMAA</th><th>IRA withdrawals</th><th>Cash</th></tr></thead><tbody id="re-annual"></tbody></table></div></details></div>
 <footer><div role="alert" id="re-error"></div><button class="btn btn-dark" id="re-apply"></button>
 <button class="btn btn-light" onclick="if(!recovery.busy)this.closest('dialog').close()">Cancel</button>
 <button class="btn btn-light" onclick="if(!recovery.busy)this.closest('dialog').close()" id="pc-later">Later</button>
@@ -1460,10 +1457,10 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 
       <div class="ov-section-inner">
         <div class="ov-section-label">Brokerage Dividend &amp; Cash Interest Rates <span id="ovpill-incomerates"></span></div>
-        <div class="ov-intent">Override portfolio income behavior for a year range — dividend yield on brokerage/securities, dividend reinvestment percent, and interest rate on cash. Dividends remain taxable whether paid to cash or reinvested.</div>
+        <div class="ov-intent">Set income rates or combined annual dollar estimates for a year range. A dollar amount replaces the corresponding rate calculation, including in overlapping strategies; blank keeps other strategies and rates, and 0 means no income. Brokerage income includes dividends and interest before reinvestment; cash interest covers cash accounts only. Keep the two totals separate to avoid counting income twice. Existing tax treatment and total return assumptions still apply.</div>
         <div id="conf-incomerates" class="ov-conflicts" style="display:none"></div>
         <div style="overflow-x:auto"><table class="ov-tbl" id="ov-incomerates">
-          <thead><tr><th>Brokerage Dividend Rate (%)</th><th>Dividend Reinvest (%)</th><th>Cash Interest Rate (%)</th><th>Start Year</th><th>End Year</th><th>Notes</th><th></th></tr></thead>
+          <thead><tr><th>Brokerage Dividend Rate (%)</th><th>Dividend Reinvest (%)</th><th>Cash Interest Rate (%)</th><th>Annual Brokerage Income ($)</th><th>Annual Cash Interest ($)</th><th>Start Year</th><th>End Year</th><th>Notes</th><th></th></tr></thead>
           <tbody id="ovb-incomerates"></tbody>
         </table></div>
         <button class="btn btn-add btn-sm" style="margin-top:8px" onclick="addOvRow('incomerates')">+ Add Row</button>
@@ -1858,6 +1855,15 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 .re-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:9px 0;border-top:1px solid var(--cream3)}
 #re-dialog{border:1px solid var(--gold);border-radius:12px;margin:auto;background:var(--panel);width:min(940px,96vw);max-height:88vh;padding:0}
 #re-dialog::backdrop{background:#1a120875}
+#re-dialog.compact-strategy-review{width:min(720px,96vw)}
+#strategy-review-summary h3{margin:14px 0 6px}
+#strategy-review-summary .strategy-review-item{padding:12px 0;border-bottom:1px solid var(--cream3)}
+#strategy-review-summary ul{margin:6px 0 0;padding-left:20px}
+#strategy-review-summary p{margin:6px 0}
+#strategy-review-summary .strategy-review-was{color:#6a5830;font-size:12px}
+#re-dialog.compact-strategy-review #re-details{border-top:1px solid var(--cream3);margin-top:16px}
+#re-dialog.compact-strategy-review #re-details-toggle{color:#76520a}
+#strategy-review-summary .strategy-review-effect{font-size:12px;font-variant-numeric:tabular-nums}
 #re-dialog .re-wrap{padding:20px}
 #re-dialog table{width:100%;font-size:12px;border-collapse:collapse}
 #re-dialog th,#re-dialog td{padding:7px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid var(--cream3)}
@@ -3005,6 +3011,18 @@ function resolveOverrideNonBlank(table, year, valueKey) {
   }
   return result;
 }
+// Annual income amounts are optional, nonnegative dollars. Blank keeps the rate model.
+function incomeAmountOverride(table, year, key) {
+  const raw = resolveOverrideNonBlank(table, year, key);
+  if (raw == null || String(raw).trim() === '') return null;
+  const amount = Number(raw);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+function validateIncomeAmountEdit(name, key, value) {
+  if (name !== 'incomerates' || !['divAmount','intAmount'].includes(key) || value === '') return;
+  if (String(value).trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0)
+    throw new Error('Enter a zero or positive annual income amount, or leave it blank to use the rate.');
+}
 function resolveOverrideRowNonBlank(table, year, valueKey) {
   if (!table || !table.length) return null;
   let result = null;
@@ -3187,7 +3205,7 @@ function defaultState() {
     ovIRMAA:[],          // {level:''|'0'...'4', fillMode:''|'F'|'R', startYear, endYear, notes}
     ovSpending:[],       // {amount, pctChange, taxOvr, oneYear, startYear, endYear}
     ovGrowth:[],         // {rate, startYear, endYear, notes}
-    ovIncomeRates:[],    // {divRate, divReinvestPct, intRate, startYear, endYear, notes}
+    ovIncomeRates:[],    // {divRate, divReinvestPct, intRate, divAmount, intAmount, startYear, endYear, notes}
     ovDivRate:[],        // legacy {rate, startYear, endYear, notes}
     ovIntRate:[],        // legacy {rate, startYear, endYear, notes}
     ovStkGainPct:[],     // {rate, startYear, endYear, notes}
@@ -3739,6 +3757,7 @@ function magiReview(a,b,old,next){
    const p=old.get(y);
    if(r.resultsFrozen||(!a?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))&&!b?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))))continue;
    const u=val(a,p),v=val(b,r),m=next.get(y+2);
+   if([[u,v],[p?.magi,r.magi],[p?.rothConv,r.rothConv],[old.get(y+2)?.irmaaTx,m?.irmaaTx]].every(([before,after])=>before===after))continue;
    const diff=(l,h)=>magiMoney(l)+(l!==h?' → '+magiMoney(h):'');
    const rule=b.taxTables?magiAt(b,y,r.taxFiling):null;
    let room=v==null||r.magi==null?'':r.magi>v?' · Above target by '+magiMoney(r.magi-v):'';
@@ -3752,7 +3771,7 @@ function magiReview(a,b,old,next){
    lines.push('<tr><td>'+y+'</td><td class="'+(u!==v?'re-change':'')+'">'+diff(u,v)+'</td><td>'+diff(p?.magi,r.magi)+room+'</td><td>'+diff(p?.rothConv,r.rothConv)+'</td><td>'+(y+2)+' · '+(m?diff(old.get(y+2)?.irmaaTx,m.irmaaTx):'Outside plan')+'</td></tr>');
  }
  if(!lines.length)return;
- box.innerHTML='<summary>MAGI targets and Roth conversions · '+lines.length+' income years</summary><p>Current → proposed. Actual conversion room depends on income and available IRA funds. The last column shows household surcharges two years later.</p><div class="re-scroll"><table><thead><tr><th>Income year</th><th>Target</th><th>Medicare MAGI</th><th>Roth conversion</th><th>Premium year · IRMAA</th></tr></thead><tbody>'+lines.join('')+'</tbody></table></div>';
+ box.innerHTML='<summary>MAGI targets and Roth conversions · '+lines.length+' income '+(lines.length===1?'year':'years')+'</summary><p>Current → proposed. Actual conversion room depends on income and available IRA funds. The last column shows household surcharges two years later.</p><div class="re-scroll"><table><thead><tr><th>Income year</th><th>Target</th><th>Medicare MAGI</th><th>Roth conversion</th><th>Premium year · IRMAA</th></tr></thead><tbody>'+lines.join('')+'</tbody></table></div>';
  box.hidden=false;box.open=true;
 }
 
@@ -3997,9 +4016,13 @@ function calcBaseline(S, checkIn) {
     // ── Income from cash (interest) and securities (dividends/interest) ───
     // Taxable account balance buckets drive tax treatment; the global dividend/interest
     // rate estimates annual income and overall investment growth still drives total return.
-    const insuranceCashInterest = insuranceRoutingActive ? insuranceCashHeld * intRate : 0;
-    const cashInterest = cash * intRate;
-    const totalSecDivs = sec * divRate;
+    const divAmount = incomeAmountOverride(S.ovIncomeRates, yr, 'divAmount');
+    const intAmount = incomeAmountOverride(S.ovIncomeRates, yr, 'intAmount');
+    const cashInterest = intAmount != null ? intAmount : cash * intRate;
+    const insuranceCashInterest = insuranceRoutingActive
+      ? (intAmount != null ? cash > 0 ? cashInterest * Math.min(1, Math.max(0, insuranceCashHeld) / cash) : 0 : insuranceCashHeld * intRate)
+      : 0;
+    const totalSecDivs = divAmount != null ? divAmount : sec * divRate;
     const taxableSecDivs = totalSecDivs * secBalanceMix.taxable;
     const treasuryInterest = totalSecDivs * secBalanceMix.treasury;
     const caMuniInterest = totalSecDivs * secBalanceMix.caMuni;
@@ -4014,7 +4037,9 @@ function calcBaseline(S, checkIn) {
     // ── Apply growth to investment accounts ──────────────────────────────
     // growthRate = total return (price appreciation + reinvested dividends/interest).
     const priceG   = gRate - divRate;
-    const secGrowth  = sec * priceG + reinvestedSecDivs;
+    // A dollar income override changes the income/price split, preserving total return.
+    // Keep the original arithmetic for plans that have no dollar override.
+    const secGrowth  = divAmount != null ? sec * gRate - totalSecDivs + reinvestedSecDivs : sec * priceG + reinvestedSecDivs;
     const ira1Growth = ira1 * gRate;
     const ira2Growth = ira2 * gRate;
     const roth1Growth= roth1* gRate;
@@ -6544,12 +6569,12 @@ function syncPresent(remote,verified=false){
   const same=syncMatches(remote);
   if(same&&verified)reEl('gh-last-sync').textContent=new Date().toLocaleString();
   if(recovery.failed||recovery.dirty||recovery.blocked||edits){
-    p2Notice('Sync paused','Finish your edits or resolve the local save, then check again.');
+    p2Notice(recovery.failed?'Local save needs attention':'Edit in progress','Finish the current edit or local save before updating the GitHub backup.');
   }else if(same){
-    if(recovery.paused)p2Notice('Sync paused','The plans match. Resume sync will check again without uploading.','matched');
+    if(recovery.paused)p2Notice('Checking backup','The saved plans match. Checking the connection.','matched');
     else p2Notice('In sync','Your saved plan matches GitHub. Automatic sync is on.','active');
   }else if(remote?.raw){
-    p2Notice('Plans differ','Sync is paused. Upload to keep this browser’s plan or download to use GitHub’s plan. Review the differences before accepting.','different');
+    updateSyncStatus('conflict');p2Notice('GitHub has a different plan','Your local plan is safe. Choose which version to keep before syncing.','different');
   }else if(remote?.raw===null){
     p2Notice('No remote plan','Review your first upload to create this profile’s file on GitHub.','create');
   }else p2Notice('Sync paused','Check GitHub before continuing.');
@@ -6598,44 +6623,49 @@ function p2Startup(){
 }
 async function p2Check(resume=false){
   if(p4.leaving||recovery.checking||recovery.busy||!ghIsConfigured()||reEl('re-dialog').open)return;
-  if(resume&&reEl('p2-state').dataset.mode!=='matched')return;
   recovery.checking=true;
   const identity=JSON.stringify(ghGetConfig()),key=reKey();
   const current=()=>!p4.leaving&&identity===JSON.stringify(ghGetConfig())&&key===reKey();
+  let upload=null;
   try{
-    rePause(false);
-    p2Notice('Checking GitHub…','Comparing the saved plans.','checking');
-    await recovery.queue;
-    reAssert();
+    clearTimeout(_ghSaveTimer);
+    p2Notice('Checking GitHub…','Checking your cloud backup.','checking');
+    await recovery.queue;reAssert();
     if(!current())return;
-    const seq=recovery.seq,disk=recovery.disk;
-    const cfg=ghGetConfig();
-    if(cfg.originalFile){
-      const valid=await ghValidate(cfg.token,cfg.owner,cfg.repo);
-      reCheck(valid.ok,valid.error);
-    }
+    const seq=recovery.seq,disk=recovery.disk,cfg=ghGetConfig();
+    if(cfg.originalFile){const valid=await ghValidate(cfg.token,cfg.owner,cfg.repo);reCheck(valid.ok,valid.error);}
     const remote=await reRemoteRead(cfg);
     if(!current())return;
     reAssert();
-    reCheck(seq===recovery.seq&&disk===recovery.disk&&!recovery.busy&&!recovery.pending,'Plan changed during the check. Check again.');
+    reCheck(seq===recovery.seq&&disk===recovery.disk&&!recovery.busy&&!recovery.pending,'Plan changed during the check. Checking again shortly.');
     if(cfg.originalFile)reCheck(remote.raw,'Original file unavailable. Check your repository.');
     recovery.remote=remote;
-    const ready=syncMatches(remote)&&!recovery.blocked&&!recovery.dirty&&!recovery.failed&&!edits;
-    if(ready&&(resume||localStorage.getItem(key+':paused')!=='1')){
-      if(resume)localStorage.removeItem(key+':paused');
-      recovery.paused=false;
-      updateSyncStatus('saved');
-    }else rePause();
-    syncPresent(remote,true);
+    const ready=!!disk&&!recovery.blocked&&!recovery.dirty&&!recovery.failed&&!edits;
+    if(!ready){
+      syncPresent(remote,true);
+      if(disk&&!recovery.failed&&!recovery.blocked)syncRetry();
+    }else if(syncMatches(remote)){
+      await syncRemember(remote,disk,current);
+      syncResume();syncPresent(remote,true);
+    }else if(ready&&remote.raw&&(await syncKnownBase(remote)||await syncAcceptedBase(remote))){
+      reCheck(current()&&disk===recovery.disk,'Plan changed during the check. Checking again shortly.');
+      syncResume();upload=disk;
+    }else{
+      rePause();syncPresent(remote,true);
+    }
   }catch(e){if(current())p2RemoteError(e);}
-  finally{recovery.checking=false;}
+  finally{recovery.checking=false;if(upload&&current())ghScheduleSave(upload);}
 }
 function p2RemoteError(e){
-  recovery.paused=true;
   clearTimeout(_ghSaveTimer);
-  try{rePause();}catch{}
-  updateSyncStatus('error');
-  p2Notice('Sync paused',e.message+' Check again before continuing.');
+  recovery.paused=true;
+  if(e.syncConflict){
+    clearTimeout(_ghRetryTimer);rePause();updateSyncStatus('conflict');
+    syncPresent(recovery.remote);return;
+  }
+  updateSyncStatus('retrying');
+  p2Notice('Saved on this device','GitHub backup will retry automatically. '+e.message,'retrying');
+  syncRetry();
 }
 function p2Field(path){
   const names={ovIRMAA:'IRMAA targets',ovIncomeLevel:'Income targets',ovTaxFill:'Bracket fill',ovAcaIncomeTarget:'ACA targets',ovSpending:'Spending overrides',ovRothTaxFunding:'Conversion tax funding',calculationVersion:'Calculation method',wages:'Wages',regularIraDistributions:'Traditional IRA distributions',pre2020InheritedDistributions:'Pre-2020 inherited IRA',post2020InheritedDistributions:'Post-2020 inherited IRA',rothConversions:'Roth conversions',agi:'AGI',federalIncomeTax:'Federal tax',stateIncomeTax:'State tax',checkIn:'Annual Check-In',closeout:'Actuals',name1:'Primary person',name2:'Spouse or partner',filing:'Filing status',by1:'Primary birth year',by2:'Partner birth year',growthRate:'Annual growth rate',baseSpend:'Legacy annual spending',spending:'Spending',soy:'Annual check-in',irmaaTarget:'IRMAA target level',_m_by1fixed:'Birth year reviewed',_m_irmaaLevelSchemeV2:'Updated IRMAA numbering',_m_baseSpendMigrated:'Spending moved to check-in',yearEndCloseouts:'Year-end results',frozenYearResults:'Frozen results',incomeTax:'Income tax',magi:'MAGI'};
@@ -6838,6 +6868,7 @@ function reInit(){
   window.addEventListener('beforeunload',e=>{
     if(edits||recovery.pending||recovery.dirty||recovery.busy||p4.writes||_dbt){e.preventDefault();e.returnValue='';}
   });
+  window.addEventListener('online',()=>{if(ghIsConfigured())p2Check();});
   window.addEventListener('storage',e=>{
     if([null,STORAGE_KEY,GH_CONFIG_KEY].includes(e.key)){
       reEl('re-list').replaceChildren();
@@ -7128,6 +7159,7 @@ function editRun(label,callback){
 }
 function editLeave(){
  if(!edits||editingForm)return true;
+ if(edits.label==='Strategy'){strategyReset();editFinish(true);return true;}
  editReview();return false;
 }
 function editReview(){
@@ -7149,6 +7181,7 @@ function editDiscard(){
  if(edits&&!recovery.busy&&confirm('Discard these unsaved edits and keep your saved plan?'))editFinish(true);
 }
 function editResume(item){
+ if(pcStrategyDraft(item)&&item.status==='Deferred')return;
  const before=JSON.parse(item.before);
  if(!p2Equal(labScope(before),labScope(S)))return labResume(item);
  const next=editCopy(S),after=JSON.parse(item.after);
@@ -7228,7 +7261,7 @@ function editInput(el){
 }
 
 const pcReasons={
- 'plan edits':'Review your edits and their effects. Saving keeps a recovery copy and pauses connected sync.',
+ 'plan edits':'Review your edits and their effects. Saving keeps a recovery copy and updates connected GitHub backup.',
  'Lab proposal':'Review the proposed plan changes.',
  'calculation upgrade':'Use the reviewed calculation method.',
  'annual update':'Review published reference values.',
@@ -7277,8 +7310,14 @@ function labAnnual(lab,before,after){
  const affected=Array.from(body.rows).filter(row=>row.querySelector('.re-change')).length;
  reEl('re-count').textContent=reEl('re-fields').rows.length+' field differences · '+affected+' years with projected changes';
 }
+function pcStrategyDraft(item){return item.action==='plan edits'&&item.label==='Strategy';}
 function pcClear(){
-  reEl('re-dialog').querySelector('footer button:not([id])').onclick=()=>{if(!recovery.busy)reEl('re-dialog').close()};
+ reEl('re-dialog').classList.remove('compact-strategy-review');
+ reEl('strategy-review-summary').hidden=true;reEl('strategy-review-summary').replaceChildren();
+ reEl('re-details').open=true;reEl('re-details-toggle').hidden=true;
+ const cancel=reEl('re-dialog').querySelector('footer button:not([id])');
+ cancel.textContent='Cancel';
+ cancel.onclick=()=>{if(!recovery.busy)reEl('re-dialog').close()};
  document.querySelectorAll('#re-dialog th.lab-metric').forEach(el=>el.remove());
  reEl('calc-details').hidden=true;
  reEl('pc-later').hidden=false;
@@ -7326,7 +7365,8 @@ function pcReview({action,raw,working,data,sourceLabel,prior,guard,previous,resu
  reEl('re-caption').textContent=(release?'':label+' · ')+why+' '+(unsafe?'This would change other values or leave the plan unchanged. Acceptance is unavailable. ':
  changed?'Your plan has changed since deferral. Review this updated comparison before accepting. ':'')+'A recovery copy is saved before replacement.';
  reEl('re-count').textContent=summary;
- later.textContent='Review later';reject.hidden=false;
+ const temporaryStrategy=action==='plan edits'&&sourceLabel==='Strategy';
+ later.textContent='Review later';reject.hidden=temporaryStrategy;later.hidden=temporaryStrategy;
  if(lab){
   reCheck(p2Equal(next,JSON.parse(raw))&&keys.every(k=>labKeys[lab.source].includes(k))&&previous.length===result.length,'Cannot isolate this proposal from other changes. Review the saved plan first.');
   reEl('re-title').textContent='Review '+label;
@@ -7377,7 +7417,7 @@ function pcReview({action,raw,working,data,sourceLabel,prior,guard,previous,resu
    finally{recovery.busy=false;}
   };
  }
- later.onclick=decide('Deferred');reject.onclick=decide('Rejected');
+ later.onclick=temporaryStrategy?null:decide('Deferred');reject.onclick=temporaryStrategy?null:decide('Rejected');
  return {async commit(save){
   reCheck(!unsafe,'Review the current assumptions again.');
   await verify();
@@ -7412,19 +7452,43 @@ function pcDetails(item){
  if(item.release)annualCompare(item.release,JSON.parse(item.before),JSON.parse(item.after));
  const dialog=reEl('re-dialog');dialog.onclose=null;dialog.showModal();dialog.scrollTop=0;
 }
+// Old deferred strategy drafts are disposable. Accepted history and other proposals remain.
+async function pcForgetStrategyDrafts(items,scope){
+ if(!items.length)return;
+ const profile=p4.profile;
+ await reEnqueue(async()=>{
+  const guard=()=>reCheck(!p4.leaving&&profile===p4.profile&&scope===reScope(),'Profile changed. Reopen Plan Changes.');
+  guard();
+  for(const item of items){
+   const stored=await reStore('readonly',s=>s.get(item.id));
+   if(!stored)continue;
+   const current=await p4UnwrapRow(stored);
+   guard();
+   if(current.scope!==scope||current.hash!==item.hash)continue;
+   reCheck(await reHash(current.raw)===current.hash,'Decision verification failed.');
+   const proposal=JSON.parse(current.raw);
+   if(current.kind!=='decision'||proposal.status!=='Deferred'||!pcStrategyDraft(proposal))continue;
+   guard();
+   await reStore('readwrite',s=>s.delete(item.id));
+  }
+ });
+}
 let pcGeneration=0;
 async function pcRender(){
  const generation=++pcGeneration;
  try{
   pcRate();
   const scope=recovery.scope,rows=await reRows(scope,true);
-  const list=await Promise.all(rows.map(async row=>{
+  const entries=await Promise.all(rows.map(async row=>{
    reCheck(await reHash(row.raw)===row.hash,'Decision verification failed.');
    const item=JSON.parse(row.raw);
    reCheck(item.id===row.id&&Object.hasOwn(pcReasons,item.action),'Invalid proposal.');
    return {...item,row,hash:row.hash};
   }));
   if(generation!==pcGeneration||scope!==recovery.scope)return;
+  await pcForgetStrategyDrafts(entries.filter(item=>pcStrategyDraft(item)&&item.status==='Deferred'),scope);
+  if(generation!==pcGeneration||scope!==recovery.scope)return;
+  const list=entries.filter(item=>!pcStrategyDraft(item)||item.status!=='Deferred');
   reEl('pc-owner').textContent=p4.profile.label+' · '+scope;
   const open=reEl('pc-open'),log=reEl('pc-log');
   open.replaceChildren();log.replaceChildren();
@@ -7464,6 +7528,61 @@ async function pcRender(){
  }catch(e){reEl('pc-message').textContent='Could not load decisions. '+e.message;}
 }
 
+// Present a small strategy confirmation; retain the full comparison on demand.
+function compactStrategyReview(before,after,base,result){
+ const dialog=reEl('re-dialog'),box=reEl('strategy-review-summary');
+ dialog.classList.add('compact-strategy-review');box.hidden=false;box.replaceChildren();
+ reEl('re-details').open=false;reEl('re-details-toggle').hidden=false;
+ reEl('re-title').textContent='Save strategy?';
+ reEl('re-caption').textContent='Save it, then check the results in your plan. A recovery copy lets you undo the change.';
+ const add=(tag,text,parent=box,className='')=>{const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;parent.append(el);return el;};
+ const prior=setupCollectStrategyRows(null,before),next=setupCollectStrategyRows(null,after);
+ const raw=(plan,row)=>plan[row.tableKey]?.[row.rowIndex];
+ const remaining=prior.slice(),added=[];
+ for(const row of next){
+  const index=remaining.findIndex(old=>old.tableKey===row.tableKey&&p2Equal(raw(before,old),raw(after,row)));
+  if(index>=0)remaining.splice(index,1);else added.push(row);
+ }
+ const changes=[];
+ for(const row of added){
+  const index=remaining.findIndex(old=>old.tableKey===row.tableKey);
+  changes.push({row,old:index<0?null:remaining.splice(index,1)[0],remove:false});
+ }
+ for(const row of remaining)changes.push({row,old:row,remove:true});
+ const clean=parts=>parts.map(part=>part.replace(' (replaces rate calculation)',''));
+ for(const change of changes.slice(0,3)){
+  const {row,old,remove}=change,item=add('div','',box,'strategy-review-item');
+  const range=row.startYear===row.endYear?String(row.startYear):row.range;
+  add('strong',(remove?'Remove ':old?'Update ':'Add ')+row.label+' · '+range,item);
+  const list=add('ul','',item);
+  for(const part of clean(row.parts))add('li',part,list);
+  if(!remove&&row.tableKey==='ovIncomeRates'&&!setupHasValue(raw(after,row)?.divReinvestPct)){
+   const rate=resolveOverrideNonBlank(after.ovIncomeRates,row.startYear,'divReinvestPct');
+   const pct=rate!=null?parseF(rate):100*(after.divReinvestPct??((after.reinvestDivs||'no')==='yes'?1:0));
+   add('li','Dividend reinvestment: '+setupPercentLabel(pct)+(rate!=null?' (existing strategy)':' (plan default)'),list);
+  }
+  if(old&&!remove)add('p','Previously: '+clean(old.parts).join('; '),item,'strategy-review-was');
+  if(row.notes&&(!old||row.notes!==old.notes))add('p','Note: '+row.notes,item,'strategy-review-was');
+ }
+ if(!changes.length)add('p','Update the strategy settings shown in View details.');
+ if(changes.length>3)add('p',String(changes.length-3)+' more strategy changes are listed in View details.');
+ const oldRows=new Map(base.map(row=>[row.yr,row]));
+ const metrics=[['Dividends & interest paid to cash',r=>r.divs],['Estimated income tax',r=>r.incomeTax],['Roth conversion',r=>r.rothConv],['Spending',r=>r.householdSpending??r.spending],['IRA withdrawals',r=>(r.rmd1||0)+(r.rmd2||0)+(r.ira1Addl||0)+(r.ira2Addl||0)]];
+ const differs=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>=.005;
+ const affected=result.filter(row=>{const old=oldRows.get(row.yr);return old&&(metrics.some(([,get])=>differs(get(old),get(row)))||differs(old.netWorth,row.netWorth)||differs(old.endCash,row.endCash)||differs((old.medicareBase||0)+(old.irmaaTx||0),(row.medicareBase||0)+(row.irmaaTx||0)));});
+ if(affected.length){
+  const first=affected[0],old=oldRows.get(first.yr),effects=metrics.filter(([,get])=>differs(get(old),get(first))).slice(0,2);
+  if(effects.length){
+   add('h3',String(first.yr)+' at a glance');
+   const table=add('table','',box,'strategy-review-effect'),head=table.createTHead().insertRow();
+   for(const text of ['', 'Current','After saving'])add('th',text,head);
+   const body=table.createTBody();
+   for(const [label,get] of effects){const tr=body.insertRow();tr.insertCell().textContent=label;tr.insertCell().textContent=magiMoney(get(old));tr.insertCell().textContent=magiMoney(get(first));}
+  }
+  add('p','Later balances and taxes may also change. View details for the full comparison.');
+ }else add('p','No projected dollar amounts change.');
+}
+
 function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null,lab=null){
   reCheck(!edits||action==='plan edits','Review or discard your draft first.');
   if(action==='plan edits')editValidate(JSON.parse(raw));
@@ -7482,7 +7601,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
   reEl('re-title').textContent='Review '+action;
   reEl('re-caption').textContent=push?(remote.raw?'Your browser’s plan will replace the GitHub copy.':'Create a GitHub file from this browser’s plan.'):
     action==='GitHub load'?'The GitHub plan will replace this browser’s plan. A recovery copy will be saved first.':
-    'Current plan → proposed plan. A recovery point will be created first. This change stays local.';
+    'Current plan → proposed plan. A recovery point will be created first.'+(ghIsConfigured()?' Accepted changes update your GitHub backup automatically.':' This change stays local.');
   const current=push?(remote.raw?reValidate(remote.raw):null):original;
   const uncertain=current&&(['growthRate','spendInfl','ssCola','divRate','intRate','bracketInfl','irmaaInfl','medicareCostInfl','wageGrowth','stkGainPct','divReinvestPct'].some(k=>Math.abs(current[k])>1.5)||(!current._m_baseSpendMigrated&&current.baseSpend>0)||(!current._m_irmaaLevelSchemeV2&&(current.irmaaTarget||current.ovIRMAA?.length)));
   const previous=calcMismatch?calcMismatch.summary:current&&!uncertain?p2OriginalRows(current):[];
@@ -7523,7 +7642,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
   if(remote){
     const cfg=ghGetConfig();
     notes.unshift(cfg.owner+'/'+cfg.repo+' · '+reRemoteFile+' · '+(remote.sha?'revision '+remote.sha.slice(0,10):'new file'));
-    if(push)notes.push('Approval enables automatic sync of subsequent edits to this profile’s file.');
+    if(push)notes.push('Accepted changes sync automatically to this profile’s file.');
   }
   reEl('p2-notes').textContent=notes.filter(Boolean).join(' ');
   reEl('p2-notes').hidden=!reEl('p2-notes').textContent;
@@ -7545,7 +7664,9 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
   if(release)annualCompare(release,current,candidate);
   const decision=!held && Object.hasOwn(pcReasons,action)
     ? pcReview({action,raw,working,data,sourceLabel,prior,guard,previous,result,release,lab}) : null;
-  if(action==='plan edits')reEl('re-caption').textContent=ghIsConfigured()?'Saving creates a recovery copy and pauses sync until you review an upload.':'Saving creates a recovery copy. Cancel returns to your draft.';
+  if(action==='plan edits')reEl('re-caption').textContent=sourceLabel==='Strategy'
+    ? 'Save changes applies this strategy and keeps a recovery copy. Discard changes keeps your saved plan unchanged.'+(ghIsConfigured()?' GitHub backup updates automatically.':'')
+    : ghIsConfigured()?'Saving creates a recovery copy and updates your GitHub backup automatically.':'Saving creates a recovery copy. Cancel returns to your draft.';
   apply.onclick=async()=>{
     if(recovery.busy||action==='sync file')return;
     recovery.busy=true;apply.disabled=true;
@@ -7554,11 +7675,10 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
       await reEnqueue(async()=>{
         guard();reAssert();
         if(push){await rePush(working,remote,guard);reStatus('GitHub verified. Automatic sync resumed.');return;}
-        if(ghIsConfigured())rePause();
         if(remote){
           const latest=await reRemoteRead(ghGetConfig());
           guard();reAssert();
-          reCheck(latest.sha===remote.sha&&latest.raw===remote.raw,'GitHub changed since review. Close this preview and compare again.');
+          reCheck(syncEquivalent(latest.raw,remote.raw),'GitHub changed since review. Close this preview and compare again.');
         }
         if(raw!==data && !['reset','restore','migration'].includes(action))await rePoint(raw,'Original file before '+action);
         if(decision){approvalGuard();await decision.commit(()=>reCommit(data,action,working,approvalGuard,result));}
@@ -7568,7 +7688,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
         if(action==='plan edits')editFinish();
         if(release)ttEditYear=release.year;
         recovery.dirty=recovery.failed=recovery.blocked=false;
-        if(remote)recovery.remote=remote;
+        if(remote){recovery.remote=remote;await syncRemember(remote,data);syncResume();}
         reMarkLocal(data);
       });
       dialog.close();
@@ -7576,7 +7696,9 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
       reEl('re-warning').hidden=true;
       if(!push){
         if(held){p2Release();applyAdvancedMode();riskLoadHistoryCache();showDemoBanner(!ghIsConfigured());ST('export');}
-        if(ghIsConfigured())syncPresent(recovery.remote,!!remote);
+        if(ghIsConfigured()){
+          if(remote&&syncMatches(recovery.remote))syncPresent(recovery.remote,true);else ghScheduleSave(data);
+        }
         reSaved();
         reEl('wipe-modal')?.remove();reEl('welcome-modal')?.remove();
         loadUI();updateHeader();updateLabels();renderAll();
@@ -7587,7 +7709,10 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
         else reStatus('Local plan verified. To undo, review the previous copy below.');
       }
       await reHistory();
-    }catch(e){if(remote)p2RemoteError(e);reEl('re-error').textContent=e.message;}
+    }catch(e){
+      if(remote)p2RemoteError(e);reEl('re-error').textContent=e.message;
+      if(push&&e.syncConflict){apply.textContent='Review latest GitHub version';apply.onclick=()=>{dialog.close();ghForceSave();};}
+    }
     finally{apply.disabled=false;recovery.busy=false;}
     if(!dialog.open&&action==='import'&&sourceLabel.startsWith('GitHub · ')&&p4.profile.originalSource===sourceLabel.slice('GitHub · '.length).toLowerCase()&&!ghIsConfigured())await retryOriginalSync();
   };
@@ -7596,15 +7721,20 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
   function cancelStrategyReview(){
     if(strategyDraft&&edits===strategyDraft){strategyReset();editFinish(true);}
   }
-  if(strategyDraft)dialog.querySelector('footer button:not([id])').onclick=()=>{
-    if(recovery.busy)return;
-    cancelStrategyReview();dialog.close();
-  };
+  if(strategyDraft){
+    const cancel=dialog.querySelector('footer button:not([id])');
+    cancel.textContent='Discard changes';
+    cancel.onclick=()=>{
+      if(recovery.busy)return;
+      cancelStrategyReview();dialog.close();
+    };
+  }
   dialog.oncancel=e=>{if(recovery.busy)e.preventDefault();else cancelStrategyReview()};
   dialog.onclose=()=>{
     cancelStrategyReview();
     if(held&&recovery.blocked)reEl('p2-reason').textContent='No changes applied. Your original is preserved. You can review it again here or reopen the app later.';
   };
+  if(action==='plan edits'&&sourceLabel==='Strategy')compactStrategyReview(current||{},candidate,previous,result);
   dialog.showModal();
   dialog.scrollTop=0;
 }
@@ -7742,7 +7872,6 @@ function y3Review(y,label,edit,mode='year',message=''){
           y3Remember(accepted,y,label,base,result);
           const data=JSON.stringify(accepted);
           reValidate(data);
-          if(ghIsConfigured())rePause();
           await reCommit(data,label+' · '+y,raw,guard);
           S=accepted;proj=result;recovery.seq++;recovery.failed=recovery.dirty=false;
           applied=true;
@@ -7750,8 +7879,8 @@ function y3Review(y,label,edit,mode='year',message=''){
         });
         dlg.close();reSaved();y3Refresh(y);
         if(ghIsConfigured()){
-          syncPresent(recovery.remote);
-          reStatus('Year changes saved locally.');
+          ghScheduleSave(recovery.disk);
+          reStatus('Year changes saved. GitHub backup updates automatically.');
         }
       }catch(e){reEl('re-error').textContent=e.message;}
       finally{button.disabled=recovery.busy=false;}
@@ -8005,50 +8134,120 @@ function rePause(persist=true){
   updateSyncStatus('paused');
   if(persist)localStorage.setItem(reKey()+':paused','1');
 }
-async function rePush(raw,base,guard,automatic=false){
-  const cfg=ghGetConfig();
-  reCheck((cfg?.originalFile===true?priorFile:profileFile)===reRemoteFile,'Sync file changed. Reopen the plan.');
-  reCheck(cfg&&base,'Review the current GitHub plan before uploading.');
-  const identity=JSON.stringify(cfg);
-  const check=()=>{
-    guard();reAssert();
-    reCheck(!p4.leaving&&identity===JSON.stringify(ghGetConfig())&&(!automatic||!recovery.paused),'Sync target changed. Upload canceled.');
-  };
-  check();
-  const validation=await ghValidate(cfg.token,cfg.owner,cfg.repo);
-  reCheck(validation.ok,validation.error);
-  const current=await reRemoteRead(cfg);
-  reCheck(current.sha===base.sha&&current.raw===base.raw,'GitHub changed. Review the latest version before uploading.');
-  if(!current.raw||!(cfg.originalFile?sameEarlierPlan(current.raw,reValidate(raw)):p2Equal(reValidate(current.raw),reValidate(raw)))){
-    if(current.raw)await rePoint(current.raw,'Before GitHub upload');
-    const body={message:'Version 1.5 plan',content:btoa(unescape(encodeURIComponent(raw)))};
-    if(current.sha)body.sha=current.sha;
-    check();
-    const result=await fetch(reRemoteURL(cfg),{method:'PUT',redirect:'error',credentials:'omit',headers:{...reHeaders(cfg),'Content-Type':'application/json'},body:JSON.stringify(body)});
-    reCheck(result.ok,'GitHub write failed or the remote version changed. Review before retrying.');
-    const written=await result.json();
-    reCheck(written.content?.sha,'GitHub could not confirm this upload.');
-    const readback=await reRemoteRead(cfg);
-    reCheck(readback.sha===written.content.sha&&readback.raw===raw,'Upload could not be verified. Check GitHub before retrying.');
-    recovery.remote=readback;
-  }else recovery.remote=current;
-  check();
-  recovery.paused=false;localStorage.removeItem(reKey()+':paused');
-  updateSyncStatus('saved');
-  syncPresent(recovery.remote,true);
-  await rePrune();
+// Hash only the verified baseline; financial payloads stay in the existing protected plan storage.
+function syncCanonical(raw){
+ const sort=value=>Array.isArray(value)?value.map(sort):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,sort(value[k])])):value;
+ return JSON.stringify(sort(reValidate(raw)));
 }
-let _ghSaveTimer;
+function syncEquivalent(a,b){
+ if(a==null||b==null)return a===b;
+ return syncCanonical(a)===syncCanonical(b)||(ghGetConfig()?.originalFile===true&&sameEarlierPlan(a,reValidate(b)));
+}
+async function syncRemember(remote,localRaw,guard=()=>true){
+ if(!remote?.raw||!localRaw)return;
+ const key=reKey(),identity=JSON.stringify(ghGetConfig()),profile=p4.profile;
+ const payload=JSON.stringify({version:1,sha:remote.sha,remoteHash:await reHash(syncCanonical(remote.raw)),localHash:await reHash(syncCanonical(localRaw))});
+ const check=()=>{reAssert();reCheck(profile===p4.profile&&key===reKey()&&identity===JSON.stringify(ghGetConfig())&&guard()!==false,'Sync connection changed.');};
+ check();await p4Put(key+':sync-base',payload,check);
+}
+async function syncKnownBase(remote){
+ const saved=JSON.parse(p4Get(reKey()+':sync-base')||'null');
+ return saved?.version===1&&remote?.raw&&saved.remoteHash===await reHash(syncCanonical(remote.raw));
+}
+async function syncAcceptedBase(remote){
+ // Continue an older paused connection only when accepted local decisions prove the full chain.
+ if(!remote?.raw||!recovery.disk||p4Get(reKey()+':sync-base')!==null)return false;
+ const scope=recovery.scope,rows=await reRows(scope,true),decisions=[];
+ for(const row of rows){
+  const item=JSON.parse((await reRead(row.id)).raw);
+  if(item.status==='Accepted'&&item.before&&item.after)decisions.push(item);
+ }
+ const reachable=[remote.raw];
+ const limit=decisions.length;
+ for(let pass=0;pass<limit;pass++){
+  let progress=false;
+  for(let i=decisions.length-1;i>=0;i--){
+   const item=decisions[i];
+   if(!reachable.some(raw=>syncEquivalent(raw,item.before)))continue;
+   if(syncEquivalent(item.after,recovery.disk))return scope===recovery.scope;
+   reachable.push(item.after);decisions.splice(i,1);progress=true;
+  }
+  if(!progress)break;
+ }
+ return false;
+}
+function syncResume(){
+ clearTimeout(_ghRetryTimer);_ghRetryDelay=5000;
+ recovery.paused=false;localStorage.removeItem(reKey()+':paused');updateSyncStatus('saved');
+}
+function syncRetry(){
+ clearTimeout(_ghRetryTimer);
+ if(!ghIsConfigured()||p4.leaving)return;
+ const profile=p4.profile,key=reKey(),delay=_ghRetryDelay;
+ _ghRetryDelay=Math.min(60000,delay*2);
+ _ghRetryTimer=setTimeout(()=>{
+  if(profile!==p4.profile||key!==reKey()||p4.leaving||!ghIsConfigured())return;
+  if(recovery.busy||recovery.checking||edits||reEl('re-dialog').open){syncRetry();return;}
+  p2Check();
+ },delay);
+}
+function syncConflict(message){return Object.assign(new Error(message),{syncConflict:true});}
+async function rePush(raw,base,guard,automatic=false){
+ const cfg=ghGetConfig(),profile=p4.profile;
+ reCheck((cfg?.originalFile===true?priorFile:profileFile)===reRemoteFile,'Sync file changed. Reopen the plan.');
+ reCheck(cfg&&base,'Check the current GitHub plan before uploading.');
+ const identity=JSON.stringify(cfg);
+ const check=(latest=true)=>{
+  if(latest)guard();reAssert();
+  reCheck(!p4.leaving&&profile===p4.profile&&identity===JSON.stringify(ghGetConfig())&&(!automatic||!recovery.paused),'Sync target changed. Upload canceled.');
+ };
+ check();
+ const validation=await ghValidate(cfg.token,cfg.owner,cfg.repo);reCheck(validation.ok,validation.error);
+ const current=await reRemoteRead(cfg);check();
+ const already=syncEquivalent(current.raw,raw);
+ if(!already&&!syncEquivalent(current.raw,base.raw)){
+  recovery.remote=current;throw syncConflict('GitHub has a different plan. Choose which version to keep.');
+ }
+ let verified=current;
+ if(!already){
+  if(current.raw)await rePoint(current.raw,'Before GitHub upload');
+  const body={message:'Version 1.5 plan',content:btoa(unescape(encodeURIComponent(raw)))};
+  if(current.sha)body.sha=current.sha;
+  check();
+  const response=await fetch(reRemoteURL(cfg),{method:'PUT',redirect:'error',credentials:'omit',headers:{...reHeaders(cfg),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!response.ok&&response.status!==409)throw new Error('GitHub backup could not be saved.');
+  const written=response.ok?await response.json():null;
+  if(response.ok)reCheck(written.content?.sha,'GitHub could not confirm this backup.');
+  verified=await reRemoteRead(cfg);check(false);
+  if(!syncEquivalent(verified.raw,raw)){
+   recovery.remote=verified;throw syncConflict('GitHub changed while saving. Choose which version to keep.');
+  }
+ }
+ check(false);recovery.remote=verified;
+ await syncRemember(verified,raw);syncResume();
+ if(raw!==recovery.disk&&!recovery.dirty&&!recovery.failed)ghScheduleSave(recovery.disk);
+ else syncPresent(verified,true);
+ await rePrune();
+}
+let _ghSaveTimer,_ghRetryTimer,_ghRetryDelay=5000;
 function ghScheduleSave(raw){
-  clearTimeout(_ghSaveTimer);
-  if(p4.leaving||recovery.checking||recovery.blocked)return;
-  if(recovery.paused||!recovery.remote?.sha){syncPresent(recovery.remote);return;}
-  p2Notice('Syncing…','Saving changes to GitHub.','saving');
-  const version=recovery.seq,base=recovery.remote;
-  updateSyncStatus('saving');
-  _ghSaveTimer=setTimeout(()=>reEnqueue(()=>rePush(raw,base,()=>{
-    reCheck(version===recovery.seq&&raw===recovery.disk,'A newer edit needs review.');
-  },true)).catch(p2RemoteError),1500);
+ clearTimeout(_ghSaveTimer);
+ if(!raw||raw!==recovery.disk||recovery.failed||recovery.dirty||edits)return;
+ if(p4.leaving||recovery.blocked)return;
+ if(recovery.checking){syncRetry();return;}
+ if(recovery.paused||!recovery.remote?.sha){syncRetry();if(!recovery.busy)p2Check();return;}
+ p2Notice('Syncing…','Updating your GitHub backup.','saving');updateSyncStatus('saving');
+ const version=recovery.seq,profile=p4.profile,identity=JSON.stringify(ghGetConfig());
+ _ghSaveTimer=setTimeout(()=>reEnqueue(async()=>{
+  if(version!==recovery.seq||raw!==recovery.disk)return;
+  reCheck(profile===p4.profile&&identity===JSON.stringify(ghGetConfig()),'Sync target changed.');
+  await rePush(raw,recovery.remote,()=>{
+   if(version!==recovery.seq||raw!==recovery.disk)throw Object.assign(new Error('A newer save is waiting.'),{syncSuperseded:true});
+  },true);
+ }).catch(e=>{
+  if(e.syncSuperseded){if(!recovery.dirty&&!recovery.failed)ghScheduleSave(recovery.disk);}
+  else if(profile===p4.profile&&identity===JSON.stringify(ghGetConfig()))p2RemoteError(e);
+ }),1500);
 }
 async function retryOriginalSync(){
  if(recovery.busy||recovery.checking||edits||p4.leaving||ghIsConfigured())return;
@@ -8095,6 +8294,7 @@ async function ghConnect(){
     reEl('gh-token-input').value='';
     renderExport();updateHeader();showDemoBanner(false);
     syncPresent(remote,true);
+    if(syncMatches(remote))await p2Check();
   }catch(e){status.textContent=e.message;reFail(e);}
 }
 // Only the primary profile can opt into the shared original file.
@@ -8196,7 +8396,7 @@ async function ghDisconnect(){
 async function reRemoteReview(push){
   try{
     reCheck(!edits&&!recovery.checking&&!recovery.busy,'Please wait for the active check to finish.');
-    rePause();await recovery.queue;reAssert();
+    rePause(false);await recovery.queue;reAssert();
     p2Notice('Checking GitHub…','Preparing the comparison.','checking');
     const cfg=ghGetConfig();
     if(cfg?.originalFile){
@@ -8229,9 +8429,9 @@ async function ghValidate(token, owner, repo) {
 function updateSyncStatus(status) {
   const el = document.getElementById('sync-status');
   if (!el) return;
-  if(status==='paused'||status==='error'){
+  if(['paused','error','conflict','retrying'].includes(status)){
     const link=document.createElement('button');
-    link.type='button';link.textContent=status==='paused'?'Sync paused · Review':'Sync paused · Check GitHub';
+    link.type='button';link.textContent=status==='conflict'?'GitHub conflict · Choose version':status==='retrying'?'Saved locally · Retrying GitHub':'GitHub needs attention';
     link.style.cssText='cursor:pointer;color:#ffdb83;background:#382712;border:1px solid #bc963c;border-radius:5px;padding:4px 7px';
     link.onclick=()=>{ST('export');reEl('gh-setup-panel').scrollIntoView({block:'start'});};
     el.replaceChildren(link);return;
@@ -11369,6 +11569,8 @@ const OV_DEFS = {
     {k:'divRate',lbl:'Brokerage Dividend Rate (%)',type:'number',w:180},
     {k:'divReinvestPct',lbl:'Dividend Reinvest (%)',type:'number',w:150},
     {k:'intRate',lbl:'Cash Interest Rate (%)',type:'number',w:150},
+    {k:'divAmount',lbl:'Annual Brokerage Income ($)',type:'number',w:180,min:0,step:'0.01'},
+    {k:'intAmount',lbl:'Annual Cash Interest ($)',type:'number',w:170,min:0,step:'0.01'},
     {k:'startYear',lbl:'Start Year',type:'number',w:90},
     {k:'endYear',lbl:'End Year',type:'number',w:90},
     {k:'notes',lbl:'Notes',type:'text',w:180},
@@ -11548,6 +11750,7 @@ function normalizeOVYearRange(row, changedKey) {
 }
 function setOVDebounced(...args){return editRun('Overrides',()=>draft_setOVDebounced(...args));}
 function draft_setOVDebounced(name, idx, key, val) {
+  validateIncomeAmountEdit(name, key, val);
   // Immediately update state (no re-render yet)
   const def = OV_DEFS[name];
   if (!S[def.key][idx]) S[def.key][idx] = {};
@@ -11589,7 +11792,7 @@ function renderOV(name){
               return `<option value="${val}" ${String(rowVal??'')=== String(val)?'selected':''}>${lbl}</option>`;
             }).join('')}
           </select>`
-        :`<input type="${f.type}" value="${setupEsc(row[f.k]??'')}" style="width:${f.w||100}px"
+        :`<input type="${f.type}" value="${setupEsc(row[f.k]??'')}" style="width:${f.w||100}px"${f.min != null ? ` min="${f.min}"` : ''}${f.step ? ` step="${f.step}"` : ''}
             data-ov-name="${name}" data-ov-idx="${i}" data-ov-key="${f.k}"
             oninput="setOVDebounced('${name}',${i},'${f.k}',this.value)"
             onblur="if(!_ovTabPressed)setOV('${name}',${i},'${f.k}',this.value)"
@@ -11615,6 +11818,7 @@ function updateOVConflicts(name) {
 
 function setOV(...args){return editRun('Overrides',()=>draft_setOV(...args));}
 function draft_setOV(name,idx,key,val){
+  validateIncomeAmountEdit(name, key, val);
   const def=OV_DEFS[name];
   const fieldDef = (def.fields||[]).find(f=>f.k===key);
   const isSelectCommit = fieldDef?.type === 'select';
@@ -12984,7 +13188,7 @@ function buildReportPayload(){
   addOverride('incomeLevel', S.ovIncomeLevel,  ['magiTarget']);
   addOverride('taxFill',     S.ovTaxFill,      ['active','headroom']);
   addOverride('growth',      S.ovGrowth,       ['rate']);
-  addOverride('incomeRates', S.ovIncomeRates,  ['divRate','divReinvestPct','intRate','notes']);
+  addOverride('incomeRates', S.ovIncomeRates,  ['divRate','divReinvestPct','intRate','divAmount','intAmount','notes']);
   addOverride('stockGainPct',S.ovStkGainPct,   ['rate','notes']);
   addOverride('wageGrowth',  S.ovWageGrowth,   ['rate']);
   addOverride('ssStress',    S.ovSSStress,     ['reductionPct','person','notes']);
@@ -13938,6 +14142,8 @@ function generateReport(){
       if(row.divRate!=null&&row.divRate!=='') parts.push('Brokerage dividend '+row.divRate+'%');
       if(row.divReinvestPct!=null&&row.divReinvestPct!=='') parts.push('Dividend reinvest '+row.divReinvestPct+'%');
       if(row.intRate!=null&&row.intRate!=='') parts.push('Cash interest '+row.intRate+'%');
+      if(row.divAmount!=null&&row.divAmount!=='') parts.push('Annual brokerage income $'+money0(row.divAmount)+' (replaces rate calculation)');
+      if(row.intAmount!=null&&row.intAmount!=='') parts.push('Annual cash interest $'+money0(row.intAmount)+' (replaces rate calculation)');
       if(row.rate!=null&&row.rate!=='') {
         const rateLabel = key==='growth' ? 'Portfolio growth ' : key==='wageGrowth' ? 'Wage growth ' : key==='stockGainPct' ? 'Taxable stock gain ' : '';
         parts.push(rateLabel + row.rate+'%');
@@ -18177,7 +18383,7 @@ const STRATEGY_GROUPS = [
   ]},
   {label:'Projection Assumptions', choices:[
     ['growth','Portfolio growth rate','Change assumed investment returns for selected years.'],
-    ['income-rates','Dividend / interest rates','Change dividend yield, reinvestment, or cash interest assumptions.','money market'],
+    ['income-rates','Dividend / interest rates','Set income rates, reinvestment, or annual dollar estimates.','money market dividend interest income amount override broker estimate'],
     ['stock-gain','Stock sale gain rate','Estimate how much of a brokerage sale counts as taxable gain.','cost basis capital gains securities'],
     ['wage-growth','Wage growth change','Change how quickly work income grows for selected years.','salary wages'],
     ['ss-stress','Social Security benefit stress','Test a reduction in expected Social Security benefits.','lower benefit'],
@@ -18250,7 +18456,7 @@ function setupStrategyDescription(){
     },
     'income-rates': {
       title:'Dividend / interest rates',
-      body:'Use this when investment income assumptions change for a period, such as a higher cash interest rate, different brokerage dividend yield, or a choice to reinvest more or fewer dividends.'
+      body:'Set investment income rates or use combined annual dollar estimates from your financial institutions. Dollar amounts replace the corresponding rate calculation for the selected years. Blank amounts keep other strategies and rates in effect; enter 0 for no income. Brokerage income is before reinvestment and follows the plan’s existing taxable-account mix and tax settings. Total investment return stays at the growth assumption.'
     },
     'stock-gain': {
       title:'Stock sale gain rate',
@@ -18314,13 +18520,12 @@ function setupRefreshStrategySaveStatus() {
   const pending = setupStrategyHasEdits();
   const status = document.getElementById('setup-strategy-save-status');
   if (status) status.textContent = pending ? 'Unsaved changes' : '';
-  if (pending) window.addEventListener?.('beforeunload', setupWarnUnsavedStrategy);
-  else window.removeEventListener?.('beforeunload', setupWarnUnsavedStrategy);
+  window.removeEventListener?.('beforeunload', setupWarnUnsavedStrategy);
 }
 function setupSaveStrategyEdits() {
   if(!setupStrategyHasEdits())return true;
-  if(!confirm('Discard the unsaved strategy and leave this form? Cancel keeps editing.'))return false;
   setupStrategyInitialValues=null;
+  window.removeEventListener('beforeunload',setupWarnUnsavedStrategy);
   return true;
 }
 function setupRememberStrategyBrowse(trigger) {
@@ -18457,18 +18662,8 @@ function strategyReset(){
  window.removeEventListener('beforeunload',setupWarnUnsavedStrategy);
 }
 function strategyLeave(resume){
- if(!setupStrategyHasEdits())return true;
- const d=reEl('strategy-leave');
- if(!d.open){
-   const scope=reScope(),profile=p4.profile;
-   reEl('strategy-discard').onclick=()=>{
-     d.close();
-     if(profile!==p4.profile||scope!==reScope())return;
-     strategyReset();renderSetupGuide();resume();
-   };
-   d.showModal();
- }
- return false;
+ if(setupStrategyHasEdits()){strategyReset();renderSetupGuide();}
+ return true;
 }
 function strategyButtons(r){
  const copy=(type)=>'<button type="button" class="btn btn-light btn-sm" onclick="strategyNew(\''+type+'\',\''+r.tableKey+'\','+r.rowIndex+')">Duplicate'+(r.types.length>1?' '+setupEsc(setupStrategyLabel(type)):'')+'</button>';
@@ -19078,7 +19273,18 @@ function renderStrategyForm(){
     stratInput('year','Withdrawal Year',val('startYear',''),{min:yr,max:end,step:'1',note:'Choose the year the money leaves the Roth.'})+
     stratInput('amount','Amount to Move to Cash ($)',val('amount',''),{min:0.01,step:'0.01'});
   else if (setupStrategyType === 'tax-fill') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratSelect('active','Tax Fill',val('active','T'),[['T','Active'],['off','Off']])+stratInput('headroom','Headroom ($)',val('headroom',''),{min:0})+stratText('notes','Notes',val('notes','Tax bracket fill'));
-  else if (setupStrategyType === 'income-rates') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('div','Brokerage Dividend Rate (%)',val('divRate',''),{step:'0.01',min:0})+stratInput('reinvest','Dividend Reinvest (%)',val('divReinvestPct',''),{step:'1',min:0})+stratInput('interest','Cash Interest Rate (%)',val('intRate',''),{step:'0.01',min:0})+stratText('notes','Notes',val('notes','Income rate change'));
+  else if (setupStrategyType === 'income-rates') fields =
+    '<div style="grid-column:1/-1"><div class="setup-field-grid">'+
+    stratInput('start','Start Year',val('startYear',yr),{min:yr})+
+    stratInput('end','End Year',val('endYear',end),{min:yr,note:'Use the same start and end year for a single annual estimate.'})+
+    stratText('notes','Notes',val('notes','Income assumption change'))+'</div></div>'+
+    '<div style="grid-column:1/-1"><div class="sh">Optional annual income estimates</div><div class="setup-section-copy">Combined totals across all institutions, before reinvestment. Amounts replace rate calculations and repeat each year in this range without inflation. Leave blank to keep other strategies and rates; 0 means no income.</div><div class="setup-field-grid">'+
+    stratInput('div-amount','Annual Brokerage Income ($)',val('divAmount',''),{step:'0.01',min:0,placeholder:'Use rate calculation',note:'Dividends and interest from taxable brokerage accounts. Exclude IRA/Roth income and cash interest entered separately.'})+
+    stratInput('interest-amount','Annual Cash Interest ($)',val('intAmount',''),{step:'0.01',min:0,placeholder:'Use rate calculation',note:'Interest from cash accounts. Exclude any interest already included in Annual Brokerage Income.'})+'</div></div>'+
+    '<div style="grid-column:1/-1"><div class="sh">Rates and reinvestment</div><div class="setup-field-grid">'+
+    stratInput('div','Brokerage Dividend Rate (%)',val('divRate',''),{step:'0.01',min:0})+
+    stratInput('interest','Cash Interest Rate (%)',val('intRate',''),{step:'0.01',min:0})+
+    stratInput('reinvest','Dividend Reinvest (%)',val('divReinvestPct',''),{step:'1',min:0,max:100,note:'Applies to brokerage income, including a dollar override. Cash interest is paid to cash.'})+'</div></div>';
   else if (setupStrategyType === 'stock-gain') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('rate','Taxable Gain on Stock Sales (%)',val('rate',''),{step:'1',min:0})+stratText('notes','Notes',val('notes','Stock sale gain change'));
   else if (setupStrategyType === 'cash-floor') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('floor','Cash Floor ($)',val('floor',S.cashFloor||''),{min:0})+stratText('notes','Notes',val('notes','Cash floor change'));
   else if (setupStrategyType === 'hsa-deposit') fields = stratInput('start','Start Year',val('startYear',yr),{min:yr})+stratInput('end','End Year',val('endYear',end),{min:yr})+stratInput('amount','Annual HSA Deposit ($)',val('amount',''),{min:0})+stratText('notes','Notes',val('notes','HSA deposit'));
@@ -19233,7 +19439,7 @@ function draft_applySetupStrategy(){
     setupFixedIraStartYear = null;
   }
   else if (setupStrategyType === 'tax-fill') writeOv('ovTaxFill', {active:stratVal('active'), headroom:stratVal('headroom'), startYear:start, endYear:end, notes:notes});
-  else if (setupStrategyType === 'income-rates') writeOv('ovIncomeRates', {divRate:stratVal('div'), divReinvestPct:stratVal('reinvest'), intRate:stratVal('interest'), startYear:start, endYear:end, notes:notes});
+  else if (setupStrategyType === 'income-rates') writeOv('ovIncomeRates', {divRate:stratVal('div'), divReinvestPct:stratVal('reinvest'), intRate:stratVal('interest'), divAmount:stratVal('div-amount'), intAmount:stratVal('interest-amount'), startYear:start, endYear:end, notes:notes});
   else if (setupStrategyType === 'stock-gain') writeOv('ovStkGainPct', {rate:stratVal('rate'), startYear:start, endYear:end, notes:notes});
   else if (setupStrategyType === 'cash-floor') writeOv('ovCashFloor', {floor:stratVal('floor'), startYear:start, endYear:end, notes:notes});
   else if (setupStrategyType === 'hsa-deposit') writeOv('ovHSADeposit', {amount:stratVal('amount'), startYear:start, endYear:end, notes:notes});
@@ -19309,13 +19515,13 @@ function setupAddStrategyRow(rows, label, row, parts, types, meta){
     editType:m.editType || ((types || [])[0] || '')
   });
 }
-function setupCollectStrategyRows(filterType){
+function setupCollectStrategyRows(filterType,plan=S){
   const rows = [];
   const add = (label, row, parts, types, meta) => {
     const typeList = types || [];
     if (!filterType || typeList.includes(filterType)) setupAddStrategyRow(rows, label, row, parts, typeList, meta);
   };
-  (S.ovSpending || []).forEach((row, idx) => {
+  (plan.ovSpending || []).forEach((row, idx) => {
     const hasSpend = setupHasValue(row.amount) || setupHasValue(row.pctChange);
     const hasTax = setupHasValue(row.taxOvr);
     const parts = [];
@@ -19330,10 +19536,10 @@ function setupCollectStrategyRows(filterType){
     const label = hasSpend && hasTax ? 'Spending / Tax Funding' : setupStrategyLabel(typeList[0]);
     add(label, row, parts, typeList, {tableKey:'ovSpending', rowIndex:idx, editType:typeList[0]});
   });
-  (S.ovMedicareFunding || []).forEach((row,idx)=>{
+  (plan.ovMedicareFunding || []).forEach((row,idx)=>{
     add('Medicare in Spending',row,['Included in spending: '+(row.mode==='separate'?'No - fund separately':'Yes - already included')],['medicare-funding'],{tableKey:'ovMedicareFunding',rowIndex:idx,editType:'medicare-funding'});
   });
-  (S.ovDeductions || []).forEach((row, idx) => {
+  (plan.ovDeductions || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Federal itemized deductions', setupMoneyLabel(row.fedItemized));
     setupPushPart(parts, 'CA itemized deductions', setupMoneyLabel(row.caItemized));
@@ -19341,15 +19547,15 @@ function setupCollectStrategyRows(filterType){
     setupPushPart(parts, 'Eligible cash charity', setupMoneyLabel(row.charityCash));
     add('Tax Deductions', row, parts, ['deductions'], {tableKey:'ovDeductions', rowIndex:idx, editType:'deductions'});
   });
-  (S.ovQcd || []).forEach((row, idx) => {
+  (plan.ovQcd || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, p1()+' annual IRA gift', setupMoneyLabel(row.amount1));
     if (hasP2()) setupPushPart(parts, p2()+' annual IRA gift', setupMoneyLabel(row.amount2));
     add('Qualified Charitable Distribution', row, parts, ['qcd'], {tableKey:'ovQcd', rowIndex:idx, editType:'qcd'});
   });
-  (S.ovIRMAA || []).forEach((row, idx) => {
+  (plan.ovIRMAA || []).forEach((row, idx) => {
     const parts = [];
-    setupPushPart(parts,'IRMAA cap',getIRMAALevelOptions(row,magiFiling(S,+row.startYear||S.startYear)).find(o=>o[0]===String(row.level??''))?.[1]||setupIrmTargetLabel(row.level));
+    setupPushPart(parts,'IRMAA cap',getIRMAALevelOptions(row,magiFiling(plan,+row.startYear||plan.startYear)).find(o=>o[0]===String(row.level??''))?.[1]||setupIrmTargetLabel(row.level));
     if (setupHasValue(row.level) || setupHasValue(row.maxBracket) || setupHasValue(row.fillMode)) {
       setupPushPart(parts, 'Fill mode', setupFillModeLabel(row.fillMode) || 'No extra fill');
     }
@@ -19358,12 +19564,12 @@ function setupCollectStrategyRows(filterType){
     setupPushPart(parts, 'Bracket cushion', setupMoneyLabel(row.bracketHeadroom));
     add('Roth Conversion Target', row, parts, ['income-level'], {tableKey:'ovIRMAA', rowIndex:idx, editType:'income-level'});
   });
-  (S.ovIncomeLevel || []).forEach((row, idx) => {
+  (plan.ovIncomeLevel || []).forEach((row, idx) => {
     const parts = [];
     if(row.magiRule)parts.push(magiLabel(row));else setupPushPart(parts, 'MAGI target', setupMoneyLabel(row.magiTarget));
     add(setupStrategyLabel('income-level'), row, parts, ['income-level'], {tableKey:'ovIncomeLevel', rowIndex:idx, editType:'income-level'});
   });
-  (S.ovAcaIncomeTarget || []).forEach((row, idx) => {
+  (plan.ovAcaIncomeTarget || []).forEach((row, idx) => {
     const parts = [row.percent + '% of the federal poverty level', ACA_INCOME_TARGET_REGIONS[row.region],
       ACA_TARGET_FUNDING_LABELS[row.limitFunding === false ? 'compare' : 'limit']];
     if (row.rothFill) parts.push('Fills remaining ACA room with Roth conversions');
@@ -19371,87 +19577,89 @@ function setupCollectStrategyRows(filterType){
     if (row.additionalMagi) parts.push(f$(row.additionalMagi) + ' additional ACA income per year');
     add('ACA Income Target', row, parts, ['aca-income-target'], {tableKey:'ovAcaIncomeTarget', rowIndex:idx, editType:'aca-income-target'});
   });
-  (S.ovFixedIraWithdrawals || []).forEach((row, idx) => {
+  (plan.ovFixedIraWithdrawals || []).forEach((row, idx) => {
     const parts = [row.sepp ? '72(t) SEPP' : 'Regular scheduled withdrawal',
       row.owner === '2' ? p2() : p1(), (row.sepp ? formatFixedIraSeppAmount(row.amount) : f$(row.amount)) + ' gross per year'];
     if (fixedIraReservesOwner(row)) parts.push('Owner’s IRA reserved for scheduled payments');
-    if (row.sepp) parts.push(fixedIraSeppTimingMessage(fixedIraSeppTiming(row,S),row.endYear));
-    else if (!row.reserveIra && fixedIraMayStartBefore59Half(row.owner,row.startYear,S)) {
+    if (row.sepp) parts.push(fixedIraSeppTimingMessage(fixedIraSeppTiming(row,plan),row.endYear));
+    else if (!row.reserveIra && fixedIraMayStartBefore59Half(row.owner,row.startYear,plan)) {
       parts.push(row.earlyDrawConfirmed ? 'Extra early draws confirmed with 10% additional federal tax'
         : 'Extra early draws paused until confirmed');
     }
     add('Fixed Annual IRA Withdrawal', row, parts, ['fixed-ira-withdrawal'], {tableKey:'ovFixedIraWithdrawals', rowIndex:idx, editType:'fixed-ira-withdrawal'});
   });
-  (S.ovRothCashTransfers || []).forEach((row, idx) => {
+  (plan.ovRothCashTransfers || []).forEach((row, idx) => {
     const parts = [(row.owner === '2' ? p2() : p1())+' Roth', f$(row.amount)+' to cash'];
     add('Roth Withdrawal to Cash', row, parts, ['roth-withdrawal-to-cash'], {tableKey:'ovRothCashTransfers', rowIndex:idx, editType:'roth-withdrawal-to-cash'});
   });
-  (S.ovTaxFill || []).forEach((row, idx) => {
+  (plan.ovTaxFill || []).forEach((row, idx) => {
     const parts = [];
     if (row.active === 'T') parts.push('Tax bracket fill active');
     setupPushPart(parts, 'Headroom', setupMoneyLabel(row.headroom));
     add('Tax Bracket Fill', row, parts, ['tax-fill'], {tableKey:'ovTaxFill', rowIndex:idx, editType:'tax-fill'});
   });
-  (S.ovRothSource || []).forEach((row, idx) => {
+  (plan.ovRothSource || []).forEach((row, idx) => {
     const source = normalizeRothConvSource(row.source);
     const parts = ['Source: ' + rothConvSourceLabel(source, row.p1Pct)];
     if (source === 'SPLIT') setupPushPart(parts, p1() + ' split', setupPercentLabel(row.p1Pct));
     add('Roth Conversion Source', row, parts, ['roth-source'], {tableKey:'ovRothSource', rowIndex:idx, editType:'roth-source'});
   });
-  (S.ovRothTaxFunding || []).forEach((row, idx) => {
+  (plan.ovRothTaxFunding || []).forEach((row, idx) => {
     const parts = ['Method: ' + rothTaxFundingLabel(row.method)];
     add('Roth Conversion Tax Funding', row, parts, ['roth-tax-funding'], {tableKey:'ovRothTaxFunding', rowIndex:idx, editType:'roth-tax-funding'});
   });
-  (S.ovGrowth || []).forEach((row, idx) => {
+  (plan.ovGrowth || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Portfolio growth', setupPercentLabel(row.rate));
     add('Portfolio Growth Rate', row, parts, ['growth'], {tableKey:'ovGrowth', rowIndex:idx, editType:'growth'});
   });
-  (S.ovIncomeRates || []).forEach((row, idx) => {
+  (plan.ovIncomeRates || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Brokerage dividend rate', setupPercentLabel(row.divRate));
     setupPushPart(parts, 'Dividend reinvest', setupPercentLabel(row.divReinvestPct));
     setupPushPart(parts, 'Cash interest rate', setupPercentLabel(row.intRate));
+    setupPushPart(parts, 'Annual brokerage income (replaces rate calculation)', setupMoneyLabel(row.divAmount));
+    setupPushPart(parts, 'Annual cash interest (replaces rate calculation)', setupMoneyLabel(row.intAmount));
     add('Dividend / Interest Rates', row, parts, ['income-rates'], {tableKey:'ovIncomeRates', rowIndex:idx, editType:'income-rates'});
   });
-  (S.ovStkGainPct || []).forEach((row, idx) => {
+  (plan.ovStkGainPct || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Taxable gain on stock sales', setupPercentLabel(row.rate));
     add('Stock Sale Gain', row, parts, ['stock-gain'], {tableKey:'ovStkGainPct', rowIndex:idx, editType:'stock-gain'});
   });
-  (S.ovWageGrowth || []).forEach((row, idx) => {
+  (plan.ovWageGrowth || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Wage growth', setupPercentLabel(row.rate));
     add('Wage Growth', row, parts, ['wage-growth'], {tableKey:'ovWageGrowth', rowIndex:idx, editType:'wage-growth'});
   });
-  (S.ovSSStress || []).forEach((row, idx) => {
+  (plan.ovSSStress || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Benefit reduction', setupPercentLabel(row.reductionPct));
     setupPushPart(parts, 'Applies to', ssStressPersonLabel(row.person));
     add('Social Security Benefit Stress', row, parts, ['ss-stress'], {tableKey:'ovSSStress', rowIndex:idx, editType:'ss-stress'});
   });
-  (S.ovInflation || []).forEach((row, idx) => {
+  (plan.ovInflation || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Tax bracket inflation', setupPercentLabel(row.bracketInfl));
     setupPushPart(parts, 'IRMAA threshold inflation', setupPercentLabel(row.irmaaInfl));
     setupPushPart(parts, 'Medicare cost inflation', setupPercentLabel(row.medicareCostInfl));
     add('Inflation Assumptions', row, parts, ['inflation'], {tableKey:'ovInflation', rowIndex:idx, editType:'inflation'});
   });
-  (S.ovFundingOrder || []).forEach((row, idx) => {
+  (plan.ovFundingOrder || []).forEach((row, idx) => {
     const ord = normalizeFundingOrder(row.draw1, row.draw2, row.draw3);
     add('Funding Order', row, ['Draw order: ' + formatFundingOrder(ord)], ['funding'], {tableKey:'ovFundingOrder', rowIndex:idx, editType:'funding'});
   });
-  (S.ovCashFloor || []).forEach((row, idx) => {
+  (plan.ovCashFloor || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Cash floor', setupMoneyLabel(row.floor));
     add('Cash Floor', row, parts, ['cash-floor'], {tableKey:'ovCashFloor', rowIndex:idx, editType:'cash-floor'});
   });
-  (S.ovHSADeposit || []).forEach((row, idx) => {
+  (plan.ovHSADeposit || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'Annual HSA deposit', setupMoneyLabel(row.amount));
     add('HSA Deposit', row, parts, ['hsa-deposit'], {tableKey:'ovHSADeposit', rowIndex:idx, editType:'hsa-deposit'});
   });
-  (S.ovStateTax || []).forEach((row, idx) => {
+  (plan.ovStateTax || []).forEach((row, idx) => {
     const parts = [];
     setupPushPart(parts, 'State tax setting', setupStateTaxLabel(row.state));
     add('State Tax', row, parts, ['state-move'], {tableKey:'ovStateTax', rowIndex:idx, editType:'state-move'});
@@ -19880,11 +20088,12 @@ async function p4Switch(manage=false){
   if(!editLeave())return;
   if(p4.leaving)return;
   if(recovery.busy||reEl('re-dialog').open){reStatus('Finish the current review before switching.',true);return;}
-  if(y3Unsaved()||setupAnnualHasEdits()||setupStrategyHasEdits()){
+  if(y3Unsaved()||setupAnnualHasEdits()){
     if(!confirm('Discard the unsaved draft and leave this profile? Select Cancel to keep editing.'))return;
     window.removeEventListener('beforeunload',setupAnnualBeforeUnload);
     window.removeEventListener('beforeunload',setupWarnUnsavedStrategy);
   }
+  strategyReset();
   p4.leaving=true;
   clearTimeout(_ghSaveTimer);
   const control=p4El('p4-switch');
