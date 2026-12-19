@@ -901,7 +901,7 @@ body.editing-plan input,body.editing-plan select{scroll-margin-bottom:150px}
 body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style){display:none!important}
 #re-dialog th:first-child{white-space:nowrap}#p2-notes{background:#fcf0cf;border-left:3px solid var(--gold);padding:10px;margin:10px 0}
 </style>
-<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.19b</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
+<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.19c</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
 <p>Your saved data is still here. Try again, or download a copy to keep it safe.</p>
 <button class="btn btn-dark" type="button" onclick="location.reload()">Try again</button><button class="btn btn-light" id="p2-original" onclick="reDownload(recovery.held)">Download saved file</button>
 <div id="p2-github-path" hidden><p></p><button class="btn btn-light" type="button" onclick="ghOpenDialog()">GitHub connection settings</button></div>
@@ -1614,7 +1614,7 @@ body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style)
     <p><strong>Actuals and closeout.</strong> Saving some actuals does not mark the year Completed. A saved total income tax can differ from the federal and state columns while those components are still projected.</p>
     <p><strong>IRA gifts (QCDs).</strong> Gifts go directly to charity. The RMD columns show the cash still payable after the gift.</p>
     <p id="cf-brokerage-note" hidden><strong>To Brokerage.</strong> Insurance deposits paid directly into brokerage. Spending drawn from brokerage appears under Securities Draw.</p>
-    <p id="cf-spending-cost-note" hidden><strong>Spending Cash Total.</strong> Spending Budget plus separately funded insurance premiums and Medicare.</p>
+    <p id="cf-spending-cost-note" hidden><strong>Spending Cash Total.</strong> Spending Budget + Medicare Funded + Insurance Funded. Insurance Funded shows only life insurance premiums paid outside the budget.</p>
     <p id="cf-roth-transfer-note" hidden><strong>Cash After Roth Transfer.</strong> Cash used to check the cash floor. Roth balances include the same transfer. Red amounts mean the available Roth balance limited the transfer.</p>
     <p id="cf-aca-note" hidden><strong>ACA columns.</strong> Household shows tax household size and the ages claimed dependents turn that year. Targets include the strategy’s cushion. ACA MAGI includes projected federal AGI, tax-exempt interest, nontaxable Social Security and any additional ACA income entered. Projected guidelines follow the plan’s spending inflation.</p>
   </details>
@@ -10172,7 +10172,7 @@ function updateHeader(){
     const storage=ghCfg&&ghCfg.owner&&ghCfg.repo
       ? `GITHUB CONNECTION · ${ghCfg.owner}/${ghCfg.repo}`
       : 'DATA STORED LOCALLY IN YOUR BROWSER';
-    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.19b`;
+    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.19c`;
   }
 }
 function updateLabels(){
@@ -10695,6 +10695,9 @@ function renderNetWorthControls(id,presentation){
     (!estimates.size?'':`<details class="nw-method" ${open?'open':''} style="margin:0 0 12px"><summary style="cursor:pointer">How the after-tax estimate works</summary><p style="max-width:1000px;margin:10px 0;font-size:13px">${nwEstimateNote()}</p><details class="nw-tax-details" ${detailOpen?'open':''}><summary style="cursor:pointer;font-size:12px">Tax assumptions and yearly rates</summary><ul style="max-width:1000px;font-size:12px;line-height:1.5">${nwEstimateAssumptions().map(note=>`<li style="margin:6px 0">${note}</li>`).join('')}</ul><div style="max-height:220px;overflow:auto"><table style="font-size:12px;border-collapse:separate;border-spacing:12px 3px;text-align:left"><thead><tr><th>Year</th><th>IRA tax rate</th><th>Gains tax rate</th><th>Rate source</th></tr></thead><tbody>${Array.from(estimates,([year,e])=>`<tr title="${setupEsc(nwEstimateTitle(e))}"><td>${year}</td><td>${(e.iraRate*100).toFixed(1)}%</td><td>${(e.gainRate*100).toFixed(1)}%</td><td>${e.source} · ${e.iraMethod}; ${e.gainMethod}</td></tr>`).join('')}</tbody></table></div></details></details>`);
 }
 
+function hasSeparateInsurancePremiums(row){
+  return Math.round(row.insurancePremiumsAdded||0)>0;
+}
 function hasSeparateSpendingCosts(row){
   return row.medicareFundingMode === 'separate' || (row.insurancePremiumsAdded || 0) > 0.49;
 }
@@ -10805,6 +10808,7 @@ function renderSummaryTable(){
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Spending\nBudget'},
       ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'}]:[]),
+      ...(proj.some(hasSeparateInsurancePremiums)?[{f:'insurancePremiumsAdded',h:'Insurance\nFunded',title:'Life insurance premiums paid outside the Spending Budget. Premiums already included in the budget are not added here.'}]:[]),
       ...(proj.some(hasSeparateSpendingCosts)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
       {f:'actualTax',     h:'Funded Tax',   warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',    warn:true},
@@ -10897,7 +10901,7 @@ function renderSummaryTable(){
       const pos  = isF
         ? `position:sticky;left:${left}px;top:0;z-index:8;`
         : 'position:sticky;top:0;z-index:5;';
-      r2 += `<th style="background:${isF?g.bg:'#1e1810'};color:${g.tc};
+      r2 += `<th${col.title?' title="'+setupEsc(col.title)+'"':''} style="background:${isF?g.bg:'#1e1810'};color:${g.tc};
         padding:4px 8px;text-align:center;font-size:9.5px;font-weight:600;
         white-space:pre;border-bottom:2px solid #444;${w}${bdr2}${pos}">${col.h}</th>`;
     });
@@ -11185,6 +11189,7 @@ function renderCF(){
     { label:'SPENDING', bg:'#2a1a2a', tc:'#c080c0', cols:[
       {f:'spending',      h:'Spending\nBudget'},
       ...(proj.some(r=>r.medicareFundingMode==='separate')?[{f:'medicareFunded',h:'Medicare\nFunded'}]:[]),
+      ...(proj.some(hasSeparateInsurancePremiums)?[{f:'insurancePremiumsAdded',h:'Insurance\nFunded',title:'Life insurance premiums paid outside the Spending Budget. Premiums already included in the budget are not added here.'}]:[]),
       ...(proj.some(hasSeparateSpendingCosts)?[{f:'spendingCash',h:'Spending Cash\nTotal'}]:[]),
       {f:'actualTax',     h:'Funded\nTax',        warn:true, ovr:'taxOvrActive'},
       {f:'cashGapNeeded', h:'Cash\nGap',         warn:true},
@@ -11345,7 +11350,7 @@ function renderCF(){
       padding:5px 8px;border-left:3px solid #444;height:28px;">${g.label}</th>`;
     g.cols.forEach((col,ci)=>{
       const bdr = ci===0 ? 'border-left:3px solid #555;' : '';
-      r2 += `<th style="position:sticky;top:28px;z-index:9;background:#1e1810;color:${g.tc};
+      r2 += `<th${col.title?' title="'+setupEsc(col.title)+'"':''} style="position:sticky;top:28px;z-index:9;background:#1e1810;color:${g.tc};
         padding:4px 8px;text-align:center;font-family:'JetBrains Mono',monospace;
         font-size:9.5px;font-weight:600;white-space:pre;border-bottom:2px solid #444;${bdr}">${col.h}</th>`;
     });
@@ -14666,7 +14671,8 @@ function generateReport(){
     if(full.medicareFundingMode==='separate'){
       funds.push(['Medicare funded separately',full.medicareFunded]);
     }
-    if ((full.insurancePremiumsAdded || 0) > 0.49) funds.push(['Spending Cash Total',full.spendingCash]);
+    if(hasSeparateInsurancePremiums(full))funds.push(['Insurance Funded',full.insurancePremiumsAdded]);
+    if(hasSeparateSpendingCosts(full))funds.push(['Spending Cash Total',full.spendingCash]);
     if(taxFunding>0 || full.taxOvrActive) funds.push([taxFundingLabel,taxFunding]);
     if(cashGap>0) funds.push(['Cash Gap (floor rebuild)',cashGap]);
     if(unfunded>0) funds.push(['⚠ Funding Gap',unfunded]);
@@ -14841,6 +14847,9 @@ function generateReport(){
     ...(rows.some(r=>r.medicareFundingMode==='separate')?[
       {group:'Required',label:'Med.\nFunded',cell:r=>td(dz(r.medicareFunded),'r')}
     ]:[]),
+    ...(rows.some(hasSeparateInsurancePremiums)?[
+      {group:'Required',label:'Insurance\nFunded',title:'Life insurance premiums paid outside the Spending Budget.',cell:r=>td(dz(r.insurancePremiumsAdded),'r')}
+    ]:[]),
     ...(rows.some(hasSeparateSpendingCosts)?[
       {group:'Required',label:'Spend. Cash\nTotal',cell:r=>td(fd(r.spendingCash??r.spending,true),'r')}
     ]:[]),
@@ -14870,7 +14879,8 @@ function generateReport(){
   const cfAddClass = (html, cls) => html.replace(/^<(td|th)([^>]*)class="([^"]*)"/, '<$1$2class="$3 '+cls+'"').replace(/^<(td|th)(?![^>]*class=)/, '<$1 class="'+cls+'"');
   const cfIsGroupStart = idx => idx > 0 && cfVisibleCols[idx].group !== cfVisibleCols[idx-1].group;
   const cfSubHeader=cfVisibleCols.map((c,idx)=>{
-    const cell = c.group==='Year' ? th(c.label) : thr(c.label);
+    let cell = c.group==='Year' ? th(c.label) : thr(c.label);
+    if(c.title)cell=cell.replace('<th','<th title="'+setupEsc(c.title)+'"');
     return cfIsGroupStart(idx) ? cfAddClass(cell, 'cf-start') : cell;
   }).join('');
   const cfColumnCount=cfVisibleCols.length;
@@ -14892,6 +14902,9 @@ function generateReport(){
     const v=cfVals(r);
     return `<tr>
       ${td(r.yr)}${td(age(r))}
+      ${rows.some(hasSeparateSpendingCosts)?td(fd(r.spending,true),'r'):''}
+      ${rows.some(r=>r.medicareFundingMode==='separate')?td(dz(r.medicareFunded),'r'):''}
+      ${rows.some(hasSeparateInsurancePremiums)?td(dz(r.insurancePremiumsAdded),'r'):''}
       ${td(fd(r.spendingCash??r.spending,true),'r')}${td(dz(v.taxFunding),'r')}${td(dzGap(v.cashGap),'r')}${td(fd(v.fundingRequired,true),'r bold')}
     </tr>`;
   }).join('');
@@ -15148,7 +15161,7 @@ function generateReport(){
     </tr></thead><tbody>${cfSourceRows}</tbody></table>
     <h3>Funding Required</h3>
     <table class="cf-print-table"><thead><tr>
-      ${[th('Year'),th('Ages'),thr('Spending'),thr('Funded\nTaxes'),thr('Cash\nGap'),thr('Total\nRequired')].join('')}
+      ${[th('Year'),th('Ages'),...(rows.some(hasSeparateSpendingCosts)?[thr('Spending\nBudget')]:[]),...(rows.some(r=>r.medicareFundingMode==='separate')?[thr('Medicare\nFunded')]:[]),...(rows.some(hasSeparateInsurancePremiums)?[thr('Insurance\nFunded')]:[]),thr(rows.some(hasSeparateSpendingCosts)?'Spending Cash\nTotal':'Spending'),thr('Funded\nTaxes'),thr('Cash\nGap'),thr('Total\nRequired')].join('')}
     </tr></thead><tbody>${cfRequiredRows}</tbody></table>
     <h3>Tax, Medicare &amp; Start-of-Year Balances</h3>
     <table class="cf-print-table"><thead><tr>
@@ -15156,7 +15169,7 @@ function generateReport(){
     </tr></thead><tbody>${cfTaxBalanceRows}</tbody></table>
   </div>
   <p class="note cf-screen-only">‡ = value or year updated through Year-End Closeout. Total Funded should generally match Total Required. Funded Taxes may differ from Total Income Tax when tax funding is overridden. Cash Gap is the amount needed to rebuild the cash floor. Start-of-Year Balances include Cash, Securities, IRA, Roth, HSA + Inherited IRA, and Net Worth. NW Today $ (PV) discounts start-of-year net worth back to the plan start year using spending inflation. Net Worth in red = shortfall year.</p>
-  ${rows.some(hasSeparateSpendingCosts) ? '<p class="note">Spending Cash Total includes the Spending Budget plus separately funded insurance premiums and Medicare.</p>' : ''}
+  ${rows.some(hasSeparateSpendingCosts) ? '<p class="note">Spending Cash Total includes the Spending Budget + Medicare Funded + Insurance Funded. Insurance Funded shows only life insurance premiums paid outside the budget.</p>' : ''}
   ${cfInsuranceCols.length ? `<p class="note">${hasDirectInsuranceDeposits
     ? 'Insurance payments sent to brokerage appear under To Brokerage. Spending can use them through Securities Draw when the funding order reaches brokerage.'
     : 'Insurance cash receipts are included in Total Funded.'} ~ marks a planning estimate. Pending payments are excluded from funding. Surrender tax is included in Total Income Tax.</p>` : ''}
