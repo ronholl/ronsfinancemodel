@@ -677,12 +677,13 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 #mt-warning:empty{display:none}
 .mt-panel summary{cursor:pointer;font-weight:700;padding:6px 0}
 .mt-line{display:grid;grid-template-columns:60px repeat(3,minmax(0,1fr)) auto;align-items:end;gap:9px;border-top:1px solid var(--cream3);padding:10px 0}
+.mt-line.mt-entered-year{grid-template-columns:60px minmax(160px,320px) auto;justify-content:start}
 .mt-scroll{overflow:auto;max-height:330px;margin:10px 0}
 .mt-scroll table{width:100%;min-width:590px;font-size:13px;border-collapse:collapse}
 .mt-scroll th,.mt-scroll td{padding:8px;text-align:left;white-space:normal}
 .mt-scroll th{position:sticky;top:0;background:var(--ink);color:var(--cream)}
 .mt-scroll td{background:var(--panel);border-bottom:1px solid var(--cream3)}
-@media(max-width:720px){.mt-line{grid-template-columns:1fr}.mt-panel .setup-field-grid{grid-template-columns:minmax(0,1fr)}.mt-panel .mt-scroll table,.mt-panel .mt-scroll tbody,.mt-panel .mt-scroll tr,.mt-panel .mt-scroll td{display:block;min-width:0;width:100%}.mt-panel .mt-scroll thead{display:none}.mt-panel .mt-scroll td:first-child:before{content:"Income → premium · "}.mt-panel .mt-scroll td:last-child:before{content:"Effective MAGI · "}.mt-line strong{grid-column:1/-1}}
+@media(max-width:720px){.mt-line,.mt-line.mt-entered-year{grid-template-columns:1fr}.mt-panel .setup-field-grid{grid-template-columns:minmax(0,1fr)}.mt-panel .mt-scroll table,.mt-panel .mt-scroll tbody,.mt-panel .mt-scroll tr,.mt-panel .mt-scroll td{display:block;min-width:0;width:100%}.mt-panel .mt-scroll thead{display:none}.mt-panel .mt-scroll td:first-child:before{content:"Income → premium · "}.mt-panel .mt-scroll td:last-child:before{content:"Effective MAGI · "}.mt-line strong{grid-column:1/-1}}
 .setup-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:11px}
 .setup-field-grid.closeout-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:640px){.setup-field-grid.closeout-totals{grid-template-columns:minmax(0,1fr)}}
@@ -728,6 +729,7 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .strategy-saved-summary{display:flex;align-items:baseline;gap:3px 10px;flex-wrap:wrap;padding-top:4px;line-height:1.45}
 .strategy-saved-summary strong{color:var(--ink);font-size:12px}
 .strategy-saved-summary span{color:var(--ink2);font-size:12px}
+.strategy-saved-summary .strategy-saved-timing{flex-basis:100%}
 .strategy-disclosure{border:1px solid var(--cream3);border-radius:5px;margin-top:8px}
 .strategy-disclosure>summary{cursor:pointer;padding:9px 12px;font-weight:700;color:var(--ink2)}
 .strategy-disclosure>.strategy-saved-group{margin:0 12px}
@@ -745,10 +747,12 @@ footer a:hover{color:#f5d87a;text-decoration:underline}
 .p2-hidden{display:none!important;}
 </style>
 <style>.life-table{border-collapse:collapse;width:100%;font-size:12px}.life-table th,.life-table td{padding:7px 9px;border-bottom:1px solid #dbe2ea;text-align:left;vertical-align:top}.life-table th{background:#edf4f6;white-space:nowrap}.life-table input{box-sizing:border-box}.life-entry-sections{display:grid;gap:12px;margin-top:12px}.life-entry-section{grid-column:1/-1;border:1px solid var(--border);border-radius:6px;padding:12px}.life-entry-section>summary{font-weight:700;cursor:pointer;color:var(--ink)}.life-entry-note{font-size:13px;line-height:1.5;color:var(--ink2);margin:8px 0 12px}.life-entry-section details>summary{cursor:pointer}.life-entry-section textarea{box-sizing:border-box;margin:6px 0}</style>
-</head><body class="p4-locked">
+</head><body class="p4-locked p4-starting">
 <style>
 @media (max-width:1250px){#hdr-title{font-size:16px}#hdr-right{gap:10px}}
 body.p4-locked>:not(#p4-home,script,style){display:none!important}
+body.p4-starting #p4-home{visibility:hidden}
+body.p4-starting::before{content:'Opening your plan…';position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;background:#fbf8ef;color:#654e23;font:16px Georgia,serif}
 body:not(.p4-locked) #p4-home{display:none}
 #p4-home{min-height:100vh;padding:clamp(24px,8vh,96px) 16px;background:linear-gradient(168deg,#231a0e 0%,#392912 36%,#f6efde 36.1%);color:#241909}
 #p4-home *{font-family:Georgia,serif;letter-spacing:normal;box-sizing:border-box}
@@ -897,7 +901,7 @@ body.editing-plan input,body.editing-plan select{scroll-margin-bottom:150px}
 body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style){display:none!important}
 #re-dialog th:first-child{white-space:nowrap}#p2-notes{background:#fcf0cf;border-left:3px solid var(--gold);padding:10px;margin:10px 0}
 </style>
-<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.18d</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
+<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.18h</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
 <p>Your saved data is still here. Try again, or download a copy to keep it safe.</p>
 <button class="btn btn-dark" type="button" onclick="location.reload()">Try again</button><button class="btn btn-light" id="p2-original" onclick="reDownload(recovery.held)">Download saved file</button>
 <div id="p2-github-path" hidden><p></p><button class="btn btn-light" type="button" onclick="ghOpenDialog()">GitHub connection settings</button></div>
@@ -927,6 +931,11 @@ body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style)
 <div class="field"><label for="gh-open-file">Plan file</label><input id="gh-open-file" required value="finance_model_data.json" autocomplete="off"><div class="note">Match the GitHub file shown in your other browser. The original plan normally uses finance_model_data.json.</div></div>
 <div class="field"><label for="gh-open-token">GitHub personal access token</label><input id="gh-open-token" type="password" required autocomplete="off"><button class="btn btn-light btn-sm" type="button" id="gh-open-show-token" aria-pressed="false" onclick="const input=document.getElementById('gh-open-token');const show=input.type==='password';input.type=show?'text':'password';this.textContent=show?'Hide token':'Show token';this.setAttribute('aria-pressed',String(show))">Show token</button><div class="note">Use a token with access to the same private repository. Connections are saved separately in each browser.</div></div>
 <p id="gh-open-status" role="status"></p><footer><button id="gh-open-submit" class="btn btn-dark" type="submit">Open plan from GitHub</button><button class="btn btn-light" type="button" onclick="if(!recovery.busy)this.closest('dialog').close()">Back</button></footer></form></dialog>
+<dialog id="strategy-leave-dialog" class="strategy-popup" aria-labelledby="strategy-leave-title" aria-describedby="strategy-leave-message">
+<h2 id="strategy-leave-title">Unsaved strategy changes</h2>
+<p id="strategy-leave-message">Review your changes before saving, or discard them to leave. Your saved plan has not changed.</p>
+<footer><button type="button" class="btn btn-dark" id="strategy-leave-review" onclick="strategyLeaveChoice('review')">Review changes</button><button type="button" class="btn btn-light" id="strategy-leave-discard" onclick="strategyLeaveChoice('discard')">Discard changes</button><button type="button" class="btn btn-light" id="strategy-leave-keep" autofocus onclick="strategyLeaveChoice('keep')">Keep editing</button></footer>
+</dialog>
 <dialog id="strategy-details" class="strategy-popup" aria-label="Saved strategy details"><div id="strategy-detail-body"></div><footer><button class="btn btn-dark" autofocus onclick="this.closest('dialog').close()">Close</button></footer></dialog>
 <dialog id="re-dialog" aria-labelledby="re-title">
 <div class="re-wrap"><h2 id="re-title"></h2><p id="re-caption"></p><section id="locked-year-review" hidden></section><section id="strategy-review-summary" hidden></section><details id="re-details" open><summary id="re-details-toggle" hidden>View details</summary><p id="p2-notes" hidden></p><p id="re-count" style="margin:12px 0;font-weight:bold"></p>
@@ -3692,16 +3701,16 @@ function restoreFrozenInheritedLots(current, saved) {
 }
 
 // Opt-in MAGI rules use only accepted plan tables, never the release feed.
-const magiMethods={official:'Latest published IRMAA limits',projected:'Projected Medicare-year IRMAA limits',current:'Income-year IRMAA limits',manual:'Fixed income target (MAGI)'};
+const magiMethods={official:'Latest published IRMAA limits',projected:'Projected Medicare-year IRMAA limits',current:'Income-year IRMAA limits',manual:'Entered income target (MAGI)'};
 function magiMethodOptions(incomeKey='current'){
  return [['official',magiMethods.official],['projected',magiMethods.projected],[incomeKey,magiMethods.current],['manual',magiMethods.manual]];
 }
 function magiMethodHelp(method,y){
  y=+y||+S.startYear;
- return ({official:'Uses the latest official IRMAA table already accepted in your plan, without adding inflation. A newer table applies only after you accept it.',projected:'Uses the Medicare premium year’s limits: '+y+' income affects '+(y+2)+' Medicare. Unknown future limits follow your plan’s IRMAA inflation assumption.',current:'Uses each income year’s limits: '+y+' limits for '+y+' income, even though the Medicare bill comes in '+(y+2)+'.',manual:'Uses the same annual Medicare MAGI amount throughout the selected years. It includes tax-exempt interest and does not increase with inflation.'})[method==='cap'?'current':method]||'';
+ return ({official:'Uses the accepted published table as the base, then applies IRMAA threshold inflation through each income year. Growth starts from the table year, even if this range starts later.',projected:'Uses the Medicare premium year’s limits: '+y+' income affects '+(y+2)+' Medicare. Unknown future limits follow your plan’s IRMAA inflation assumption.',current:'Uses each income year’s limits: '+y+' limits for '+y+' income, even though the Medicare bill comes in '+(y+2)+'.',manual:'Enter an amount and its base year. IRMAA threshold inflation adjusts it for each year in the range. Individual-year amounts override only that year.'})[method==='cap'?'current':method]||'';
 }
 function magiFillHelp(mode,manual=false){
- return mode==='R'?'Prefer Roth withdrawals for additional funding above the target. Required income can still exceed it.':mode==='F'?'If regular income already exceeds the target, fill toward the next IRMAA tier. A federal tax bracket limit disables this extra fill.':'Do not add conversions when regular income is already above the target.'+(manual?' A fixed amount has no next IRMAA tier.':'');
+ return mode==='R'?'Prefer Roth withdrawals for additional funding above the target. Required income can still exceed it.':mode==='F'?'If regular income already exceeds the target, fill toward the next IRMAA tier. A federal tax bracket limit disables this extra fill.':'Do not add conversions when regular income is already above the target.'+(manual?' An entered amount has no selected IRMAA tier.':'');
 }
 function magiBracketOptions(A,y,saved=''){
  const tables=getScaledTables(A,y),filing=magiFiling(A,y),bkts=getOrdinaryBrackets(filing,tables)||[];
@@ -3714,7 +3723,7 @@ function magiBracketOptions(A,y,saved=''){
 }
 function magiControlsValidate(rule,manual=false){
  if(rule.fillMode!=null&&!['','F','R'].includes(rule.fillMode))throw Error('Choose a valid Roth fill mode.');
- if(manual&&rule.fillMode==='F')throw Error('A fixed income target has no next IRMAA tier. Choose No extra fill or Use Roth above target.');
+ if(manual&&rule.fillMode==='F')throw Error('An entered income target has no next IRMAA tier. Choose No extra fill or Use Roth above target.');
  if(rule.maxBracket!=null&&rule.maxBracket!==''&&(!Number.isFinite(+rule.maxBracket)||+rule.maxBracket<=0||+rule.maxBracket>1))throw Error('Choose a valid maximum federal tax bracket.');
  if(rule.bracketHeadroom!=null&&rule.bracketHeadroom!==''&&(!Number.isFinite(+rule.bracketHeadroom)||+rule.bracketHeadroom<0||+rule.bracketHeadroom>=1e10))throw Error('Enter a nonnegative federal tax bracket buffer.');
 }
@@ -3726,6 +3735,33 @@ function magiLimitedTarget(target,controls,filing,tables,taxExemptInterest=0){
  const cap=controls?getMaxBracketCeiling(controls.maxBracket,filing,tables):null;
  return cap==null?target:Math.min(target,Math.max(0,cap-controls.bracketHeadroom+taxExemptInterest));
 }
+function magiGrowthPending(row){
+ return row?.magiRule?.method==='official'||!!row&&!row.magiRule&&row.magiTarget!=null&&row.magiTarget!==''&&+row.endYear>+row.startYear;
+}
+function magiMethodName(method){return method==='indexed'?'manual':method==='official-indexed'?'official':method;}
+function magiGrowthValue(A,rule,y){
+ let factor=1;
+ for(let k=Math.min(rule.baseYear,y)+1;k<=Math.max(rule.baseYear,y);k++){
+   const multiplier=1+getInflationAssumptionsForYear(A,k).irmaaInfl;
+   if(!Number.isFinite(multiplier)||multiplier<=0)throw Error('Check IRMAA threshold inflation in Tax Tables.');
+   factor=y>=rule.baseYear?factor*multiplier:factor/multiplier;
+ }
+ const raw=rule.amount*factor-(rule.buffer||0);
+ if(!Number.isFinite(raw)||raw<0)throw Error('Check the first-year MAGI amount and buffer.');
+ return {factor,calculated:y===rule.baseYear?raw:Math.round(raw*100)/100};
+}
+function magiInfoTables(A,info){
+ return getScaledTables(info.source==='published-indexed'?{...A,taxTables:{[info.tableYear]:A.taxTables[info.tableYear]}}:A,info.basis);
+}
+function magiIndexedInfo(A,y,rule,filing=magiFiling(A,y)){
+ const growth=magiGrowthValue(A,rule,y),annual=rule.years?.[y]||{};
+ const manual=resolveOverrideRowNonBlank((A.ovIncomeLevel||[]).filter(r=>!r.magiRule),y,'magiTarget');
+ const override=manual?parseF(manual.magiTarget)-(parseF(manual.headroom)||0):annual.target;
+ const controls=magiControls(manual||rule);
+ return {y,paid:y+2,basis:y,tableYear:rule.baseYear,baseYear:rule.baseYear,source:'indexed',status:'IRMAA inflation',tier:null,filing,
+   ceiling:rule.amount,buffer:rule.buffer||0,raw:growth.calculated,calculated:growth.calculated,factor:growth.factor,
+   target:override??growth.calculated,override,manual:!!manual,...(controls?{controls}:{})};
+}
 const magiTiers=['Standard premium · no surcharge','First surcharge','Second surcharge','Third surcharge','Fourth surcharge'];
 function magiCovers(r,y){return y>=(+r.startYear||0)&&y<=(+r.endYear||9999)}
 function magiClosed(A,y){return yearResultsFrozen(A,y)||A.yearEndCloseouts?.[y]?.status==='final'}
@@ -3734,7 +3770,15 @@ function magiValidate(r){
  if(q)magiControlsValidate(q);
  const tier=v=>Number.isInteger(v)&&v>=0&&v<5;
  const money=v=>Number.isFinite(v)&&v>=0&&v<1e10;
- if(!q||!['current','official','projected'].includes(q.method)||!tier(q.tier)||!money(q.buffer)||![0,100,1000].includes(q.round)||
+ if(q?.method==='indexed'){
+   magiControlsValidate(q,true);
+   if(!money(q.amount)||!Number.isInteger(q.baseYear)||q.baseYear<1800||q.baseYear>2300||
+      (q.buffer!=null&&!money(q.buffer))||!Number.isInteger(+r.startYear)||!Number.isInteger(+r.endYear)||+r.startYear>+r.endYear||
+      !q.years||Array.isArray(q.years)||typeof q.years!=='object')throw Error('Check the first-year target, base year and annual amounts.');
+   for(const [y,v] of Object.entries(q.years))if(!/^\d{4}$/.test(y)||!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>k!=='target')||('target' in v&&!money(v.target)))throw Error('Check the individual amount for '+y+'.');
+   return;
+ }
+ if(!q||!['current','official','official-indexed','projected'].includes(q.method)||!tier(q.tier)||!money(q.buffer)||![0,100,1000].includes(q.round)||
     !Number.isInteger(+r.startYear)||!Number.isInteger(+r.endYear)||+r.startYear>+r.endYear||!q.years||Array.isArray(q.years)||typeof q.years!=='object')
    throw Error('Check the targeting method, years, bracket, buffer and rounding.');
  for(const [y,v] of Object.entries(q.years)){
@@ -3749,10 +3793,13 @@ function magiOfficial(A,y){
  return Object.keys(A.taxTables||{}).map(Number).filter(k=>k<=y&&A.taxTables[k]?._sourceStatus?.irmaa==='official'&&A.taxTables[k].irmaaThresh?.length===6).sort((a,b)=>b-a)[0];
 }
 function magiInfo(A,y,rule,filing=magiFiling(A,y)){
+ if(rule.method==='indexed')return magiIndexedInfo(A,y,rule,filing);
  const paid=y+2, annual=rule.years[y]||{},tier=annual.tier??rule.tier,buffer=annual.buffer??rule.buffer;
- const basis=rule.method==='official'?magiOfficial(A,paid):rule.method==='current'?y:paid;
+ const published=rule.method==='official-indexed',anchor=published?magiOfficial(A,paid):null;
+ const basis=published?anchor&&Math.max(y,anchor):rule.method==='official'?magiOfficial(A,paid):rule.method==='current'?y:paid;
  if(!basis)throw Error('No accepted official IRMAA table is available for '+paid+'. Review IRMAA thresholds in Plan Changes first.');
- const {tableYear,table}=getTaxTableForYear(A,basis),tables=getScaledTables(A,basis);
+ const source=published?{...A,taxTables:{[anchor]:A.taxTables[anchor]}}:A;
+ const {tableYear,table}=getTaxTableForYear(source,basis),tables=getScaledTables(source,basis);
  const ceiling=irmaaCeiling(getIRMAAThresholdsForFiling(filing,tables),tier+1,tables);
  const raw=ceiling-buffer;
  if(!Number.isFinite(raw)||raw<0)throw Error('The buffer exceeds the '+y+' ceiling.');
@@ -3766,7 +3813,7 @@ function magiInfo(A,y,rule,filing=magiFiling(A,y)){
    const nextRaw=irmaaCeiling(getIRMAAThresholdsForFiling(filing,tables),tier+2,tables)-buffer;
    controls.nextTarget=rule.round?Math.floor(nextRaw/rule.round)*rule.round:nextRaw;
  }
- return {y,paid,basis,tableYear,status,tier,filing,ceiling,buffer,raw,calculated,target,override,manual:!!manual,...(controls?{controls}:{})};
+ return {y,paid,basis,tableYear,status,tier,filing,ceiling,buffer,raw,calculated,target,override,manual:!!manual,...(published?{source:'published-indexed'}:{}),...(controls?{controls}:{})};
 }
 function globalMagiValidate(A){
  const q=A.rothConversionTarget;
@@ -3814,7 +3861,18 @@ function magiLabel(r){
  const q=r.magiRule;
  const control=magiControls(q||r);
  const suffix=control?(control.fillMode?' · '+(IRMAA_FILL_MODE_OPTIONS.find(([v])=>v===control.fillMode)?.[1]||''):'')+(control.maxBracket?' · maximum federal tax bracket '+Math.round(+control.maxBracket*100)+'%':''):'';
- return (q?magiMethods[q.method]+' · '+magiTiers[q.tier]+' · '+magiMoney(q.buffer)+' buffer'+(q.round?' · round down to '+magiMoney(q.round):'')+(Object.keys(q.years).length?' · annual overrides':''):'Fixed income target (MAGI)')+suffix;
+ if(q?.method==='indexed')return 'First-year MAGI '+magiMoney(q.amount)+' · '+q.baseYear+' · grows with IRMAA inflation'+(Object.keys(q.years||{}).length?' · individual-year amounts':'')+suffix;
+ return (q?magiMethods[magiMethodName(q.method)]+' · '+magiTiers[q.tier]+' · '+magiMoney(q.buffer)+' buffer'+(q.round?' · round down to '+magiMoney(q.round):'')+(Object.keys(q.years).length?' · annual overrides':''):'Fixed income target (MAGI)')+suffix;
+}
+function magiSavedTiming(row,plan=S){
+ const method=row.magiRule?.method;
+ if(!['official','official-indexed'].includes(method))return '';
+ const start=+row.startYear||+plan.startYear,end=+row.endYear||+plan.endYear;
+ const published=magiOfficial(plan,start+2);
+ if(!published)return 'Published table unavailable';
+ const changes=Array.from({length:Math.max(0,Math.min(151,end-start+1))},(_,i)=>magiOfficial(plan,start+i+2)).some(y=>y!==published);
+ const growth=method==='official'?'Published limits held flat':'Annual growth starts '+(published+1)+(published+1>end?' (after this range)':'');
+ return published+' published table · '+growth+(changes?' · Later years use newer accepted published tables':'');
 }
 function magiMoney(n){return Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2}):'—'}
 function fundingReview(plan,old,next){
@@ -7035,13 +7093,15 @@ function reInit(){
   window.addEventListener('online',()=>syncOnReturn(true));
   window.addEventListener('focus',()=>syncOnReturn());
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOnReturn();else clearTimeout(syncReturnTimer);});
+  tabObserveCurrent();
   window.addEventListener('storage',e=>{
-    if([null,STORAGE_KEY,GH_CONFIG_KEY].includes(e.key)){
-      reEl('re-list').replaceChildren();
-      reEl('re-dialog').close();
-      reStatus('Another tab changed the plan or connection. Export any edits and reopen the app.',true);
+    if(e.storageArea&&e.storageArea!==localStorage)return;
+    if(e.key===null||e.key===STORAGE_KEY||e.key===GH_CONFIG_KEY||e.key?.startsWith(STORAGE_KEY+':history:')&&e.key.endsWith(':sync-base')){
+      tabRefreshPending=true;tabScheduleRefresh();
     }
   });
+  document.addEventListener('close',()=>{if(tabRefreshPending)tabScheduleRefresh();},true);
+  document.addEventListener('input',()=>{if(tabRefreshPending)tabScheduleRefresh();});
   reEnqueue(async()=>{
     const rows=await reRows();
     for(const row of rows.filter(r=>r.pending)){
@@ -7324,9 +7384,9 @@ function editRun(label,callback){
  if(label==='Strategy'&&edits&&result===true)editReview();
  return result;
 }
-function editLeave(){
+function editLeave(resume=null){
  if(!edits||editingForm)return true;
- if(edits.label==='Strategy'){strategyReset();editFinish(true);return true;}
+ if(edits.label==='Strategy')return strategyLeave(resume);
  editReview();return false;
 }
 function editReview(){
@@ -7340,6 +7400,7 @@ function editReview(){
 }
 function editFinish(redraw=false){
  edits=null;editBar();
+ if(tabRefreshPending)tabScheduleRefresh();
  if(!redraw)return;
  loadUI();updateHeader();updateLabels();renderAll();
  if(reEl('pane-setup').classList.contains('active'))renderSetupGuide(true);
@@ -7892,6 +7953,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
   apply.onclick=async()=>{
     if(recovery.busy||action==='sync file')return;
     recovery.busy=true;apply.disabled=true;
+    let strategyNavigationReady=false;
     clearTimeout(_ghSaveTimer);
     try{
       await reEnqueue(async()=>{
@@ -7932,29 +7994,37 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
         else reStatus('Local plan verified. To undo, review the previous copy below.');
       }
       await reHistory();
+      strategyNavigationReady=action==='plan edits'&&sourceLabel==='Strategy';
     }catch(e){
       if(remote)p2RemoteError(e);reEl('re-error').textContent=e.message;
       if(push&&e.syncConflict){apply.textContent='Review latest GitHub version';apply.onclick=()=>{dialog.close();ghForceSave();};}
     }
     finally{recovery.busy=false;apply.disabled=!!lockedConsent&&!lockedConsent.approved();}
+    if(strategyNavigationReady)strategyContinueAfterReview();
     if(!dialog.open&&action==='import'&&sourceLabel.startsWith('GitHub · ')&&p4.profile.originalSource===sourceLabel.slice('GitHub · '.length).toLowerCase()&&!ghIsConfigured())await retryOriginalSync();
   };
   dialog.oncancel=e=>{if(recovery.busy)e.preventDefault();};
   const strategyDraft=action==='plan edits'&&!prior&&edits?.label==='Strategy'?edits:null;
+  let strategyReviewDiscarded=false;
   function cancelStrategyReview(){
-    if(strategyDraft&&edits===strategyDraft){strategyReset();editFinish(true);}
+    if(strategyDraft&&edits===strategyDraft){strategyReviewDiscarded=true;strategyReset();editFinish(true);}
   }
   if(strategyDraft){
     const cancel=dialog.querySelector('footer button:not([id])');
     cancel.textContent='Discard changes';
     cancel.onclick=()=>{
       if(recovery.busy)return;
-      cancelStrategyReview();dialog.close();
+      cancelStrategyReview();dialog.close();strategyContinueAfterReview();
     };
   }
-  dialog.oncancel=e=>{if(recovery.busy)e.preventDefault();else cancelStrategyReview()};
+  dialog.oncancel=e=>{
+    if(recovery.busy)e.preventDefault();
+    else if(strategyDraft&&edits===strategyDraft){e.preventDefault();strategyLeave(strategyReviewNavigation?.resume||null);}
+  };
   dialog.onclose=()=>{
-    cancelStrategyReview();
+    if(dialog.open)return;
+    if(strategyDraft&&edits===strategyDraft)strategyLeave(strategyReviewNavigation?.resume||null);
+    else if(strategyReviewDiscarded)strategyContinueAfterReview();
     if(held&&recovery.blocked)reEl('p2-reason').textContent='No changes applied. Your original is preserved. You can review it again here or reopen the app later.';
   };
   if(action==='plan edits'&&sourceLabel==='Strategy')compactStrategyReview(current||{},candidate,previous,result);
@@ -8435,7 +8505,7 @@ async function syncRemember(remote,localRaw,guard=()=>true){
  const remoteCanonical=syncCanonical(remote.raw),localCanonical=syncCanonical(localRaw);
  const payload=JSON.stringify({version:1,sha:remote.sha,remoteHash:await reHash(remoteCanonical),localHash:await reHash(localCanonical)});
  const check=()=>{reAssert();reCheck(profile===p4.profile&&key===reKey()&&identity===JSON.stringify(ghGetConfig())&&guard()!==false,'Sync connection changed.');};
- check();await p4Put(key+':sync-base',payload,check);check();
+ check();if(p4Get(key+':sync-base')!==payload)await p4Put(key+':sync-base',payload,check);check();
  syncVerifiedPair={profile,key,identity,remote:remoteCanonical,local:localCanonical};
 }
 async function syncKnownPair(remote,localRaw){
@@ -8603,6 +8673,85 @@ async function syncOpenGitHub(){
     syncOpening=null;
   }catch(e){p2RemoteError(e);}
 }
+let tabRefreshPending=false,tabRefreshTimer,tabRefreshRunning=false,tabWaitingNotice=false;
+let tabHadConnection=false,tabKnownSyncHash=null,tabConnectionRaw=null,tabIncomingUpload=false,tabSelectedConnectionPending=false;
+function tabObserveCurrent(){
+ try{
+   tabConnectionRaw=p4Get(GH_CONFIG_KEY);tabHadConnection=ghIsConfigured();
+   tabKnownSyncHash=tabHadConnection?JSON.parse(p4Get(reKey()+':sync-base')||'null')?.localHash||null:null;
+ }catch{}
+}
+function tabOwnWrite(key,value){
+ if(key===STORAGE_KEY){tabIncomingUpload=false;tabSelectedConnectionPending=false;}
+ if(key===GH_CONFIG_KEY||key.startsWith(STORAGE_KEY+':history:')&&key.endsWith(':sync-base'))tabObserveCurrent();
+}
+function tabScheduleRefresh(){
+ clearTimeout(tabRefreshTimer);
+ if(tabRefreshPending&&!p4.leaving)tabRefreshTimer=setTimeout(()=>tabReceiveSaved(),150);
+}
+function tabBrief(message){
+ syncShowReceivedNotice('another tab');reEl('github-received-notice').textContent=message;
+}
+async function tabReceiveSaved(){
+ if(!tabRefreshPending||tabRefreshRunning||p4.leaving||document.visibilityState==='hidden')return false;
+ if(recovery.busy||recovery.checking||recovery.pending||p4.writes||_dbt){tabScheduleRefresh();return false;}
+ if(!syncReturnNoDrafts()){
+   if(!tabWaitingNotice){tabBrief('Updates are waiting while you finish editing.');tabWaitingNotice=true;}
+   return false;
+ }
+ const oldDisk=recovery.disk,seq=recovery.seq,profile=p4.profile,oldConnection=tabConnectionRaw;
+ if(tabHadConnection&&!tabIncomingUpload&&tabKnownSyncHash!==await reHash(syncCanonical(oldDisk))){
+   if(!tabWaitingNotice){tabBrief('Your local changes are kept while GitHub finishes syncing.');tabWaitingNotice=true;}
+   return false;
+ }
+ const inert=document.body.inert;let changed=false,connectionChanged=false,received=false;
+ tabRefreshRunning=true;recovery.busy=true;recovery.checking=true;document.body.inert=true;
+ try{
+   await reEnqueue(async()=>{
+     const guard=()=>reCheck(!p4.leaving&&profile===p4.profile&&oldDisk===recovery.disk&&seq===recovery.seq&&syncReturnNoDrafts(),'Saved-source refresh canceled.');
+     guard();
+     const keys=new Set([STORAGE_KEY,GH_CONFIG_KEY,...(p4.key?p4.saved.keys():[]),...Object.keys(localStorage).filter(k=>k.startsWith(STORAGE_KEY+':history:')&&k.endsWith(':sync-base'))]);
+     const packed=new Map([...keys].map(k=>[k,localStorage.getItem(k)])),clear=new Map();
+     for(const [k,v]of packed)clear.set(k,p4.key?await p4Open(p4.key,k,v):v);
+     const unchanged=()=>{guard();reCheck([...packed].every(([k,v])=>localStorage.getItem(k)===v),'Saved-source refresh canceled.');};
+     unchanged();
+     const raw=clear.get(STORAGE_KEY);reCheck(raw,'The saved plan is unavailable. Your open copy is unchanged.');
+     const original=reValidate(raw),{candidate,result}=reCandidate(raw);
+     reCheck(p2Equal(original,JSON.parse(JSON.stringify(candidate))),'This saved update needs reopening before it can be loaded. Your open copy is unchanged.');
+     const config=JSON.parse(clear.get(GH_CONFIG_KEY)||'null');
+     reCheck(config===null||typeof config==='object'&&!Array.isArray(config)&&typeof config.owner==='string'&&typeof config.repo==='string'&&typeof config.token==='string','The updated connection could not be read.');
+     const scope=config?.originalFile&&!config.keepRepoHistory?'local':config?'repo/'+config.owner.toLowerCase()+'/'+config.repo.toLowerCase():'local';
+     const stored=await reStore('readonly',store=>store.getAll()),points=await Promise.all(stored.map(p4UnwrapRow));
+     const point=points.filter(r=>r.raw===raw&&r.kind==='routine'&&r.proof&&!r.pending).sort((a,b)=>b.time-a.time)[0];
+     const proof=await calcProof(raw);unchanged();
+     if(point){
+       const known=point.proof;
+       reCheck(known.method===proof.method&&known.seal===await reHash(JSON.stringify([raw,known.method,known.digest,known.summary]))&&known.digest===proof.digest,'The saved update has different calculated results. Your open copy is unchanged.');
+     }else{
+       await reWrite({id:crypto.randomUUID(),scope,raw,proof,hash:await reHash(raw),time:Date.now(),reason:'Verified update from another tab',pin:false,kind:'routine',pending:false,previous:null,app:'1.5',schema:1});
+     }
+     unchanged();
+     changed=raw!==oldDisk;connectionChanged=clear.get(GH_CONFIG_KEY)!==oldConnection;
+     if(p4.key)for(const[k,v]of packed){p4.saved.set(k,v);p4.cache.set(k,clear.get(k));}
+     recovery.disk=raw;recovery.scope=scope;reRemoteFile=syncFileFor(config);recovery.seq++;
+     S=original;proj=result;calcVerified={raw,proof};
+     if(changed||connectionChanged){recovery.remote=null;recovery.paused=!!config;}
+     tabObserveCurrent();
+     tabIncomingUpload=!!config&&tabKnownSyncHash!==await reHash(syncCanonical(raw));
+     tabSelectedConnectionPending=connectionChanged&&!!config;
+     tabRefreshPending=false;tabWaitingNotice=false;received=true;
+     if(changed||connectionChanged){syncRenderReceived();syncFileUI();updateHeader();showDemoBanner(!ghIsConfigured());}
+     if(reEl('re-message').textContent.startsWith('Another tab changed the plan or connection.'))reEl('re-warning').hidden=true;
+     if(changed)syncShowReceivedNotice('another tab');else if(connectionChanged)tabBrief('✓ Connection updated from another tab');
+     if(config&&tabIncomingUpload)updateSyncStatus('saving');else if(!config)updateSyncStatus('demo');
+   });
+ }catch(e){
+   if(e.message==='Saved-source refresh canceled.')tabScheduleRefresh();
+   else if(!tabWaitingNotice){tabBrief(e.message);tabWaitingNotice=true;}
+ }finally{document.body.inert=inert;recovery.busy=false;recovery.checking=false;tabRefreshRunning=false;}
+ if(received&&ghIsConfigured()&&(!tabIncomingUpload||tabSelectedConnectionPending))syncOnReturn();
+ return received;
+}
 // Returning to a browser may refresh only a verified, unchanged local sync baseline.
 let syncReturnTimer,syncReturnPending=false,syncReturnOnline=false;
 function syncReturnNoDrafts(){
@@ -8611,6 +8760,7 @@ function syncReturnNoDrafts(){
     p2Equal(JSON.parse(recovery.disk),JSON.parse(JSON.stringify(S)));}catch{return false;}
 }
 function syncOnReturn(checkPending=false){
+  if(tabRefreshPending){tabScheduleRefresh();return;}
   if(!ghIsConfigured()||p4.leaving||document.visibilityState==='hidden')return;
   syncReturnOnline=syncReturnOnline||checkPending;
   clearTimeout(syncReturnTimer);
@@ -8621,10 +8771,10 @@ function syncOnReturn(checkPending=false){
   },250);
 }
 let syncReceivedNoticeTimer;
-function syncShowReceivedNotice(){
+function syncShowReceivedNotice(source='GitHub'){
   const notice=reEl('github-received-notice');
   clearTimeout(syncReceivedNoticeTimer);
-  notice.textContent='✓ Updated from GitHub';notice.hidden=false;
+  notice.textContent='✓ Updated from '+source;notice.hidden=false;
   syncReceivedNoticeTimer=setTimeout(()=>{notice.hidden=true;notice.textContent='';},5000);
 }
 function syncRenderReceived(){
@@ -8640,7 +8790,7 @@ function syncRenderReceived(){
   const restore=()=>{for(const row of scrolls){const el=reEl(row.id);if(el){el.scrollLeft=row.x;el.scrollTop=row.y;}}appScrollToXY(x,y);};
   restore();requestAnimationFrame(restore);
 }
-async function syncCheckOnReturn(){
+async function syncCheckOnReturn(selectedSource=tabSelectedConnectionPending){
   if(!ghIsConfigured()||document.visibilityState==='hidden'||recovery.busy||recovery.checking||recovery.pending||!syncReturnNoDrafts())return false;
   const profile=p4.profile,cfg=ghGetConfig(),identity=JSON.stringify(cfg),key=reKey(),disk=recovery.disk,seq=recovery.seq;
   let committing=false;
@@ -8652,20 +8802,20 @@ async function syncCheckOnReturn(){
   try{
     const base=JSON.parse(p4Get(key+':sync-base')||'null');
     // Saved-but-not-uploaded edits are not a clean cache, even when no editor is open.
-    if(!base||base.version!==1||base.localHash!==await reHash(syncCanonical(disk))||!ready())return false;
+    if(!ready()||!selectedSource&&(!base||base.version!==1||base.localHash!==await reHash(syncCanonical(disk))))return false;
     syncReturnPending=false;
     if(cfg.originalFile){const valid=await ghValidate(cfg.token,cfg.owner,cfg.repo);reCheck(valid.ok,valid.error);guard();}
     const remote=await reRemoteRead(cfg);guard();
     reCheck(remote.raw,'The saved GitHub plan is unavailable. Your browser copy is unchanged.');
     if(syncEquivalent(remote.raw,disk)){
-      await syncRemember(remote,disk,ready);guard();recovery.remote=remote;syncResume();syncPresent(remote,true);return true;
+      await syncRemember(remote,disk,ready);guard();recovery.remote=remote;syncResume();syncPresent(remote,true);tabSelectedConnectionPending=false;return true;
     }
     guard();
     // Keep controls inert only while the guarded local cache replacement is written.
     const inert=document.body.inert;committing=true;recovery.busy=true;document.body.inert=true;
     try{
       await reEnqueue(async()=>{guard();await syncCacheRemote(remote,guard);recovery.seq++;});
-      if(await calcCheckSaved()&&p2Startup()){proj=runProjection(S);syncRenderReceived();syncPresent(remote,true);syncShowReceivedNotice();}
+      if(await calcCheckSaved()&&p2Startup()){proj=runProjection(S);syncRenderReceived();syncPresent(remote,true);syncShowReceivedNotice();tabSelectedConnectionPending=false;}
     }finally{document.body.inert=inert;recovery.busy=false;committing=false;}
     return true;
   }catch(e){
@@ -9723,7 +9873,7 @@ function appPreserveScroll(fn){
   }
 }
 function ST(name){
-  if(!editLeave())return;
+  if(!editLeave(()=>ST(name)))return;
   if (!setupLeaveAnnual() || !strategyLeave(()=>ST(name))) return;
   if(name!=='setup'&&setupView==='strategy'&&setupStrategyType){strategyReset();renderSetupGuide();}
   if (isAdvancedView(name) && !advancedMode) {
@@ -10013,7 +10163,7 @@ function updateHeader(){
     const storage=ghCfg&&ghCfg.owner&&ghCfg.repo
       ? `GITHUB CONNECTION · ${ghCfg.owner}/${ghCfg.repo}`
       : 'DATA STORED LOCALLY IN YOUR BROWSER';
-    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.18d`;
+    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.18h`;
   }
 }
 function updateLabels(){
@@ -13933,7 +14083,7 @@ function buildReportPayload(){
   addOverride('medicareFunding',S.ovMedicareFunding,['mode','notes']);
   addOverride('spending',    S.ovSpending,     ['amount','pctChange','taxOvr','oneYear','notes']);
   addOverride('irmaa',       S.ovIRMAA,        ['level','fillMode','maxBracket','headroom','bracketHeadroom']);
-  addOverride('incomeLevel', S.ovIncomeLevel,  ['magiTarget']);
+  addOverride('incomeLevel', S.ovIncomeLevel,  ['magiTarget','magiRule']);
   addOverride('taxFill',     S.ovTaxFill,      ['active','headroom']);
   addOverride('growth',      S.ovGrowth,       ['rate']);
   addOverride('incomeRates', S.ovIncomeRates,  ['divRate','divReinvestPct','intRate','divAmount','intAmount','notes']);
@@ -13997,7 +14147,7 @@ function renderSafariInlineReport(html){
 }
 
 function generateReport(){
-  if (!setupSaveStrategyEdits()) return;
+  if (!setupSaveStrategyEdits(()=>generateReport())) return;
   const P = buildReportPayload();
   const A = P.assumptions, rows = P.rows, ap = P.apRows||rows.slice(0,3);
   const has2 = !!(A.name2||'').trim();
@@ -14046,7 +14196,7 @@ function generateReport(){
     const tables = getScaledTables(S, yr);
     const filing = r.taxFiling || A.filing;
     const rule=magiAt(S,yr,filing);
-    if(rule)return {label:'Income target · '+(rule.override!=null?'Manual MAGI':'IRMAA-based MAGI'),value:rule.target,note:'target income '+fd(rule.target)};
+    if(rule)return {label:'Income target · '+(rule.override!=null?'Manual MAGI':rule.source==='indexed'?'Growing MAGI':'IRMAA-based MAGI'),value:rule.target,note:'target income '+fd(rule.target)};
     const incomeRow = activeRow(S.ovIncomeLevel, yr);
     if (incomeRow && incomeRow.magiTarget !== null && incomeRow.magiTarget !== undefined && incomeRow.magiTarget !== '') {
       const headroom = parseF(incomeRow.headroom) || 0;
@@ -14271,11 +14421,11 @@ function generateReport(){
     ['Conversion Source',rothConvSourceLabel(A.rothConvSource, A.rothConvP1Pct)],
     ['Conversion Tax Funding',rothTaxFundingLabel(A.rothConvTaxFunding)],
     ...(globalMagi?[
-      ['Global Target Method',setupEsc(magiMethods[globalRoth.method])],
+      ['Global Target Method',setupEsc(globalRoth.method==='indexed'?magiMethods.manual:globalRoth.method==='manual'?'Saved fixed income target (MAGI)':magiMethods[magiMethodName(globalRoth.method)])],
       ['Fill Mode',setupEsc(IRMAA_FILL_MODE_OPTIONS.find(([v])=>v===(globalRoth.fillMode||''))?.[1]||'No extra fill')],
       ['Maximum federal tax bracket',globalRoth.maxBracket?Math.round(+globalRoth.maxBracket*100)+'%':'No limit'],
       ['Tax bracket buffer',fd(globalRoth.bracketHeadroom||0)],
-      ...(globalRoth.method==='manual'?[['MAGI Target',fd(globalRoth.target)]]:[
+      ...(globalRoth.method==='indexed'?[['First-year MAGI target',fd(globalRoth.amount)],['Target base year',String(globalRoth.baseYear)],['Target annual growth','Tax Tables · IRMAA threshold inflation']]:globalRoth.method==='manual'?[['MAGI Target',fd(globalRoth.target)]]:[
         ['Target Bracket',setupEsc(magiTiers[globalRoth.tier])],
         ['Safety Buffer',fd(globalRoth.buffer)],
         ['Round Down',globalRoth.round?fd(globalRoth.round):'No rounding']
@@ -14929,7 +15079,9 @@ function generateReport(){
         if(validMaxBracket) label += ', bracket cap '+Math.round(parseF(row.maxBracket)*100)+'%';
         parts.push(label);
       }
-      if(row.magiTarget!=null&&row.magiTarget!=='') parts.push('MAGI target $'+money0(row.magiTarget));
+      if(row.magiRule?.method==='indexed')parts.push('First-year MAGI $'+money0(row.magiRule.amount)+' ('+row.magiRule.baseYear+'), grows with IRMAA inflation');
+      else if(row.magiRule)parts.push(magiLabel(row));
+      else if(row.magiTarget!=null&&row.magiTarget!=='') parts.push('MAGI target $'+money0(row.magiTarget));
       if(key==='funding') {
         const order = (row.draw1 || row.draw2 || row.draw3) ? [row.draw1||'SEC', row.draw2||'', row.draw3||''] : fundingOrderFromLegacyChoice(row.choice);
         parts.push(formatFundingOrder(order));
@@ -18294,7 +18446,7 @@ function liReviewHtml(index,p){
   return '<div style="grid-column:1/-1" class="setup-check '+(confirmed?'done':'warn')+'"><strong>'+(confirmed?'Using your planning assumptions':'Review the changed premium assumptions')+'</strong><p>Check the annual premium, first payment year, stop year and partial-year overrides. Check the coverage end dates you want to assume and the surrender timing.</p><p>If you do not have future insurer values, choose <strong>Use these planning assumptions</strong>. This uses the conservative estimate and treats the stored current coverage dates as planning assumptions. It does not certify coverage or accept older insurer values.</p><button class="btn btn-light" onclick="liUsePlanning('+index+')">Use these planning assumptions</button><p>Only choose the button below if your insurer coverage dates and any annual values match the same premiums. Otherwise keep them under review and enter updated projections when available.</p><button class="btn btn-light" onclick="liEdit('+index+',\'valuesNeedReview\',false)">Confirm insurer projections match these premiums</button><p>Tax basis or taxable gain is a separate input. Enter current basis and its as-of date to add future premiums automatically. Annual basis/gain overrides still win. If neither is available, the full receipt is provisionally taxed.</p></div>';
 }
 function liOpenPolicyValues(index,year,fieldKey){
-  if(!setupLeaveAnnual()||!setupSaveStrategyEdits())return;
+  if(!setupLeaveAnnual()||!setupSaveStrategyEdits(()=>liOpenPolicyValues(index,year,fieldKey)))return;
   ST('setup');setupOpenInterviewStep('insurance');
   const currentBasis=fieldKey==='currentBasis';
   ['life-policy-'+index,currentBasis?'life-tax-'+index:'life-values-'+index].forEach(id=>{const details=document.getElementById(id);if(details)details.open=true;});
@@ -18828,17 +18980,20 @@ function setupRothTarget(key,value){
      reCheck(value==='cap'||Object.hasOwn(magiMethods,value),'Choose a Roth target method.');
      if(value==='cap')S.rothConversionTarget={method:'cap'};
      else {
-       const rule=prior&&['current','official','projected'].includes(prior.method)?structuredClone(prior):{tier:parseIRMAATargetLevel(S.irmaaTarget)??1,buffer:S.irmaaHeadroom??0,round:0,years:{}};
+       const rule=prior&&['current','official','official-indexed','projected'].includes(prior.method)?structuredClone(prior):{tier:parseIRMAATargetLevel(S.irmaaTarget)??1,buffer:S.irmaaHeadroom??0,round:0,years:{}};
        const settings=magiControls(prior?.method==='cap'||!prior?{fillMode:S.irmaaFillMode||'',maxBracket:S.irmaaMaxBracket||'',bracketHeadroom:S.irmaaBracketHeadroom||0}:prior);
        if(settings&&value==='manual'&&settings.fillMode==='F')settings.fillMode='';
-       S.rothConversionTarget=value==='manual'?{method:value,target:prior?.target??magiAt(S,+S.startYear)?.target??getProjectionIncomeTargetInfo(S,+S.startYear,magiFiling(S,+S.startYear),getScaledTables(S,+S.startYear))?.targetIncome??0,...settings}:{...rule,method:value,...settings};
+       const amount=prior?.amount??prior?.target??magiAt(S,+S.startYear)?.target??getProjectionIncomeTargetInfo(S,+S.startYear,magiFiling(S,+S.startYear),getScaledTables(S,+S.startYear))?.targetIncome??0;
+       S.rothConversionTarget=value==='manual'?(+S.endYear>+S.startYear?{method:'indexed',amount,baseYear:+S.startYear,years:{},...settings}:{method:'manual',target:amount,...settings}):{...rule,method:value==='official'?'official-indexed':value,...settings};
      }
    }else{
-     reCheck(['tier','buffer','round','target','fillMode','maxBracket','bracketHeadroom'].includes(key)&&S.rothConversionTarget,'Choose a Roth target method first.');
+     reCheck(['tier','buffer','round','target','baseYear','fillMode','maxBracket','bracketHeadroom'].includes(key)&&S.rothConversionTarget,'Choose a Roth target method first.');
      if(['fillMode','maxBracket'].includes(key))S.rothConversionTarget[key]=String(value);
      else{
        reCheck(String(value).trim()!==''&&Number.isFinite(+value),'Enter a valid Roth target amount.');
-       S.rothConversionTarget[key]=+value;
+       if(['target','baseYear'].includes(key)&&S.rothConversionTarget.method==='manual'&&+S.endYear>+S.startYear){
+         const saved=S.rothConversionTarget;S.rothConversionTarget={method:'indexed',amount:key==='target'?+value:saved.target,baseYear:key==='baseYear'?+value:+S.startYear,years:{},...magiControls(saved)};
+       }else S.rothConversionTarget[key==='target'&&S.rothConversionTarget.method==='indexed'?'amount':key]=+value;
      }
    }
    delete S.rothConversionTarget.preservedYears;
@@ -18849,7 +19004,7 @@ function setupRothTarget(key,value){
  });
 }
 function setupRothTargetControls(){
- const q=S.rothConversionTarget,method=q?.method||'cap';
+ const q=S.rothConversionTarget,method=q?magiMethodName(q.method):'cap';
  const select=(key,label,value,options,note='')=>setupField(label,
    '<select id="global-roth-'+key+'" aria-label="'+setupEsc(label)+'" onchange="setupRothTarget(\''+key+'\',this.value)">'+options.map(([v,t])=>'<option value="'+setupEsc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+setupEsc(t)+'</option>').join('')+'</select>',note);
  const input=(key,label,value,note)=>setupField(label,
@@ -18866,14 +19021,20 @@ function setupRothTargetControls(){
     setupSelect('Maximum federal tax bracket','irmaaMaxBracket',S.irmaaMaxBracket || '',magiBracketOptions(S,+S.startYear,S.irmaaMaxBracket||''),{note:'Optional federal tax bracket ceiling for Roth conversions. Use this when you want conversions to stop before entering a higher ordinary-income bracket.'}),
     setupInput('Tax bracket buffer ($)','irmaaBracketHeadroom','number',S.irmaaBracketHeadroom || 0,{min:0,note:'A cushion below the selected federal bracket limit. This is separate from IRMAA headroom.'})
  ].join('');
- if(method==='manual')return body+input('target','Income target (MAGI) ($)',q.target,'Includes tax-exempt interest. Zero allows no target-driven conversions.')+common();
+ if(method==='manual'){
+   const base=q.method==='indexed'?q.baseYear:+S.startYear;
+   const legacy=q.method==='manual'&&+S.endYear>+S.startYear;
+   return body+input('target','MAGI amount ($)',q.amount??q.target,'Amount stated in the base year. Zero stays zero.')+input('baseYear','Base year',base,'The year this amount comes from; it can be earlier than the plan start.')+common()+
+     (legacy?'<div style="grid-column:1/-1"><p>This saved target is currently fixed.</p><button class="btn btn-light" onclick="setupRothTarget(\'method\',\'manual\');editReview()">Review annual growth</button></div>':'');
+ }
  let info=null;
- try{info=magiInfo(S,+S.startYear,{...q,tier:0,buffer:0,years:{}});}catch{}
- const tables=info?getScaledTables(S,info.basis):null,cuts=info?getIRMAAThresholdsForFiling(info.filing,tables):null;
+ try{info=magiInfo(S,+S.startYear,{...q,method:q.method==='official'?'official-indexed':q.method,tier:0,buffer:0,years:{}});}catch{}
+ const tables=info?magiInfoTables(S,info):null,cuts=info?getIRMAAThresholdsForFiling(info.filing,tables):null;
  body+=select('tier','Target IRMAA tier',q.tier,magiTiers.map((t,i)=>[i,i+' · '+(info?magiMoney(irmaaCeiling(cuts,i+1,tables))+' · ':'')+t]),
-   info?'Ceilings before buffer · '+S.startYear+' income · '+info.basis+' '+info.status.toLowerCase()+' · '+setupEsc(info.filing)+'. Later years follow the selected method.':'Ceilings unavailable. Review accepted IRMAA thresholds in Plan Changes.');
+   info?'Ceilings before buffer · '+(info.source==='published-indexed'?info.tableYear+' published → '+S.startYear+' income':S.startYear+' income · '+info.basis+' '+info.status.toLowerCase())+' · '+setupEsc(info.filing)+'. Later years follow the selected method.':'Ceilings unavailable. Review accepted IRMAA thresholds in Plan Changes.');
  return body+input('buffer','Safety buffer ($)',q.buffer,'Subtracted from the bracket ceiling. Zero is allowed.')+
-   select('round','Round down',q.round,[[0,'No rounding'],[100,'Nearest $100'],[1000,'Nearest $1,000']])+common();
+   select('round','Round down',q.round,[[0,'No rounding'],[100,'Nearest $100'],[1000,'Nearest $1,000']])+common()+
+   (q.method==='official'?'<div style="grid-column:1/-1"><p>This saved target still holds the published limits flat.</p><button class="btn btn-light" onclick="setupRothTarget(\'method\',\'official\');editReview()">Review annual growth</button></div>':'');
 }
 function renderSetupMedicareStep(){
   return [
@@ -19605,13 +19766,10 @@ function setupRefreshStrategySaveStatus() {
   const pending = setupStrategyHasEdits();
   const status = document.getElementById('setup-strategy-save-status');
   if (status) status.textContent = pending ? 'Unsaved changes' : '';
-  window.removeEventListener?.('beforeunload', setupWarnUnsavedStrategy);
+  window[pending?'addEventListener':'removeEventListener']('beforeunload',setupWarnUnsavedStrategy);
 }
-function setupSaveStrategyEdits() {
-  if(!setupStrategyHasEdits())return true;
-  setupStrategyInitialValues=null;
-  window.removeEventListener('beforeunload',setupWarnUnsavedStrategy);
-  return true;
+function setupSaveStrategyEdits(resume=null) {
+  return strategyLeave(resume);
 }
 function setupRememberStrategyBrowse(trigger) {
   if (setupView !== 'strategy' || setupStrategyType || !trigger) return;
@@ -19745,10 +19903,45 @@ function strategyReset(){
  setupStrategyInitialValues=null;setupStrategyType='';setupEditingStrategy=null;
  setupFixedIraStartYear=null;magiCopy=null;
  window.removeEventListener('beforeunload',setupWarnUnsavedStrategy);
+ if(tabRefreshPending)tabScheduleRefresh();
 }
-function strategyLeave(resume){
- if(setupStrategyHasEdits()){strategyReset();renderSetupGuide();}
- return true;
+let strategyLeaveRequest=null,strategyReviewNavigation=null;
+function strategyLeave(resume=null){
+ if(!setupStrategyHasEdits()&&edits?.label!=='Strategy')return true;
+ const dialog=reEl('strategy-leave-dialog');
+ if(dialog.open)return false;
+ const request=strategyLeaveRequest={resume,scope:reScope(),profile:p4.profile,before:JSON.stringify(S)};
+ reEl('strategy-leave-keep').textContent=edits?.label==='Strategy'?'Keep reviewing':'Keep editing';
+ dialog.oncancel=event=>{event.preventDefault();strategyLeaveChoice('keep')};
+ dialog.onclose=()=>{if(!dialog.open&&strategyLeaveRequest===request)strategyLeaveRequest=null};
+ dialog.showModal();
+ return false;
+}
+function strategyLeaveChoice(choice){
+ const request=strategyLeaveRequest,dialog=reEl('strategy-leave-dialog');
+ if(!request)return;
+ if(request.scope!==reScope()||request.profile!==p4.profile||request.before!==JSON.stringify(S)){
+   dialog.close();strategyLeaveRequest=null;return;
+ }
+ dialog.close();strategyLeaveRequest=null;
+ if(choice==='keep'){if(edits?.label==='Strategy'&&!reEl('re-dialog').open)editReview();return;}
+ if(choice==='discard'){
+   strategyReviewNavigation=null;
+   strategyReset();
+   if(edits?.label==='Strategy')editFinish(true);else renderSetupGuide();
+   if(reEl('re-dialog').open)reEl('re-dialog').close();
+   request.resume?.();
+   return;
+ }
+ if(choice==='review'){
+   strategyReviewNavigation=null;
+   if(edits?.label==='Strategy')editReview();else applySetupStrategy();
+   if(reEl('re-dialog').open&&edits?.label==='Strategy')strategyReviewNavigation=request;
+ }
+}
+function strategyContinueAfterReview(){
+ const request=strategyReviewNavigation;strategyReviewNavigation=null;
+ if(request&&request.scope===reScope()&&request.profile===p4.profile&&!edits&&!setupStrategyHasEdits())request.resume?.();
 }
 function strategyButtons(r){
  const copy=(type)=>'<button type="button" class="btn btn-light btn-sm" onclick="strategyNew(\''+type+'\',\''+r.tableKey+'\','+r.rowIndex+')">Duplicate'+(r.types.length>1?' '+setupEsc(setupStrategyLabel(type)):'')+'</button>';
@@ -19823,8 +20016,8 @@ function strategyTierLabels(){
    let info=null,levels=[];
    if(Number.isInteger(y)&&y>=+S.startYear&&y<=+S.endYear){
      try{
-       info=magiInfo(S,y,{method,tier:0,years:{},buffer:0,round:0});
-       const tables=getScaledTables(S,info.basis),cuts=getIRMAAThresholdsForFiling(info.filing,tables);
+       info=magiInfo(S,y,{method:method==='official'?'official-indexed':method,tier:0,years:{},buffer:0,round:0});
+       const tables=magiInfoTables(S,info),cuts=getIRMAAThresholdsForFiling(info.filing,tables);
        levels=magiTiers.map((_,i)=>irmaaCeiling(cuts,i+1,tables));
      }catch{info=null}
    }
@@ -19834,7 +20027,7 @@ function strategyTierLabels(){
      const text=i+' · '+(info?magiMoney(levels[i])+' · ':'')+magiTiers[i];
      if(o.textContent!==text)o.textContent=text;
    }
-   if(id==='strat-tier')reEl('tier-basis').textContent=info?'Ceilings before buffer · '+y+' income · '+info.basis+' '+info.status.toLowerCase()+' · '+info.filing:'Ceilings unavailable for this selection.';
+   if(id==='strat-tier')reEl('tier-basis').textContent=info?'Ceilings before buffer · '+(info.source==='published-indexed'?info.tableYear+' published → '+y+' income':y+' income · '+info.basis+' '+info.status.toLowerCase())+' · '+info.filing:'Ceilings unavailable for this selection.';
  };
  labels('strat-tier',start);
  for(let y=Math.max(+S.startYear,start);y<=Math.min(+S.endYear,end)&&y-start<=150;y++)labels('strat-tier-'+y,y);
@@ -19842,9 +20035,10 @@ function strategyTierLabels(){
 
 function magiAdd(i=null,cap=false){strategyNew('income-level',i===null?null:cap?'ovIRMAA':'ovIncomeLevel',i)}
 function magiForm(row,yr,end){
- const seed=row||magiCopy||{},q=seed.magiRule||{},method=(setupEditingStrategy?.tableKey==='ovIRMAA'||Object.hasOwn(seed,'level'))?'cap':q.method||'manual';
+ const seed=row||magiCopy||{},q=seed.magiRule||{},method=(setupEditingStrategy?.tableKey==='ovIRMAA'||Object.hasOwn(seed,'level'))?'cap':q.method?magiMethodName(q.method):'manual';
  const tiers=magiTiers.map((label,i)=>[String(i),label]);
  const y0=+seed.startYear||yr,y1=+seed.endYear||end;
+ const targetSettings=q.method==='indexed'?q:(method==='cap'||method==='manual'?seed:q);
  let years='';
  for(let y=yr;y<=end&&y-yr<=150;y++){
    const v=q.years?.[y]||{};
@@ -19863,15 +20057,17 @@ function magiForm(row,yr,end){
 
  stratInput('irmaaHeadroom','IRMAA Cushion ($)',(method==='cap'?seed.headroom??'':S.irmaaHeadroom??0),{min:0,step:'any',note:'Blank uses the Setup cushion. Enter zero for no cushion.'})+
  '</div>'+
- '<div id="mt-manual">'+stratInput('magi','MAGI target ($)',seed.magiTarget,{min:0,step:'any',note:'Medicare MAGI includes tax-exempt interest. A manual target takes priority over calculated targets.'})+'</div>'+
+ '<div id="mt-manual" class="setup-field-grid">'+stratInput('magi','MAGI amount ($)',q.method==='indexed'?q.amount:seed.magiTarget,{min:0,step:'any',note:'Amount stated in the base year. Zero is allowed.'})+
+ stratInput('base-year','Base year',q.baseYear??y0,{min:1800,max:2300,note:'The year this amount comes from. It can be earlier than Start year.'}).replace("id='strat-base-year'","id='strat-base-year' data-auto-base-year='"+(!row&&!magiCopy)+"' oninput=\"this.dataset.autoBaseYear='false'\"")+'</div>'+
+ (magiGrowthPending(seed)?'<p class="mt-note" id="mt-growth-upgrade">This saved target is currently flat. The preview adds annual growth; review and save to apply it.</p>':'')+
  '<div id="mt-rules"><div class="setup-field-grid">'+stratSelect('tier','Target IRMAA tier',String(q.tier??1),tiers,'<span id="tier-basis"></span><br>The highest bracket has no ceiling. Use a manual amount for that bracket.')+
  stratInput('buffer','Safety buffer ($)',q.buffer??4000,{min:0,step:'any',note:'Subtracted from the bracket ceiling. Zero is allowed.'})+
  stratSelect('round','Round down',String(q.round??0),[['0','No rounding'],['100','Nearest $100'],['1000','Nearest $1,000']])+'</div>'+
- '<details class="mt-note"><summary>Annual overrides · bracket, buffer or manual target</summary><p>Leave blank to follow the strategy. Reset clears this year’s exceptions. Separate manual MAGI rows take priority.</p>'+years+'</details></div>'+
+ '</div><details id="mt-year-overrides" class="mt-note"><summary id="mt-year-title">Annual overrides</summary><p id="mt-year-help">Leave blank to follow the strategy. Reset clears this year’s exceptions.</p>'+years+'</details>'+
  '<div class="setup-field-grid" id="mt-common">'+
- stratSelect('fill','Fill mode',(method==='cap'||method==='manual'?seed.fillMode:q.fillMode)||'',IRMAA_FILL_MODE_OPTIONS,'<span id="mt-fill-help"></span>')+
- stratSelect('bracket','Maximum federal tax bracket',(method==='cap'||method==='manual'?seed.maxBracket:q.maxBracket)||'',magiBracketOptions(S,y0,(method==='cap'||method==='manual'?seed.maxBracket:q.maxBracket)||''),'Optional conversion limit. The lower of this and the income target applies.')+
- stratInput('bracketHeadroom','Tax bracket buffer ($)',(method==='cap'||method==='manual'?seed.bracketHeadroom:q.bracketHeadroom)??0,{min:0,step:'any',note:'Income room to leave below the selected federal tax bracket limit.'})+'</div>'+
+ stratSelect('fill','Fill mode',targetSettings.fillMode||'',IRMAA_FILL_MODE_OPTIONS,'<span id="mt-fill-help"></span>')+
+ stratSelect('bracket','Maximum federal tax bracket',targetSettings.maxBracket||'',magiBracketOptions(S,y0,targetSettings.maxBracket||''),'Optional conversion limit. The lower of this and the income target applies.')+
+ stratInput('bracketHeadroom','Tax bracket buffer ($)',targetSettings.bracketHeadroom??0,{min:0,step:'any',note:'Income room to leave below the selected federal tax bracket limit.'})+'</div>'+
  stratText('notes','Notes',seed.notes||'')+
  '<div id="mt-warning" role="alert"></div><div id="mt-preview"></div></div>';
 }
@@ -19904,10 +20100,21 @@ function magiRead(){
        }
      }
    }
- }else  if(method==='manual')row.magiTarget=String(num('magi','MAGI target'));
+ }else if(method==='manual'){
+   const amount=num('magi','first-year MAGI target');
+   if(end>start){
+     const previous=original?.magiRule?.method==='indexed'?original.magiRule:null;
+     const baseYear=num('base-year','base year');
+     if(!Number.isInteger(baseYear)||baseYear<1800||baseYear>2300)throw Error('Enter a valid base year.');
+     row.magiTarget='';row.magiRule={method:'indexed',amount,baseYear,buffer:previous?.buffer??(parseF(row.headroom)||0),years:{}};
+     delete row.headroom;
+     for(let y=start;y<=end;y++)if(stratVal('target-'+y)!==''||reEl('strat-target-'+y).validity.badInput)row.magiRule.years[y]={target:num('target-'+y,'individual amount for '+y)};
+     magiValidate(row);
+   }else row.magiTarget=String(amount);
+ }
  else{
    delete row.headroom;row.magiTarget='';
-   const q=row.magiRule={method,tier:+stratVal('tier'),buffer:num('buffer','buffer'),round:+stratVal('round'),years:{}};
+   const q=row.magiRule={method:method==='official'?'official-indexed':method,tier:+stratVal('tier'),buffer:num('buffer','buffer'),round:+stratVal('round'),years:{}};
    for(let y=start;y<=end;y++){
      const v={};
      for(const k of ['tier','buffer','target']){
@@ -19925,6 +20132,7 @@ function magiRead(){
      const value=stratVal(id);
      if(key==='bracketHeadroom')num(id,'federal tax bracket buffer');
      if(!old||Object.hasOwn(old,key)||String(value)!==String(old[key]??fallback))settings[key]=key==='bracketHeadroom'?+value:value;
+     if(row.magiRule){delete row[key];} // Controls belong to the rule, never to the discarded legacy manual row.
    }
    magiControlsValidate(settings,method==='manual');
  }
@@ -19936,6 +20144,7 @@ function magiRead(){
    if(!magiCovers(row,y))continue;
    const others=rows.filter(r=>r!==row&&magiCovers(r,y));
    if(method==='cap'){if(others.length)throw Error('Another IRMAA cap covers '+y+'. Edit it or choose other years.');continue;}
+   if(row.magiRule?.method==='indexed'&&others.some(r=>!r.magiRule&&r.magiTarget!=null&&r.magiTarget!==''&&+r.endYear>+r.startYear))throw Error('Another entered target range covers '+y+'. Edit that range instead.');
    if(others.some(r=>row.magiRule?r.magiRule:!r.magiRule&&r.magiTarget!=null&&r.magiTarget!==''))throw Error('Another '+(row.magiRule?'calculated':'manual')+' target covers '+y+'. Edit that row or select different years.');
    if(row.magiRule)magiAt(A,y);
  }
@@ -19954,9 +20163,17 @@ function magiRefresh(){
  reEl('mt-fill-help').textContent=magiFillHelp(fill.value,manual);
  reEl('mt-cap').hidden=!cap;reEl('mt-cap').style.display=cap?'grid':'none';
  reEl('mt-rules').hidden=manual||cap;reEl('mt-manual').hidden=!manual;
+ const start=+stratVal('start'),end=+stratVal('end');
+ const baseField=reEl('strat-base-year');
+ if(baseField.dataset.autoBaseYear==='true')baseField.value=stratVal('start');
+ baseField.closest('.setup-field').hidden=manual&&end<=start;
+ reEl('mt-year-overrides').hidden=cap||(manual&&end<=start);
+ reEl('mt-year-title').textContent=manual?'Individual year amounts (optional)':'Annual overrides · bracket, buffer or manual target';
+ reEl('mt-year-help').textContent=manual?'Leave blank to keep annual growth. An entered amount replaces only that year; zero is allowed.':'Leave blank to follow the strategy. Separate manual MAGI rows take priority.';
  for(const el of document.querySelectorAll('.mt-line')){
    const y=+el.id.slice(8);
-   el.hidden=y<+stratVal('start')||y>+stratVal('end');
+   el.hidden=y<start||y>end||(manual&&y===start&&+baseField.value===start&&stratVal('target-'+y)==='');el.classList.toggle('mt-entered-year',manual);
+   for(const key of ['tier','buffer'])reEl('strat-'+key+'-'+y).closest('.setup-field').hidden=manual;
  }
  const box=reEl('mt-preview');box.replaceChildren();warning.textContent='';
  try{
@@ -19991,7 +20208,11 @@ function magiRefresh(){
      const r=magiAt(A,y),money=magiMoney;
      const value=r?r.target:+row.magiTarget-(parseF(row.headroom)||0);
      let basis='Manual · '+setupEsc(magiFiling(A,y)),detail=row.headroom?money(+row.magiTarget)+' − '+money(parseF(row.headroom)):'Manual target';
-     if(r){
+     if(r?.source==='indexed'){
+       basis='From '+r.baseYear+' · IRMAA inflation · '+setupEsc(r.filing);
+       detail=money(r.ceiling)+' × '+Number(r.factor.toFixed(6))+(r.buffer?' − '+money(r.buffer):'')+
+         (r.override!=null?'<br><strong>'+(r.manual?'Individual-year strategy':'Individual-year amount')+' takes priority</strong>':'');
+     }else if(r){
        const rates=[];
        for(let k=r.tableYear+1;k<=r.basis;k++)rates.push(k+' '+Number((100*getInflationAssumptionsForYear(A,k).irmaaInfl).toFixed(4))+'%');
        basis=r.basis+' '+r.status.toLowerCase()+' · '+setupEsc(r.filing)+' · '+magiTiers[r.tier];
@@ -20413,7 +20634,7 @@ function stratInt(id, fallback){
   return isNaN(n) ? fallback : n;
 }
 function applySetupStrategy(...args){
- if(setupStrategyEditing()&&!setupStrategyHasEdits())return strategyDetails();
+ if(setupStrategyEditing()&&!setupStrategyHasEdits()&&!(setupStrategyType==='income-level'&&magiGrowthPending(setupStrategyEditRow())))return strategyDetails();
  if(!setupEditingStrategy&&magiCopy&&setupStrategyType!=='income-level'&&!setupStrategyHasEdits()){
    const el=reEl('strategy-overlap');el.hidden=false;el.textContent='Choose new years or adjust this copy before reviewing.';return false;
  }
@@ -20614,7 +20835,8 @@ function setupAddStrategyRow(rows, label, row, parts, types, meta){
     types:types || [],
     tableKey:m.tableKey || '',
     rowIndex:m.rowIndex == null ? -1 : m.rowIndex,
-    editType:m.editType || ((types || [])[0] || '')
+    editType:m.editType || ((types || [])[0] || ''),
+    timing:m.timing || ''
   });
 }
 function setupCollectStrategyRows(filterType,plan=S){
@@ -20669,7 +20891,7 @@ function setupCollectStrategyRows(filterType,plan=S){
   (plan.ovIncomeLevel || []).forEach((row, idx) => {
     const parts = [];
     if(row.magiRule)parts.push(magiLabel(row));else setupPushPart(parts, 'MAGI target', setupMoneyLabel(row.magiTarget));
-    add(setupStrategyLabel('income-level'), row, parts, ['income-level'], {tableKey:'ovIncomeLevel', rowIndex:idx, editType:'income-level'});
+    add(setupStrategyLabel('income-level'), row, parts, ['income-level'], {tableKey:'ovIncomeLevel', rowIndex:idx, editType:'income-level',timing:magiSavedTiming(row,plan)});
   });
   (plan.ovAcaIncomeTarget || []).forEach((row, idx) => {
     const parts = [row.percent + '% of the federal poverty level', ACA_INCOME_TARGET_REGIONS[row.region],
@@ -20797,6 +21019,7 @@ function draft_setupDeleteStrategyRow(tableKey, rowIndex){
   setupAfterChange(true);return true;
 }
 function setupCancelStrategyEdit(){
+  if(!strategyLeave(()=>setupCancelStrategyEdit()))return;
   strategyReset();
   setupEditingStrategy = null;
   setupBrowseStrategies();
@@ -20810,7 +21033,7 @@ function setupStrategyRowActions(r){
 }
 function setupRenderStrategyRows(rows, emptyText){
   if (!rows.length) return '<div class="setup-check warn"><div class="setup-check-title">No current rows</div><div class="setup-check-body">'+setupEsc(emptyText || 'No strategies are active for this selection yet.')+'</div></div>';
-  return rows.map(r => '<div class="strategy-card"><div class="strategy-card-title">'+setupEsc(r.label)+'</div><div class="strategy-card-body"><div style="font-weight:700;margin-bottom:4px">'+setupEsc(r.range)+'</div>'+r.parts.map(p => '<div>'+setupEsc(p)+'</div>').join('')+(r.notes?'<div style="margin-top:5px;font-style:italic;color:#6a5830">Notes: '+setupEsc(r.notes)+'</div>':'')+setupStrategyRowActions(r)+'</div></div>').join('');
+  return rows.map(r => '<div class="strategy-card"><div class="strategy-card-title">'+setupEsc(r.label)+'</div><div class="strategy-card-body"><div style="font-weight:700;margin-bottom:4px">'+setupEsc(r.range)+'</div>'+r.parts.map(p => '<div>'+setupEsc(p)+'</div>').join('')+(r.timing?'<div class="strategy-saved-timing">'+setupEsc(r.timing)+'</div>':'')+(r.notes?'<div style="margin-top:5px;font-style:italic;color:#6a5830">Notes: '+setupEsc(r.notes)+'</div>':'')+setupStrategyRowActions(r)+'</div></div>').join('');
 }
 function renderSelectedStrategyOverrides(){
   const label = setupStrategyLabel(setupStrategyType);
@@ -20834,6 +21057,7 @@ function renderSavedStrategyGroup(rows) {
         <div class="strategy-saved-summary">
           <strong>${setupEsc(row.range)}</strong><span>${setupEsc(row.parts.join(' · '))}</span>
           ${strategyButtons(row)}
+          ${row.timing?`<span class="strategy-saved-timing">${setupEsc(row.timing)}</span>`:''}
         </div>
       </li>`;
     }).join('')}</ul>
@@ -21187,7 +21411,7 @@ function initApp() {
   }
 }
 async function p4Switch(manage=false){
-  if(!editLeave())return;
+  if(!editLeave(()=>p4Switch(manage))||!strategyLeave(()=>p4Switch(manage)))return;
   if(p4.leaving)return;
   if(recovery.busy||reEl('re-dialog').open){reStatus('Finish the current review before switching.',true);return;}
   if(y3Unsaved()||setupAnnualHasEdits()){
@@ -21366,6 +21590,7 @@ async function p4Put(k,value,guard){
   localStorage.setItem(k,packed);
   if(localStorage.getItem(k)!==packed)throw Error('Unable to verify the profile write.');
   p4.saved.set(k,packed);p4.cache.set(k,value);
+  if(typeof tabOwnWrite==='function')tabOwnWrite(k,value);
 }
 function p4Settings(k,value){
   if(p4.leaving)return;
@@ -21917,9 +22142,9 @@ function p4Boot(){
     p4El('p4-protect').onchange=()=>p4Mode(true);
     p4El('p4-toggle').onclick=()=>{p4El('p4-sync').value='';p4Mode(p4El('p4-create').hidden);};
     p4El('p4-form').onsubmit=p4Start;pmBoot();
-    if(new URLSearchParams(location.search).has('profiles'))return;
-    p4Reopen().catch(e=>{p4El('p4-error').textContent=e.message;});
-  }catch(e){p4El('p4-error').textContent=e.message;p4El('p4-go').disabled=true;}
+    if(new URLSearchParams(location.search).has('profiles')){document.body.classList.remove('p4-starting');return;}
+    p4Reopen().catch(e=>{p4El('p4-error').textContent=e.message;}).finally(()=>document.body.classList.remove('p4-starting'));
+  }catch(e){document.body.classList.remove('p4-starting');p4El('p4-error').textContent=e.message;p4El('p4-go').disabled=true;}
 }
 window.addEventListener('pageshow',e=>{if(e.persisted&&p4.profile){
   // Protected profiles retain the existing reload-and-unlock behavior after navigation.
