@@ -91,6 +91,7 @@ body{font-family:'Lora',Georgia,serif;background:var(--cream);color:var(--ink);f
 #hdr-sub{font-size:10px;color:#9a8050;margin-top:3px;font-family:'JetBrains Mono',monospace;letter-spacing:.1em}
 #hdr-sub a{color:#b8944a;text-decoration:none}
 #hdr-sub a:hover{color:var(--gold3);text-decoration:underline}
+#github-received-notice{position:fixed;right:20px;bottom:20px;z-index:10000;max-width:calc(100vw - 40px);box-sizing:border-box;padding:12px 18px;border:1px solid #35734a;border-radius:8px;background:#edf7ee;color:#194d29;box-shadow:0 3px 14px #0002;font:600 14px/1.4 Georgia,serif;pointer-events:none}
 #hdr-right{display:flex;align-items:center;gap:20px;font-size:10px;color:#7a6040;font-family:'JetBrains Mono',monospace}
 #hdr-right span{color:var(--gold2)}
 #save-indicator{font-size:9px;color:#5a8a5a;opacity:0;transition:opacity .5s}
@@ -627,6 +628,14 @@ table.soy-ov tr.soy-entered:hover .soy-cell{background:#d0ead0}
 .ssa44-year-marker{display:inline-block;margin-left:2px;color:#1a6a1a;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:900;line-height:1;vertical-align:super}
 .marker-legend{font-size:10.5px;color:#8a7a58;font-style:italic;margin:7px 0 8px;line-height:1.45}
 .marker-legend strong{font-style:normal;color:#6a4e00;font-family:'JetBrains Mono',monospace}
+.cf-legend{display:flex;flex-wrap:wrap;gap:8px 24px;list-style:none;padding:0;margin:12px 0 8px;font-size:12px;line-height:1.5;color:var(--ink2)}
+.cf-legend li{display:flex;align-items:baseline;gap:7px}
+.cf-legend-mark{font-family:'JetBrains Mono',monospace;font-weight:800;color:#6a4e00}
+.cf-legend-locked{padding:1px 6px;border-radius:3px;background:#e4f0e5;color:#234b30}
+.cf-row-help{margin:7px 0 10px;font-size:12px;line-height:1.5;color:var(--ink2)}
+.cf-column-help{margin:0 0 12px;font-size:12px;line-height:1.5;color:var(--ink2)}
+.cf-column-help summary{cursor:pointer;width:fit-content;color:#6a4e00;font-weight:600}
+.cf-column-help p{margin:10px 0;max-width:90ch}
 
 /* ── MISC ── */
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -793,10 +802,10 @@ body:not(.p4-locked) #p4-home{display:none}
 <p id="legacy-help"></p>
 <button type="button" id="legacy-more" aria-expanded="false" aria-controls="legacy-options">Other options</button>
 <div id="legacy-options" hidden>
-<label>Plan source<select id="legacy-choice"><option value="file">Review a saved JSON file</option><option id="legacy-gh" value="github">Review the GitHub plan</option><option id="legacy-local" value="review">Review this browser’s copy</option><option value="empty">Start empty</option></select></label>
+<label>Plan source<select id="legacy-choice"><option value="file">Open a saved JSON file</option><option id="legacy-gh" value="github">Open the GitHub plan</option><option id="legacy-local" value="review">Open this browser’s copy</option><option value="empty">Start empty</option></select></label>
 <label id="legacy-picker" hidden>Saved plan<input type="file" id="legacy-file" accept=".json,application/json"></label>
 </div></div>
-<p id="legacy-other">Have a recent plan export? Create a profile and review your JSON file in Export/Import.</p>
+<p id="legacy-other">Have a recent plan export? Open your JSON file in Export/Import.</p>
 <div id="p4-settings"><label>Profile name<input id="p4-name" maxlength="48" placeholder="e.g. My retirement plan" autocomplete="off"></label>
 <details><summary>Already using Version 1.5 on another device?</summary><label>Existing sync code<input id="p4-sync" placeholder="Leave blank for a new plan" autocomplete="off"></label></details>
 <label><input type="checkbox" id="p4-protect"> Protect this profile with a passphrase</label></div>
@@ -860,7 +869,7 @@ body.editing-plan input,body.editing-plan select{scroll-margin-bottom:150px}
 #legacy-notice{margin:14px 0;padding:12px;background:#fff2cc;color:#352410;border-left:4px solid #987020}
 </style>
 <div id="edit-bar" hidden><span role="status" id="edit-note"></span><button type="button" id="edit-save" class="btn" onclick="editReview()">Review &amp; save</button><button type="button" class="btn btn-light" id="edit-discard" onclick="editDiscard()">Discard</button></div>
-<div id="p4-bar"><div>Active profile &nbsp; <strong id="p4-active"></strong> &nbsp; <span id="p4-mode"></span></div><div><button id="pm-shortcut" type="button" onclick="p4Switch(true)">Manage profiles</button><button id="p4-switch" type="button" onclick="p4Switch()">Switch profile</button></div></div>
+
 
 <style>
 .y3-log{scroll-margin-top:115px;margin:14px 0;border:1px solid var(--border);background:#fffaf0;border-radius:8px;padding:12px;font-size:13px;line-height:1.6}
@@ -885,18 +894,14 @@ body.editing-plan input,body.editing-plan select{scroll-margin-bottom:150px}
 #p2-hold{margin:6vh auto;width:min(92%,780px)}
 #p2-hold h2,#p2-state h3{margin-bottom:8px}
 #p2-hold .btn,#p2-state .btn{margin:10px 6px 0 0}
-body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!important}
+body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style){display:none!important}
 #re-dialog th:first-child{white-space:nowrap}#p2-notes{background:#fcf0cf;border-left:3px solid var(--gold);padding:10px;margin:10px 0}
 </style>
-<section hidden id="p2-hold"><button type="button" class="btn btn-light" onclick="p4Switch()">Switch profile</button>
-<small>VERSION 1.5</small><h2>Original plan preserved</h2>
-<p id="p2-reason"></p>
-<button class="btn btn-light" hidden id="calc-drift" onclick="calcInspect(true)">Compare saved figures</button>
-<button class="btn btn-dark" id="p2-review" onclick="p2ReviewHeld()">Review adjustments</button>
-<button class="btn btn-light" id="p2-original" onclick="reDownload(recovery.held)">Download original</button>
-<label class="btn btn-light">Review another file<input type="file" hidden accept=".json" onchange="importJSON(event)"></label>
-<h3 style="margin-top:20px">Recovery history</h3><div id="p2-history"></div>
-</section>
+<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.18d</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
+<p>Your saved data is still here. Try again, or download a copy to keep it safe.</p>
+<button class="btn btn-dark" type="button" onclick="location.reload()">Try again</button><button class="btn btn-light" id="p2-original" onclick="reDownload(recovery.held)">Download saved file</button>
+<div id="p2-github-path" hidden><p></p><button class="btn btn-light" type="button" onclick="ghOpenDialog()">GitHub connection settings</button></div>
+<details id="p2-browser-options"><summary style="margin-top:20px;cursor:pointer">Details and recovery options</summary><p id="p2-reason"></p><button class="btn btn-light" hidden id="calc-drift" onclick="calcInspect(true)">Compare saved figures</button><button hidden id="p2-review" onclick="p2ReviewHeld()"></button><label class="btn btn-light">Open a saved file<input type="file" hidden accept=".json" onchange="importJSON(event)"></label><h3 style="margin-top:20px">Recovery history</h3><div id="p2-history"></div></details></section>
 
 <div id="re-warning" hidden role="alert"><div id="re-message"></div>
 <button class="btn btn-light" onclick="document.getElementById('wipe-modal')?.remove();closeWelcomeModal('export');reHistory();this.parentElement.hidden=true">Plan history</button>
@@ -913,6 +918,15 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 .strategy-popup th,.strategy-popup td{white-space:nowrap;padding:8px;text-align:right}
 #strategy-overlap:not([hidden]){background:#fff0c7;padding:12px;margin:12px 0}
 </style>
+<dialog id="gh-open-dialog" class="strategy-popup" aria-labelledby="gh-open-title"><form onsubmit="ghOpenExisting(event)"><h2 id="gh-open-title">Open your GitHub plan</h2>
+<p>Choose Copy connection in the connected browser, then Paste connection in the other browser. Choose Open plan from GitHub there to load your saved plan. The old browser copy stays in recovery history.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="btn btn-light" id="gh-copy-connection" type="button" onclick="ghCopyConnection()">Copy connection</button><button class="btn btn-light" id="gh-paste-connection" type="button" onclick="ghPasteConnection()">Paste connection</button></div>
+<p class="note">Copies the repository, plan file and GitHub token. Paste connection fills in the fields; Open plan from GitHub connects.</p>
+<div id="gh-paste-fallback" hidden class="field"><label for="gh-connection-paste">Press ⌘V here to paste the connection</label><input id="gh-connection-paste" type="password" autocomplete="off" onpaste="ghConnectionPasteEvent(event)"></div>
+<div class="field-row"><div class="field"><label for="gh-open-owner">GitHub username</label><input id="gh-open-owner" required autocomplete="off"></div><div class="field"><label for="gh-open-repo">Private repository</label><input id="gh-open-repo" required autocomplete="off"></div></div>
+<div class="field"><label for="gh-open-file">Plan file</label><input id="gh-open-file" required value="finance_model_data.json" autocomplete="off"><div class="note">Match the GitHub file shown in your other browser. The original plan normally uses finance_model_data.json.</div></div>
+<div class="field"><label for="gh-open-token">GitHub personal access token</label><input id="gh-open-token" type="password" required autocomplete="off"><button class="btn btn-light btn-sm" type="button" id="gh-open-show-token" aria-pressed="false" onclick="const input=document.getElementById('gh-open-token');const show=input.type==='password';input.type=show?'text':'password';this.textContent=show?'Hide token':'Show token';this.setAttribute('aria-pressed',String(show))">Show token</button><div class="note">Use a token with access to the same private repository. Connections are saved separately in each browser.</div></div>
+<p id="gh-open-status" role="status"></p><footer><button id="gh-open-submit" class="btn btn-dark" type="submit">Open plan from GitHub</button><button class="btn btn-light" type="button" onclick="if(!recovery.busy)this.closest('dialog').close()">Back</button></footer></form></dialog>
 <dialog id="strategy-details" class="strategy-popup" aria-label="Saved strategy details"><div id="strategy-detail-body"></div><footer><button class="btn btn-dark" autofocus onclick="this.closest('dialog').close()">Close</button></footer></dialog>
 <dialog id="re-dialog" aria-labelledby="re-title">
 <div class="re-wrap"><h2 id="re-title"></h2><p id="re-caption"></p><section id="locked-year-review" hidden></section><section id="strategy-review-summary" hidden></section><details id="re-details" open><summary id="re-details-toggle" hidden>View details</summary><p id="p2-notes" hidden></p><p id="re-count" style="margin:12px 0;font-weight:bold"></p>
@@ -928,6 +942,8 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <button class="btn btn-light" onclick="if(!recovery.busy)this.closest('dialog').close()">Cancel</button>
 <button class="btn btn-light" onclick="if(!recovery.busy)this.closest('dialog').close()" id="pc-later">Later</button>
 <button class="btn btn-light" id="pc-reject" hidden>Reject</button></footer></dialog>
+
+<div id="github-received-notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
 <div id="hdr">
   <div id="hdr-left">
@@ -1212,12 +1228,12 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
         <div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--ink2);font-family:'JetBrains Mono',monospace;margin-bottom:8px;margin-top:4px">MEDICARE / IRMAA</div>
         <div id="medicare-funding-inputs-root" class="setup-field-grid" style="margin-bottom:14px"></div>
         <div class="field-row">
-          <div class="field"><label>IRMAA Target Cap</label><select id="i-irmaat" onchange="IC(this)"></select><div class="note">Select the Medicare income tier ceiling to target. Off disables global IRMAA targeting unless Max Bracket is selected.</div></div>
-          <div class="field"><label>IRMAA Fill Mode</label><select id="i-irmaa-fillmode" onchange="IC(this)"><option value="">No extra fill</option><option value="F">Fill to next tier</option><option value="R">Use Roth above target</option></select><div class="note">When income is already above the selected target, No extra fill leaves normal funding alone, Fill moves toward the next tier, and Roth mode uses Roth withdrawals instead of extra taxable draws.</div></div>
+          <div class="field"><label>IRMAA Target Cap</label><select id="i-irmaat" onchange="IC(this)"></select><div class="note">Select the Medicare income tier ceiling to target. Off disables global IRMAA targeting unless Maximum federal tax bracket is selected.</div></div>
+          <div class="field"><label>IRMAA Fill Mode</label><select id="i-irmaa-fillmode" onchange="IC(this)"><option value="">No extra fill</option><option value="F">Fill next IRMAA tier</option><option value="R">Use Roth above target</option></select><div class="note">When income is already above the selected target, No extra fill leaves normal funding alone, Fill moves toward the next tier, and Roth mode uses Roth withdrawals instead of extra taxable draws.</div></div>
           <div class="field"><label>IRMAA Headroom ($)</label><input type="number" id="i-irmaah" oninput="IC(this)"><div class="note">Stay this far below the selected IRMAA tier limit</div></div>
         </div>
         <div class="field-row">
-          <div class="field"><label>IRMAA Max Bracket</label><select id="i-irmaa-maxbracket" onchange="IC(this)"></select><div class="note">Optional global federal bracket cap for IRA-to-Roth conversions. Overrides can replace this by year range.</div></div>
+          <div class="field"><label>Maximum federal tax bracket</label><select id="i-irmaa-maxbracket" onchange="IC(this)"></select><div class="note">Optional global federal bracket cap for IRA-to-Roth conversions. Overrides can replace this by year range.</div></div>
           <div class="field"><label>Bracket Headroom ($)</label><input type="number" id="i-irmaa-brackethr" oninput="IC(this)"><div class="note">Stay this far below the selected federal bracket cap</div></div>
         </div>
         <div class="field-row">
@@ -1381,10 +1397,10 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 
       <div class="ov-section-inner">
         <div class="ov-section-label">IRMAA Target Cap <span id="ovpill-irmaa"></span></div>
-        <div class="ov-intent">Sets the Medicare IRMAA tier ceiling for a year range — the model converts IRA to Roth to stay just below that tier's income threshold when possible. Off disables IRMAA targeting unless Max Bracket is selected; then it fills to that federal bracket target less Bracket HR. Blank adds no extra fill when income is already above the target, Fill mode can fill toward the next tier, and Roth mode draws Roth instead of adding taxable income above the target.</div>
+        <div class="ov-intent">Sets the Medicare IRMAA tier ceiling for a year range — the model converts IRA to Roth to stay just below that tier's income threshold when possible. Off disables IRMAA targeting unless Maximum federal tax bracket is selected; then it fills to that federal bracket target less Bracket HR. Blank adds no extra fill when income is already above the target, Fill mode can fill toward the next tier, and Roth mode draws Roth instead of adding taxable income above the target.</div>
         <div id="conf-irmaa" class="ov-conflicts" style="display:none"></div>
         <div style="overflow-x:auto"><table class="ov-tbl" id="ov-irmaa">
-          <thead><tr><th>IRMAA Target Cap<br><span style="font-weight:400;font-size:9px">threshold before headroom</span></th><th>Fill Mode</th><th>Max Bracket<br><span style="font-weight:400;font-size:9px">tax target vs prior IRMAA</span></th><th>Bracket HR ($)</th><th>Start Year</th><th>End Year</th><th>Notes</th><th></th></tr></thead>
+          <thead><tr><th>IRMAA Target Cap<br><span style="font-weight:400;font-size:9px">threshold before headroom</span></th><th>Fill Mode</th><th>Max federal tax bracket<br><span style="font-weight:400;font-size:9px">tax target vs prior IRMAA</span></th><th>Bracket HR ($)</th><th>Start Year</th><th>End Year</th><th>Notes</th><th></th></tr></thead>
           <tbody id="ovb-irmaa"></tbody>
         </table></div>
         <button class="btn btn-add btn-sm" style="margin-top:8px" onclick="addOvRow('irmaa')">+ Add Row</button>
@@ -1576,11 +1592,24 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <div id="pane-cashflow" class="pane">
   <div class="sh">Complete Year-by-Year Cash Flow</div>
   <div id="cf-net-worth-view"></div>
-  <div class="marker-legend"><strong>✦</strong> before a value = year-specific override/timing strategy active; <strong>†</strong> after IRMAA = SSA-44 survivor relief assumption applied; <strong>‡</strong> before a value = saved Closeout actual; <strong>Completed</strong> = closeout finished. Partial actuals do not mark a year completed. A ‡ Total Income Tax may not equal the still-projected federal/state component columns. An IRA gift (QCD) goes directly to charity. Regular RMD columns show the cash still payable after the gift.</div>
-  <div class="marker-legend">Double-click a row, or select its year, to open Year Detail. Green rows marked Locked require specific approval before their data can change.</div>
+  <ul class="cf-legend" aria-label="Cash Flow symbols">
+    <li title="✦ before a value marks an active year-specific override or timing strategy."><span class="cf-legend-mark">✦</span> Year-specific strategy</li>
+    <li title="† after IRMAA marks an assumed SSA-44 survivor relief adjustment."><span class="cf-legend-mark">†</span> Assumed IRMAA relief</li>
+    <li title="‡ before a value marks an actual saved through Year-End Closeout."><span class="cf-legend-mark">‡</span> Saved actual</li>
+    <li><strong>Completed</strong> Closeout finished</li>
+    <li><strong class="cf-legend-locked">Locked</strong> Approval needed to change</li>
+  </ul>
+  <p class="cf-row-help">Double-click a row or select its year to open Year Detail.</p>
+  <details id="cf-column-help" class="cf-column-help">
+    <summary>Column notes</summary>
+    <p><strong>Actuals and closeout.</strong> Saving some actuals does not mark the year Completed. A saved total income tax can differ from the federal and state columns while those components are still projected.</p>
+    <p><strong>IRA gifts (QCDs).</strong> Gifts go directly to charity. The RMD columns show the cash still payable after the gift.</p>
+    <p id="cf-brokerage-note" hidden><strong>To Brokerage.</strong> Insurance deposits paid directly into brokerage. Spending drawn from brokerage appears under Securities Draw.</p>
+    <p id="cf-spending-cost-note" hidden><strong>Spending Cash Total.</strong> Spending Budget plus separately funded insurance premiums and Medicare.</p>
+    <p id="cf-roth-transfer-note" hidden><strong>Cash After Roth Transfer.</strong> Cash used to check the cash floor. Roth balances include the same transfer. Red amounts mean the available Roth balance limited the transfer.</p>
+    <p id="cf-aca-note" hidden><strong>ACA columns.</strong> Household shows tax household size and the ages claimed dependents turn that year. Targets include the strategy’s cushion. ACA MAGI includes projected federal AGI, tax-exempt interest, nontaxable Social Security and any additional ACA income entered. Projected guidelines follow the plan’s spending inflation.</p>
+  </details>
   <div id="cf-insurance-summary"></div>
-  <div id="cf-spending-cost-note" class="marker-legend" hidden>Spending Cash Total includes the Spending Budget plus separately funded insurance premiums and Medicare.</div>
-  <div class="marker-legend" id="cf-aca-note" hidden>Household shows the tax household size and the ages claimed dependents turn that year. ACA targets reflect any cushion entered in Strategy Builder. ACA household MAGI uses projected federal AGI, tax-exempt interest, nontaxable Social Security, and any additional ACA income entered. Future guidelines marked Projected use the plan's spending inflation rate.</div>
   <div class="marker-legend" id="cf-fixed-ira-summary" hidden></div>
   <div id="cf-wrap" style="overflow-x:auto;overflow-y:auto;max-height:75vh;position:relative;isolation:isolate;background:#fffdf5">
     <table id="cf-tbl" style="border-collapse:collapse;font-size:11px;white-space:nowrap;min-width:max-content">
@@ -1917,7 +1946,7 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 #gh-setup-panel details p{margin:8px 0}
 </style>
 <section class="panel" id="gh-setup-panel">
-<div class="sh">GitHub sync</div>
+<div class="sh">GitHub sync</div><button class="btn btn-light" type="button" onclick="ghOpenDialog()">Open an existing GitHub plan</button>
 <div id="gh-configured-view" style="display:none">
 <div id="p2-state" role="status" hidden><h3 id="p2-title"></h3><p id="p2-text"></p></div>
 <div style="font-size:13px">Repository · <strong id="gh-repo-display"></strong><br>Last verified match · <span id="gh-last-sync">None this session</span></div>
@@ -1956,6 +1985,7 @@ body.p2-hold> :not(#p2-hold,#re-dialog,#re-warning,script,style){display:none!im
 <p id="gh-original-status" role="status" hidden></p>
 <button class="btn btn-light" id="gh-disconnect" hidden onclick="ghDisconnect()">Disconnect GitHub</button>
 </details></section>
+<details class="panel" id="saved-plan-settings"><summary style="cursor:pointer;font-weight:600">Advanced settings</summary><div id="p4-bar"><div>Active profile &nbsp; <strong id="p4-active"></strong> &nbsp; <span id="p4-mode"></span></div><div><button id="pm-shortcut" type="button" onclick="p4Switch(true)">Manage profiles</button><button id="p4-switch" type="button" onclick="p4Switch()">Switch profile</button></div></div></details>
 <section class="panel" id="re-panel">
 <div class="sh">Plan History &amp; Recovery</div>
 <p>Version 1.5 · This profile keeps 20 automatic saves, 10 copies before replacements and any copies you pin. Clearing site data can erase every copy. Keep a separate JSON backup.</p>
@@ -2335,8 +2365,10 @@ function getIRMAAThresholdsForFiling(filing, tables) {
   if (filing === 'HOH') return tables.irmaaTHOH || tables.irmaaTSingle || tables.irmaaT || DEFAULT_TAX_TABLE_2026.irmaaThreshHOH;
   return tables.irmaaT || DEFAULT_TAX_TABLE_2026.irmaaThresh;
 }
-function getProjectionIncomeTargetInfo(state, yr, filing, tables) {
+function getProjectionIncomeTargetInfo(state, yr, filing, tables, taxExemptInterest=0) {
   const A = state || S;
+  const target=magiAt(A,yr,filing);
+  if(target)return {active:true,source:'income',targetIncome:magiLimitedTarget(target.target,target.controls,filing,tables,taxExemptInterest),fillMode:target.controls?.fillMode||'',label:'MAGI target'};
   const incomeRow = (A.ovIncomeLevel || []).find(r => {
     const s = parseInt(r.startYear) || 0, e = parseInt(r.endYear) || 9999;
     return yr >= s && yr <= e;
@@ -2344,9 +2376,10 @@ function getProjectionIncomeTargetInfo(state, yr, filing, tables) {
   const incomeLvlOv = resolveOverrideNonBlank(A.ovIncomeLevel, yr, 'magiTarget');
   if (incomeRow && incomeLvlOv != null) {
     const incomeHeadroom = parseF(incomeRow.headroom) || 0;
-    const targetIncome = parseF(incomeLvlOv) - incomeHeadroom;
+    const controls=magiControls(incomeRow);
+    const targetIncome = magiLimitedTarget(parseF(incomeLvlOv)-incomeHeadroom,controls,filing,tables,taxExemptInterest);
     return targetIncome > 0 && isFinite(targetIncome)
-      ? {active:true, source:'income', targetIncome, fillMode:'', label:'MAGI target'}
+      ? {active:true, source:'income', targetIncome, fillMode:controls?.fillMode||'', label:'MAGI target'}
       : null;
   }
 
@@ -2394,7 +2427,7 @@ function getIRMAALevelOptions(row, filing) {
   const thresh = getIRMAAThresholdsForFiling(rowFiling, tables);
   const opts = [['', 'Off']];
   IRMAA_TARGET_NAMES.forEach((name, lvl) => {
-    opts.push([String(lvl), lvl + ' - ' + name + ' ' + shortDollar(irmaaCeiling(thresh,Math.min(lvl + 1, thresh.length - 1),tables))]);
+    opts.push([String(lvl), lvl + ' · ' + shortDollar(irmaaCeiling(thresh,Math.min(lvl + 1, thresh.length - 1),tables)) + ' · ' + magiTiers[lvl]]);
   });
   return opts;
 }
@@ -3104,9 +3137,12 @@ async function calcCheckSaved(){
   if(!point){
    const {candidate}=reCandidate(raw);
    if(!p2Equal(plan,JSON.parse(JSON.stringify(candidate))))return true; // Existing migration review owns this case.
-   p2Hold(raw);
-   reEl('p2-reason').textContent='The local projection check is missing. Review the calculated results before recording a new baseline. Original figures cannot be verified.';
-   return false;
+   const profile=p4.profile,scope=recovery.scope,seq=recovery.seq,identity=JSON.stringify(ghGetConfig());
+   const unchanged=()=>reCheck(!p4.leaving&&profile===p4.profile&&scope===recovery.scope&&seq===recovery.seq&&raw===recovery.disk&&p4Get(STORAGE_KEY)===raw&&identity===JSON.stringify(ghGetConfig()),'The saved plan changed while it was opening. Try again.');
+   const proof=await calcProof(raw);unchanged();
+   const latest=points.filter(r=>r.scope===scope&&r.kind==='routine'&&!r.pending).sort((a,b)=>b.time-a.time)[0];
+   await reWrite({id:crypto.randomUUID(),scope,raw,proof,hash:await reHash(raw),time:Date.now(),reason:'Verified saved plan',pin:false,kind:'routine',pending:false,previous:latest?.id||null,app:'1.5',schema:1});
+   unchanged();calcVerified={raw,proof};return true;
   }
   const {method,digest,summary,seal}=point.proof;
   reCheck(method===calcId(plan)&&seal===await reHash(JSON.stringify([raw,method,digest,summary])),'The saved projection check cannot be verified.');
@@ -3656,12 +3692,46 @@ function restoreFrozenInheritedLots(current, saved) {
 }
 
 // Opt-in MAGI rules use only accepted plan tables, never the release feed.
-const magiMethods={manual:'Manual MAGI target',current:'Income-year IRMAA ceiling',official:'Latest official IRMAA ceiling',projected:'Projected IRMAA · two years ahead'};
+const magiMethods={official:'Latest published IRMAA limits',projected:'Projected Medicare-year IRMAA limits',current:'Income-year IRMAA limits',manual:'Fixed income target (MAGI)'};
+function magiMethodOptions(incomeKey='current'){
+ return [['official',magiMethods.official],['projected',magiMethods.projected],[incomeKey,magiMethods.current],['manual',magiMethods.manual]];
+}
+function magiMethodHelp(method,y){
+ y=+y||+S.startYear;
+ return ({official:'Uses the latest official IRMAA table already accepted in your plan, without adding inflation. A newer table applies only after you accept it.',projected:'Uses the Medicare premium year’s limits: '+y+' income affects '+(y+2)+' Medicare. Unknown future limits follow your plan’s IRMAA inflation assumption.',current:'Uses each income year’s limits: '+y+' limits for '+y+' income, even though the Medicare bill comes in '+(y+2)+'.',manual:'Uses the same annual Medicare MAGI amount throughout the selected years. It includes tax-exempt interest and does not increase with inflation.'})[method==='cap'?'current':method]||'';
+}
+function magiFillHelp(mode,manual=false){
+ return mode==='R'?'Prefer Roth withdrawals for additional funding above the target. Required income can still exceed it.':mode==='F'?'If regular income already exceeds the target, fill toward the next IRMAA tier. A federal tax bracket limit disables this extra fill.':'Do not add conversions when regular income is already above the target.'+(manual?' A fixed amount has no next IRMAA tier.':'');
+}
+function magiBracketOptions(A,y,saved=''){
+ const tables=getScaledTables(A,y),filing=magiFiling(A,y),bkts=getOrdinaryBrackets(filing,tables)||[];
+ const out=[['','No federal tax bracket limit'],...bkts.map((b,i)=>[String(b[1]),Math.round(b[1]*100)+'%'+(i<bkts.length-1?' · income limit '+magiMoney(bkts[i+1][0]+getStdDedBaseForFiling(filing,tables)):' · no upper limit')])];
+ if(saved!==''&&!out.some(([v])=>v===String(saved))){
+   const match=out.find(([v])=>v!==''&&Math.abs(+v-+saved)<.0001);
+   if(match)match[0]=String(saved);else out.push([String(saved),'Saved tax bracket · '+Math.round(+saved*100)+'%']);
+ }
+ return out;
+}
+function magiControlsValidate(rule,manual=false){
+ if(rule.fillMode!=null&&!['','F','R'].includes(rule.fillMode))throw Error('Choose a valid Roth fill mode.');
+ if(manual&&rule.fillMode==='F')throw Error('A fixed income target has no next IRMAA tier. Choose No extra fill or Use Roth above target.');
+ if(rule.maxBracket!=null&&rule.maxBracket!==''&&(!Number.isFinite(+rule.maxBracket)||+rule.maxBracket<=0||+rule.maxBracket>1))throw Error('Choose a valid maximum federal tax bracket.');
+ if(rule.bracketHeadroom!=null&&rule.bracketHeadroom!==''&&(!Number.isFinite(+rule.bracketHeadroom)||+rule.bracketHeadroom<0||+rule.bracketHeadroom>=1e10))throw Error('Enter a nonnegative federal tax bracket buffer.');
+}
+function magiControls(rule){
+ if(!rule||!['fillMode','maxBracket','bracketHeadroom'].some(k=>Object.hasOwn(rule,k)))return null;
+ return {fillMode:rule.fillMode||'',maxBracket:rule.maxBracket||'',bracketHeadroom:parseF(rule.bracketHeadroom)||0};
+}
+function magiLimitedTarget(target,controls,filing,tables,taxExemptInterest=0){
+ const cap=controls?getMaxBracketCeiling(controls.maxBracket,filing,tables):null;
+ return cap==null?target:Math.min(target,Math.max(0,cap-controls.bracketHeadroom+taxExemptInterest));
+}
 const magiTiers=['Standard premium · no surcharge','First surcharge','Second surcharge','Third surcharge','Fourth surcharge'];
 function magiCovers(r,y){return y>=(+r.startYear||0)&&y<=(+r.endYear||9999)}
 function magiClosed(A,y){return yearResultsFrozen(A,y)||A.yearEndCloseouts?.[y]?.status==='final'}
 function magiValidate(r){
  const q=r.magiRule;
+ if(q)magiControlsValidate(q);
  const tier=v=>Number.isInteger(v)&&v>=0&&v<5;
  const money=v=>Number.isFinite(v)&&v>=0&&v<1e10;
  if(!q||!['current','official','projected'].includes(q.method)||!tier(q.tier)||!money(q.buffer)||![0,100,1000].includes(q.round)||
@@ -3691,26 +3761,60 @@ function magiInfo(A,y,rule,filing=magiFiling(A,y)){
  const override=manual?parseF(manual.magiTarget)-(parseF(manual.headroom)||0):annual.target;
  const target=override??calculated;
  const status=basis>tableYear?'Projected':table._sourceStatus?.irmaa==='official'?'Official':table._sourceStatus?.irmaa==='projected'?'Projected':'Entered';
- return {y,paid,basis,tableYear,status,tier,filing,ceiling,buffer,raw,calculated,target,override,manual:!!manual};
+ const controls=magiControls(manual||rule);
+ if(controls&&!manual&&annual.target==null&&tier<4){
+   const nextRaw=irmaaCeiling(getIRMAAThresholdsForFiling(filing,tables),tier+2,tables)-buffer;
+   controls.nextTarget=rule.round?Math.floor(nextRaw/rule.round)*rule.round:nextRaw;
+ }
+ return {y,paid,basis,tableYear,status,tier,filing,ceiling,buffer,raw,calculated,target,override,manual:!!manual,...(controls?{controls}:{})};
 }
+function globalMagiValidate(A){
+ const q=A.rothConversionTarget;
+ if(q==null)return;
+ const validate=rule=>{
+   if(rule?.method==='manual'){
+     magiControlsValidate(rule,true);
+     if(!Number.isFinite(rule.target)||rule.target<0||rule.target>=1e10)throw Error('Enter a nonnegative global MAGI target.');
+   }else if(rule?.method!=='cap')magiValidate({startYear:A.startYear,endYear:A.endYear,magiRule:rule});
+ };
+ validate(q);
+ if(q.preservedYears!=null){
+   reCheck(typeof q.preservedYears==='object'&&!Array.isArray(q.preservedYears),'Check the preserved Roth target years.');
+   for(const [y,rule] of Object.entries(q.preservedYears)){
+     reCheck(/^\d{4}$/.test(y)&&rule&&typeof rule==='object'&&!rule.preservedYears,'Check the preserved Roth target for '+y+'.');
+     validate(rule);
+   }
+ }
+}
+function globalMagiRule(A,y){return A.rothConversionTarget?.preservedYears?.[y]??A.rothConversionTarget;}
 function magiAt(A,y,filing){
  const r=(A.ovIncomeLevel||[]).find(r=>r.magiRule&&magiCovers(r,y));
- return r?magiInfo(A,y,r.magiRule,filing):null;
+ if(r)return magiInfo(A,y,r.magiRule,filing);
+ const q=globalMagiRule(A,y);
+ // Annual targets (including Off) take priority. Setup retains the prior global
+ // rule for closed years; a later closeout does not switch a year's target.
+ if(!q||q.method==='cap'||resolveOverrideRowNonBlank(A.ovIncomeLevel,y,'magiTarget')||
+    (A.ovIRMAA||[]).some(r=>magiCovers(r,y)))return null;
+ if(q.method==='manual')return {y,paid:y+2,target:q.target,override:q.target,manual:false,tier:null,filing:filing??magiFiling(A,y),...(magiControls(q)?{controls:magiControls(q)}:{})};
+ return magiInfo(A,y,q,filing);
 }
 // Expand only for this calculation. The saved strategy always retains its method and overrides.
 function magiProjection(A){
- if(!A.ovIncomeLevel?.some(r=>r.magiRule))return A;
- const rows=A.ovIncomeLevel.filter(r=>!r.magiRule);
+ if(!A.rothConversionTarget&&!A.ovIncomeLevel?.some(r=>r.magiRule))return A;
+ globalMagiValidate(A);
+ const rows=(A.ovIncomeLevel||[]).filter(r=>!r.magiRule);
  for(let y=+A.startYear;y<=+A.endYear;y++){
    if(yearResultsFrozen(A,y))continue;
    const t=magiAt(A,y);
-   if(t&&!t.manual)rows.unshift({startYear:y,endYear:y,magiTarget:t.target});
+   if(t&&!t.manual)rows.unshift({startYear:y,endYear:y,magiTarget:t.target,...(t.controls?{fillMode:t.controls.fillMode,maxBracket:t.controls.maxBracket,bracketHeadroom:t.controls.bracketHeadroom,_nextIRMAATarget:t.controls.nextTarget}:{})});
  }
  return {...A,ovIncomeLevel:rows};
 }
 function magiLabel(r){
  const q=r.magiRule;
- return q?magiMethods[q.method]+' · '+magiTiers[q.tier]+' · '+magiMoney(q.buffer)+' buffer'+(q.round?' · round down to '+magiMoney(q.round):'')+(Object.keys(q.years).length?' · annual overrides':''):'Manual MAGI target';
+ const control=magiControls(q||r);
+ const suffix=control?(control.fillMode?' · '+(IRMAA_FILL_MODE_OPTIONS.find(([v])=>v===control.fillMode)?.[1]||''):'')+(control.maxBracket?' · maximum federal tax bracket '+Math.round(+control.maxBracket*100)+'%':''):'';
+ return (q?magiMethods[q.method]+' · '+magiTiers[q.tier]+' · '+magiMoney(q.buffer)+' buffer'+(q.round?' · round down to '+magiMoney(q.round):'')+(Object.keys(q.years).length?' · annual overrides':''):'Fixed income target (MAGI)')+suffix;
 }
 function magiMoney(n){return Number.isFinite(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2}):'—'}
 function fundingReview(plan,old,next){
@@ -3759,24 +3863,24 @@ function fundingReview(plan,old,next){
 
 function magiReview(a,b,old,next){
  const box=reEl('magi-review');box.hidden=true;box.replaceChildren();
- if(![a,b].some(A=>A?.ovIncomeLevel?.some(r=>r.magiRule)))return;
+ if(![a,b].some(A=>A?.rothConversionTarget||A?.ovIncomeLevel?.some(r=>r.magiRule)))return;
  const val=(A,r)=>{
    if(!r||!A?.taxTables||r.resultsFrozen)return null;
    const t=magiAt(A,r.yr,r.taxFiling);
-   if(t)return t.target;
+   if(t)return magiLimitedTarget(t.target,t.controls,r.taxFiling,getScaledTables(A,r.yr),r.taxExemptInterest||0);
    const info=getProjectionIncomeTargetInfo(A,r.yr,r.taxFiling,getScaledTables(A,r.yr));
    return info?.targetIncome;
  };
  const lines=[];
  for(const [y,r] of next){
    const p=old.get(y);
-   if(r.resultsFrozen||(!a?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))&&!b?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))))continue;
+   if(r.resultsFrozen||(!a?.rothConversionTarget&&!b?.rothConversionTarget&&!a?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))&&!b?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))))continue;
    const u=val(a,p),v=val(b,r),m=next.get(y+2);
    if([[u,v],[p?.magi,r.magi],[p?.rothConv,r.rothConv],[old.get(y+2)?.irmaaTx,m?.irmaaTx]].every(([before,after])=>before===after))continue;
    const diff=(l,h)=>magiMoney(l)+(l!==h?' → '+magiMoney(h):'');
    const rule=b.taxTables?magiAt(b,y,r.taxFiling):null;
    let room=v==null||r.magi==null?'':r.magi>v?' · Above target by '+magiMoney(r.magi-v):'';
-   if(rule&&Number.isFinite(r.magi)){
+   if(rule&&Number.isInteger(rule.tier)&&Number.isFinite(r.magi)){
      const paid=getScaledTables(b,y+2);
      const limit=irmaaCeiling(getIRMAAThresholdsForFiling(r.taxFiling,paid),rule.tier+1,paid);
      const gap=limit-r.magi;
@@ -4538,7 +4642,7 @@ function calcBaseline(S, checkIn, comparison) {
     const headroom = irmaaHeadroom; // kept for IRMAA block below
     // Priority logic (Income Level always wins when active):
     // 1. Income Level override (ovIncomeLevel row) — takes precedence over everything
-    // 2. IRMAA override row (ovIRMAA) — next priority. Off + Max Bracket works as a bracket target.
+    // 2. IRMAA override row (ovIRMAA) — next priority. Off + Maximum federal tax bracket works as a bracket target.
     // 3. Global IRMAA input setting (S.irmaaTarget) — only if no income override active
     // 4. Tax Fill — only if neither income nor IRMAA/bracket target active
     const incomeOvActive = incomeOvRow != null && incomeLvlOv != null;
@@ -4595,7 +4699,7 @@ function calcBaseline(S, checkIn, comparison) {
         };
 
         // The IRMAA Roth-above-target option can also route ordinary funding to Roth.
-        const fundingTargetInfo = getProjectionIncomeTargetInfo(S, yr, taxFiling, tables);
+        const fundingTargetInfo = getProjectionIncomeTargetInfo(S, yr, taxFiling, tables, taxExemptInterest);
         const protectTaxableFunding = !!(fundingTargetInfo && fundingTargetInfo.targetIncome > 0 && fundingTargetInfo.fillMode === 'R');
         const useRothAboveTargetFunding = protectTaxableFunding;
         const qualDivsForFunding = fedTaxableDivInt;
@@ -4794,7 +4898,13 @@ function calcBaseline(S, checkIn, comparison) {
           assignRothConversionDraws();
 
         } else if (incomeOvActive && rothConvAvailTotal > 0) {
-          const target = parseF(incomeLvlOv) - incomeHeadroom;
+          const controls=magiControls(incomeOvRow),before=agi+taxExemptInterest;
+          let target=parseF(incomeLvlOv)-incomeHeadroom;
+          if(controls){
+            const cap=getMaxBracketCeiling(controls.maxBracket,taxFiling,tables);
+            if(controls.fillMode==='F'&&before-target>=10&&cap==null&&Number.isFinite(incomeOvRow._nextIRMAATarget))target=incomeOvRow._nextIRMAATarget;
+            target=magiLimitedTarget(target,controls,taxFiling,tables,taxExemptInterest);
+          }
           for (let pass = 0; pass < 6; pass++) {
             const tSS = calcTaxableSS(grossSS, agiExSS + rothConv + grossSS, taxFiling, taxExemptInterest);
             const curAGI = agiExSS + tSS + rothConv;
@@ -4804,6 +4914,17 @@ function calcBaseline(S, checkIn, comparison) {
             if (curMAGI < target) {
               rothConv = Math.min(rothConv + diff, rothConvAvailTotal);
             } else break;
+          }
+          if(controls&&rothConv>0){
+            const magiAfter=amount=>agiExSS+amount+taxExemptInterest+calcTaxableSS(grossSS,agiExSS+amount+grossSS,taxFiling,taxExemptInterest);
+            if(magiAfter(rothConv)>target){
+              let lower=0,upper=rothConv;
+              for(let pass=0;pass<40&&upper-lower>.01;pass++){
+                const amount=(lower+upper)/2;
+                if(magiAfter(amount)<=target)lower=amount;else upper=amount;
+              }
+              rothConv=lower;
+            }
           }
           assignRothConversionDraws();
         } else if (taxFillActive && rothConvAvailTotal > 0) {
@@ -6583,7 +6704,7 @@ function syncMatches(remote){
   const data=reValidate(remote.raw);
   const plan=JSON.parse(recovery.disk);
   return p2Equal(plan,JSON.parse(JSON.stringify(S)))&&
-    (p2Equal(data,plan)||(ghGetConfig()?.originalFile===true&&sameEarlierPlan(remote.raw,plan)));
+    syncEquivalent(remote.raw,recovery.disk);
 }
 function syncPresent(remote,verified=false){
   const same=syncMatches(remote);
@@ -6602,12 +6723,15 @@ function syncPresent(remote,verified=false){
 function p2Hold(raw,reason){
   recovery.blocked=true;
   recovery.paused=true;
-  recovery.held=raw;
+  recovery.held=raw;reEl('re-warning').hidden=true;
   document.body.classList.add('p2-hold');
   reEl('p2-hold').hidden=false;
-  reEl('p2-reason').textContent=reason||'This saved plan needs adjustments to open in Version 1.5. Your original is unchanged. Review the differences or keep the original and return later.';
+  reEl('p2-hold-title').textContent='Couldn’t open your saved plan';
+  reEl('p2-github-path').hidden=!ghIsConfigured();
+  reEl('p2-github-path').querySelector('p').textContent='Check this browser’s connection to your saved GitHub plan.';
+  reEl('p2-reason').textContent=reason||'The saved file could not be read by this app. No saved data was replaced.';
   reEl('p2-original').hidden=raw==null;
-  reEl('p2-review').hidden=!!reason;
+  reEl('p2-review').hidden=true;
   reEl('p2-history').append(reEl('re-list'));
   reHistory();
 }
@@ -6660,6 +6784,13 @@ async function p2Check(resume=false){
     reCheck(seq===recovery.seq&&disk===recovery.disk&&!recovery.busy&&!recovery.pending,'Plan changed during the check. Checking again shortly.');
     if(cfg.originalFile)reCheck(remote.raw,'Original file unavailable. Check your repository.');
     recovery.remote=remote;
+    if(syncOpening&&syncOpening.disk===disk&&syncOpening.seq===seq&&!_dbt&&!recovery.dirty&&!edits&&!y3Unsaved()&&!setupAnnualHasEdits()&&!setupStrategyHasEdits()){
+      await syncCacheRemote(remote,()=>{reAssert();reCheck(current()&&disk===recovery.disk&&seq===recovery.seq,'Plan changed during GitHub load.');});
+      syncOpening=null;
+      if(await calcCheckSaved()&&p2Startup()){proj=runProjection(S);loadUI();renderAll();syncPresent(remote,true);}
+      return;
+    }
+    if(syncOpening)syncOpening=null;
     const ready=!!disk&&!recovery.blocked&&!recovery.dirty&&!recovery.failed&&!edits;
     if(!ready){
       syncPresent(remote,true);
@@ -6688,7 +6819,7 @@ function p2RemoteError(e){
   syncRetry();
 }
 function p2Field(path){
-  const names={ovIRMAA:'IRMAA targets',ovIncomeLevel:'Income targets',ovTaxFill:'Bracket fill',ovAcaIncomeTarget:'ACA targets',ovSpending:'Spending overrides',ovRothTaxFunding:'Conversion tax funding',calculationVersion:'Calculation method',wages:'Wages',regularIraDistributions:'Traditional IRA distributions',pre2020InheritedDistributions:'Pre-2020 inherited IRA',post2020InheritedDistributions:'Post-2020 inherited IRA',rothConversions:'Roth conversions',agi:'AGI',federalIncomeTax:'Federal tax',stateIncomeTax:'State tax',checkIn:'Annual Check-In',closeout:'Actuals',name1:'Primary person',name2:'Spouse or partner',filing:'Filing status',by1:'Primary birth year',by2:'Partner birth year',growthRate:'Annual growth rate',baseSpend:'Legacy annual spending',spending:'Spending',soy:'Annual check-in',irmaaTarget:'IRMAA target level',_m_by1fixed:'Birth year reviewed',_m_irmaaLevelSchemeV2:'Updated IRMAA numbering',_m_baseSpendMigrated:'Spending moved to check-in',yearEndCloseouts:'Year-end results',frozenYearResults:'Frozen results',incomeTax:'Income tax',magi:'MAGI'};
+  const names={ovIRMAA:'IRMAA targets',ovIncomeLevel:'Income targets',ovTaxFill:'Bracket fill',ovAcaIncomeTarget:'ACA targets',ovSpending:'Spending overrides',ovRothTaxFunding:'Conversion tax funding',calculationVersion:'Calculation method',wages:'Wages',regularIraDistributions:'Traditional IRA distributions',pre2020InheritedDistributions:'Pre-2020 inherited IRA',post2020InheritedDistributions:'Post-2020 inherited IRA',rothConversions:'Roth conversions',agi:'AGI',federalIncomeTax:'Federal tax',stateIncomeTax:'State tax',checkIn:'Annual Check-In',closeout:'Actuals',name1:'Primary person',name2:'Spouse or partner',filing:'Filing status',by1:'Primary birth year',by2:'Partner birth year',growthRate:'Annual growth rate',baseSpend:'Legacy annual spending',spending:'Spending',soy:'Annual check-in',irmaaTarget:'IRMAA target level',rothConversionTarget:'Global Roth conversion target',preservedYears:'Closed-year targets',_m_by1fixed:'Birth year reviewed',_m_irmaaLevelSchemeV2:'Updated IRMAA numbering',_m_baseSpendMigrated:'Spending moved to check-in',yearEndCloseouts:'Year-end results',frozenYearResults:'Frozen results',incomeTax:'Income tax',magi:'MAGI'};
   return path.split(' › ').map(k=>Object.hasOwn(names,k)?names[k]:k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())).join(' › ');
 }
 function p2Value(path,v){
@@ -6718,7 +6849,7 @@ function reKey(){
  return STORAGE_KEY+':history:'+(cfg?.originalFile?'original/'+priorRepo(cfg):reScope());
 }
 function reAssert(){
-  reCheck((ghGetConfig()?.originalFile===true?priorFile:profileFile)===reRemoteFile &&
+  reCheck(syncFileFor(ghGetConfig())===reRemoteFile &&
     reScope()===recovery.scope && p4Get(STORAGE_KEY)===recovery.disk,
     'Another tab or connection changed this plan. Export your edits and reopen before continuing.');
 }
@@ -6803,7 +6934,9 @@ async function rePrune(){
 async function reCommit(raw,reason,working,guard,reviewed=null,lockedConsent=null){
   reAssert();
   const old=recovery.disk;
-  if(old&&old!==raw&&lockedYearChanges(reValidate(old),reValidate(raw),reviewed).length){
+  if(old&&old!==raw&&((reason==='GitHub load'&&lockedConsent?.remoteCache)||(reason==='migration'&&lockedConsent?.startupFormat))){
+    lockedConsent.assert(old,raw); // Selected-source loading and format upgrades do not apply editing rules.
+  }else if(old&&old!==raw&&lockedYearChanges(reValidate(old),reValidate(raw),reviewed).length){
     if(!lockedConsent)throw Object.assign(new Error('A locked year would change. Review and explicitly allow it first.'),{lockedYearChange:true});
     lockedConsent.assert(old,raw);
   }
@@ -6899,7 +7032,9 @@ function reInit(){
   window.addEventListener('beforeunload',e=>{
     if(edits||recovery.pending||recovery.dirty||recovery.busy||p4.writes||_dbt){e.preventDefault();e.returnValue='';}
   });
-  window.addEventListener('online',()=>{if(ghIsConfigured())p2Check();});
+  window.addEventListener('online',()=>syncOnReturn(true));
+  window.addEventListener('focus',()=>syncOnReturn());
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncOnReturn();else clearTimeout(syncReturnTimer);});
   window.addEventListener('storage',e=>{
     if([null,STORAGE_KEY,GH_CONFIG_KEY].includes(e.key)){
       reEl('re-list').replaceChildren();
@@ -6932,7 +7067,8 @@ function reValidate(raw){
   for(const k of ['soy','yearEndCloseouts','frozenYearResults'])if(x[k]!=null)
     reCheck(typeof x[k]==='object'&&!Array.isArray(x[k]),'Invalid '+k+' records.');
   p2Inspect(x);y3Validate(x);
-  for(const row of x.ovIncomeLevel||[])if(row.magiRule!=null)magiValidate(row);
+  for(const row of x.ovIncomeLevel||[])if(row.magiRule!=null)magiValidate(row);else magiControlsValidate(row,true);
+  globalMagiValidate(x);
   return x;
 }
 function reCandidate(raw,rateOnly=false){
@@ -7047,7 +7183,7 @@ function reCompare(current,proposed,base,results,source){
 // Decisions share the profile's verified, encrypted database but never enter recovery retention or plan exports.
 // A Lab proposes a copy. Only these top-level fields can cross the review boundary.
 const labKeys={
- 'Roth Lab':['ovIRMAA','ovIncomeLevel','ovTaxFill','ovAcaIncomeTarget','ovRothTaxFunding','irmaaTarget','irmaaFillMode','irmaaHeadroom','irmaaMaxBracket','irmaaBracketHeadroom','rothConvTaxFunding'],
+ 'Roth Lab':['ovIRMAA','ovIncomeLevel','ovTaxFill','ovAcaIncomeTarget','ovRothTaxFunding','irmaaTarget','irmaaFillMode','irmaaHeadroom','irmaaMaxBracket','irmaaBracketHeadroom','rothConversionTarget','rothConvTaxFunding'],
  'Risk Lab':['ovSpending'],
  'Bucket Lab':['bucketPolicies','bucketShortYears','bucketIntermediateYears','bucketSeedYear','bucketFundingHoldings','bucketFundingSchemaVersion','restrictedInvestments'],
  'Insurance Lab':['lifeInsurance']
@@ -7352,7 +7488,7 @@ function pcClear(){
  cancel.onclick=()=>{if(!recovery.busy)reEl('re-dialog').close()};
  document.querySelectorAll('#re-dialog th.lab-metric').forEach(el=>el.remove());
  reEl('calc-details').hidden=true;
- reEl('pc-later').hidden=false;
+ reEl('pc-later').hidden=true;
  reEl('re-fields').closest('details').hidden=false;
  const later=reEl('pc-later');
  later.textContent='Later';later.onclick=()=>{if(!recovery.busy)reEl('re-dialog').close();};
@@ -7720,7 +7856,7 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
    notes.push('No matching local projection check. Any current figures shown are estimates recalculated here.');
   }
   if(action==='migration'){
-    reEl('re-caption').textContent='Saved values → proposed Version 1.5 values. Cancel or Later keeps your original unchanged. Accepting saves the adjusted plan locally and creates a recovery copy.';
+    reEl('re-caption').textContent='Open this browser’s saved copy using this version of the app. Back leaves it unchanged.';
     reEl('re-transform').hidden=true;
     reEl('re-fields').closest('details').open=true;
   }
@@ -7822,6 +7958,18 @@ function rePreview(raw,action,remote=null,prior=null,sourceLabel='',release=null
     if(held&&recovery.blocked)reEl('p2-reason').textContent='No changes applied. Your original is preserved. You can review it again here or reopen the app later.';
   };
   if(action==='plan edits'&&sourceLabel==='Strategy')compactStrategyReview(current||{},candidate,previous,result);
+  if(held||['restore','GitHub load','upload'].includes(action)){
+    reEl('pc-later').hidden=true;reEl('pc-reject').hidden=true;
+    const cancel=dialog.querySelector('footer button:not([id])');cancel.textContent=held?'Back':'Keep current plan';
+    dialog.classList.add('compact-strategy-review');
+    const summary=reEl('strategy-review-summary');summary.hidden=false;summary.replaceChildren();
+    reEl('re-details').open=false;reEl('re-details-toggle').hidden=false;
+    reEl('re-title').textContent=push?'Replace the GitHub plan?':action==='GitHub load'?'Open the GitHub plan?':held?'Open this browser copy?':'Restore this saved version?';
+    reEl('re-caption').textContent=push?'This uploads your browser’s saved plan. Keep current plan closes without uploading.':action==='GitHub load'?'Use the GitHub copy in this browser. A recovery copy is kept first.':held?'This uses the older copy stored in this browser. To open the plan from another browser, go Back and choose Open my GitHub plan.':'This replaces your current plan with the selected saved version. A recovery copy lets you undo it.';
+    let compatible=false;try{compatible=onlyTransferMetadata(incoming,JSON.parse(data),result);}catch{}
+    for(const line of ['Plan: '+(candidate.name1||p4.profile.label)+' · '+candidate.startYear+'–'+candidate.endYear,compatible?'Only saved-file compatibility fields are added. No existing inputs or calculated results change.':'View details to compare the changed inputs and projected results.']){const p=document.createElement('p');p.textContent=line;summary.append(p);}
+    if(held)apply.textContent='Use this browser copy';
+  }
   if(!push)lockedConsent=renderLockedYearReview(current||{},candidate,result);
   dialog.showModal();
   dialog.scrollTop=0;
@@ -8171,7 +8319,8 @@ function ghMode() {
 // Do not infer ownership from a name, current balances or the presence of a token.
 const priorFile='finance_model_data.json';
 const profileFile='finance_model_stable15_'+p4.profile.syncId+'.json';
-let reRemoteFile=ghGetConfig()?.originalFile===true?priorFile:profileFile;
+function syncFileFor(cfg){return cfg?.originalFile===true?priorFile:cfg?.remoteSyncId&&p4ID(cfg.remoteSyncId)?'finance_model_stable15_'+cfg.remoteSyncId+'.json':profileFile;}
+let reRemoteFile=syncFileFor(ghGetConfig());
 const priorStop=STORAGE_KEY+':originalSyncOff';
 function priorRepo(cfg){return (cfg.owner+'/'+cfg.repo).toLowerCase();}
 function syncFileUI(){
@@ -8179,7 +8328,7 @@ function syncFileUI(){
   reEl('gh-original').hidden=original||!ghIsConfigured()||p4List()[0]?.id!==p4.profile.id;
   reEl('gh-original-status').hidden=true;
   reEl('p4-filename').textContent=reRemoteFile;
-  reEl('p4-code-label').textContent=p4.profile.syncId;
+  reEl('p4-code-label').textContent=ghGetConfig()?.remoteSyncId||p4.profile.syncId;
   reEl('p4-code-label').parentElement.hidden=original;
   reEl('sync-help').textContent=original?'This plan continues using your original GitHub file. A new profile uses a separate file.':'To open this plan in another browser, enter this sync code when creating the profile and connect the same private repository.';
 }
@@ -8192,13 +8341,13 @@ function sameEarlierPlan(raw,local){
 }
 async function earlierProof(cfg,earlier){
   const profile=p4.profile;
-  if(profile.newPlanDefaults||profile.originalSource==='browser'||localStorage.getItem(priorStop))return null;
-  if(profile.originalSource&&profile.originalSource!==priorRepo(cfg))return null;
-  if(earlier)return earlier.remote?{raw:earlier.raw,confirmed:true}:null;
+  if(profile.newPlanDefaults||localStorage.getItem(priorStop))return null;
+  if(profile.originalSource&&profile.originalSource!=='browser'&&profile.originalSource!==priorRepo(cfg))return null;
+  if(earlier)return {raw:earlier.raw,confirmed:earlier.remote===true};
   const rows=await reRows();
   if(rows.some(r=>r.reason==='Before connection'||r.reason==='Before disconnect'))return null;
-  const transfer=rows.find(r=>!r.pending&&r.kind==='routine'&&r.reason==='Version 1.5 transfer')||
-    rows.find(r=>!r.pending&&r.kind==='protected'&&r.reason==='Original Version 1.5 plan');
+  const transfer=rows.find(r=>!r.pending&&r.kind==='protected'&&r.reason==='Original Version 1.5 plan')||
+    rows.find(r=>!r.pending&&r.kind==='routine'&&r.reason==='Version 1.5 transfer');
   if(transfer){
     const saved=await reRead(transfer.id);
     return {raw:saved.raw,confirmed:profile.originalSource===priorRepo(cfg)};
@@ -8212,7 +8361,7 @@ async function earlierProof(cfg,earlier){
   return null;
 }
 async function restoreEarlierSync(earlier){
-  if(!recovery.disk||recovery.blocked||recovery.failed||p4Get(GH_CONFIG_KEY)!==null||localStorage.getItem(priorStop))return;
+  if(!recovery.disk||recovery.failed||p4Get(GH_CONFIG_KEY)!==null||localStorage.getItem(priorStop))return;
   const old=earlierConfig();
   if(!old||p4List()[0]?.id!==p4.profile.id)return;
   const cfg={owner:old.owner,repo:old.repo,token:old.token,originalFile:true};
@@ -8245,7 +8394,7 @@ async function restoreEarlierSync(earlier){
 }
 
 function reRemoteURL(cfg){
-  return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+'/contents/'+(cfg.originalFile===true?priorFile:profileFile);
+  return 'https://api.github.com/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+'/contents/'+syncFileFor(cfg);
 }
 function reHeaders(cfg){return {Authorization:'token '+cfg.token,Accept:'application/vnd.github.v3+json'};}
 async function reRemoteRead(cfg){
@@ -8273,16 +8422,27 @@ function syncCanonical(raw){
  const sort=value=>Array.isArray(value)?value.map(sort):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,sort(value[k])])):value;
  return JSON.stringify(sort(reValidate(raw)));
 }
+let syncVerifiedPair=null;
 function syncEquivalent(a,b){
  if(a==null||b==null)return a===b;
- return syncCanonical(a)===syncCanonical(b)||(ghGetConfig()?.originalFile===true&&sameEarlierPlan(a,reValidate(b)));
+ const left=syncCanonical(a),right=syncCanonical(b),pair=syncVerifiedPair;
+ const paired=pair&&pair.profile===p4.profile&&pair.key===reKey()&&pair.identity===JSON.stringify(ghGetConfig())&&((left===pair.remote&&right===pair.local)||(right===pair.remote&&left===pair.local));
+ return left===right||paired||sameEarlierPlan(a,reValidate(b))||sameEarlierPlan(b,reValidate(a));
 }
 async function syncRemember(remote,localRaw,guard=()=>true){
  if(!remote?.raw||!localRaw)return;
  const key=reKey(),identity=JSON.stringify(ghGetConfig()),profile=p4.profile;
- const payload=JSON.stringify({version:1,sha:remote.sha,remoteHash:await reHash(syncCanonical(remote.raw)),localHash:await reHash(syncCanonical(localRaw))});
+ const remoteCanonical=syncCanonical(remote.raw),localCanonical=syncCanonical(localRaw);
+ const payload=JSON.stringify({version:1,sha:remote.sha,remoteHash:await reHash(remoteCanonical),localHash:await reHash(localCanonical)});
  const check=()=>{reAssert();reCheck(profile===p4.profile&&key===reKey()&&identity===JSON.stringify(ghGetConfig())&&guard()!==false,'Sync connection changed.');};
- check();await p4Put(key+':sync-base',payload,check);
+ check();await p4Put(key+':sync-base',payload,check);check();
+ syncVerifiedPair={profile,key,identity,remote:remoteCanonical,local:localCanonical};
+}
+async function syncKnownPair(remote,localRaw){
+ try{
+  const saved=JSON.parse(p4Get(reKey()+':sync-base')||'null');
+  return saved?.version===1&&!!remote?.raw&&!!localRaw&&saved.remoteHash===await reHash(syncCanonical(remote.raw))&&saved.localHash===await reHash(syncCanonical(localRaw));
+ }catch{return false;}
 }
 async function syncKnownBase(remote){
  const saved=JSON.parse(p4Get(reKey()+':sync-base')||'null');
@@ -8319,16 +8479,17 @@ function syncRetry(){
  if(!ghIsConfigured()||p4.leaving)return;
  const profile=p4.profile,key=reKey(),delay=_ghRetryDelay;
  _ghRetryDelay=Math.min(60000,delay*2);
- _ghRetryTimer=setTimeout(()=>{
+ _ghRetryTimer=setTimeout(async()=>{
   if(profile!==p4.profile||key!==reKey()||p4.leaving||!ghIsConfigured())return;
   if(recovery.busy||recovery.checking||edits||reEl('re-dialog').open){syncRetry();return;}
-  p2Check();
+  if(syncReturnPending&&document.visibilityState==='hidden'){syncRetry();return;}
+  if(!syncReturnPending||!await syncCheckOnReturn()){syncReturnPending=false;p2Check();}
  },delay);
 }
 function syncConflict(message){return Object.assign(new Error(message),{syncConflict:true});}
 async function rePush(raw,base,guard,automatic=false){
  const cfg=ghGetConfig(),profile=p4.profile;
- reCheck((cfg?.originalFile===true?priorFile:profileFile)===reRemoteFile,'Sync file changed. Reopen the plan.');
+ reCheck(syncFileFor(cfg)===reRemoteFile,'Sync file changed. Reopen the plan.');
  reCheck(cfg&&base,'Check the current GitHub plan before uploading.');
  const identity=JSON.stringify(cfg);
  const check=(latest=true)=>{
@@ -8396,6 +8557,126 @@ async function retryOriginalSync(){
  }finally{recovery.busy=false;}
  if(ghIsConfigured())await p2Check();
 }
+// A connected profile opens the saved GitHub file before inspecting its device cache.
+// This preference applies to reopening the app; competing edits in an open session still conflict.
+let syncOpening=null;
+async function syncCacheRemote(remote,guard){
+  if(!remote.raw)return;
+  const original=reValidate(remote.raw),{candidate,result}=reCandidate(remote.raw);
+  const clean=JSON.parse(JSON.stringify(candidate));
+  const old=recovery.disk,identity=JSON.stringify(ghGetConfig()),profile=p4.profile;
+  let raw=JSON.stringify(clean);
+  if(old&&await syncKnownPair(remote,old)){
+    const local=reValidate(old),checked=JSON.parse(JSON.stringify(reCandidate(old).candidate));
+    if(p2Equal(local,checked))raw=old; // Retain identifiers established on the first format conversion.
+  }
+  let sameOriginal=false;
+  try{sameOriginal=!!old&&old!==raw&&syncCanonical(old)===syncCanonical(remote.raw);}catch{} // A broken device cache must not block a valid GitHub file.
+  if(sameOriginal)reCheck(await calcCheckSaved(),'The saved calculation check needs review.');
+  const existingProof=old===raw&&(await reRows()).some(r=>r.kind==='routine'&&r.raw===raw&&r.proof&&!r.pending);
+  guard();
+  // An unchanged file retains its prior calculation check; opening must not mask calculation drift.
+  if(!existingProof&&raw!==remote.raw){guard();await rePoint(remote.raw,'Original GitHub plan before format update');}
+  if(!existingProof)await reCommit(raw,'GitHub load',null,guard,null,{remoteCache:true,assert:(before,after)=>{
+    guard();reCheck(before===old&&after===raw,'GitHub cache replacement changed.');
+  }});
+  recovery.blocked=false;recovery.failed=false;recovery.dirty=false;
+  if(recovery.held!==undefined)p2Release();
+  recovery.remote=remote;
+  await syncRemember(remote,raw,()=>{reAssert();return !p4.leaving&&profile===p4.profile&&identity===JSON.stringify(ghGetConfig())&&recovery.disk===raw;});
+  syncResume();
+}
+async function syncOpenGitHub(){
+  if(!ghIsConfigured())return;
+  clearTimeout(_ghSaveTimer);
+  recovery.paused=true;
+  const disk=recovery.disk,seq=recovery.seq,identity=JSON.stringify(ghGetConfig()),profile=p4.profile;
+  const guard=()=>{
+    reAssert();reCheck(!p4.leaving&&profile===p4.profile&&identity===JSON.stringify(ghGetConfig())&&
+      disk===recovery.disk&&seq===recovery.seq,'Plan or connection changed while opening GitHub.');
+  };
+  syncOpening={disk,seq};
+  try{
+    const remote=await reRemoteRead(ghGetConfig());guard();
+    if(ghGetConfig().originalFile)reCheck(remote.raw,'The original GitHub file is unavailable.');
+    await syncCacheRemote(remote,guard);
+    syncOpening=null;
+  }catch(e){p2RemoteError(e);}
+}
+// Returning to a browser may refresh only a verified, unchanged local sync baseline.
+let syncReturnTimer,syncReturnPending=false,syncReturnOnline=false;
+function syncReturnNoDrafts(){
+  try{return !!recovery.disk&&!!proj.length&&!p4.leaving&&!recovery.blocked&&!recovery.failed&&!recovery.dirty&&!p4.writes&&!_dbt&&!editingForm&&!edits&&
+    !document.querySelector('dialog[open],#welcome-modal,#wipe-modal')&&!y3Unsaved()&&!setupAnnualHasEdits()&&!setupStrategyHasEdits()&&
+    p2Equal(JSON.parse(recovery.disk),JSON.parse(JSON.stringify(S)));}catch{return false;}
+}
+function syncOnReturn(checkPending=false){
+  if(!ghIsConfigured()||p4.leaving||document.visibilityState==='hidden')return;
+  syncReturnOnline=syncReturnOnline||checkPending;
+  clearTimeout(syncReturnTimer);
+  syncReturnTimer=setTimeout(async()=>{
+    const pending=syncReturnOnline;syncReturnOnline=false;
+    if(document.visibilityState==='hidden'||p4.leaving)return;
+    if(!await syncCheckOnReturn()&&pending)p2Check();
+  },250);
+}
+let syncReceivedNoticeTimer;
+function syncShowReceivedNotice(){
+  const notice=reEl('github-received-notice');
+  clearTimeout(syncReceivedNoticeTimer);
+  notice.textContent='✓ Updated from GitHub';notice.hidden=false;
+  syncReceivedNoticeTimer=setTimeout(()=>{notice.hidden=true;notice.textContent='';},5000);
+}
+function syncRenderReceived(){
+  const x=window.scrollX,y=window.scrollY;
+  const scrolls=[...document.querySelectorAll('.pane.active [id]')].filter(el=>el.scrollLeft||el.scrollTop).map(el=>({id:el.id,x:el.scrollLeft,y:el.scrollTop}));
+  const year=setupCheckYear;setupAnnualSaved=null;setupCheckYear=year>=S.startYear&&year<=S.endYear?year:null;
+  loadUI();renderAll();
+  const pane=document.querySelector('.pane.active')?.id;
+  if(pane==='pane-setup')renderSetupGuide(true);
+  if(pane==='pane-rothlab')renderRothLab();
+  if(pane==='pane-risklab')renderRiskLab();
+  if(pane==='pane-changes')pcRender();
+  const restore=()=>{for(const row of scrolls){const el=reEl(row.id);if(el){el.scrollLeft=row.x;el.scrollTop=row.y;}}appScrollToXY(x,y);};
+  restore();requestAnimationFrame(restore);
+}
+async function syncCheckOnReturn(){
+  if(!ghIsConfigured()||document.visibilityState==='hidden'||recovery.busy||recovery.checking||recovery.pending||!syncReturnNoDrafts())return false;
+  const profile=p4.profile,cfg=ghGetConfig(),identity=JSON.stringify(cfg),key=reKey(),disk=recovery.disk,seq=recovery.seq;
+  let committing=false;
+  const sameTarget=()=>!p4.leaving&&profile===p4.profile&&identity===JSON.stringify(ghGetConfig())&&key===reKey();
+  const ready=()=>sameTarget()&&disk===recovery.disk&&seq===recovery.seq&&recovery.busy===committing&&recovery.pending===(committing?1:0)&&
+    document.visibilityState!=='hidden'&&syncReturnNoDrafts();
+  const guard=()=>{reAssert();if(!ready())throw Object.assign(new Error('Local work changed during the GitHub check.'),{syncReturnCanceled:true});};
+  recovery.checking=true;
+  try{
+    const base=JSON.parse(p4Get(key+':sync-base')||'null');
+    // Saved-but-not-uploaded edits are not a clean cache, even when no editor is open.
+    if(!base||base.version!==1||base.localHash!==await reHash(syncCanonical(disk))||!ready())return false;
+    syncReturnPending=false;
+    if(cfg.originalFile){const valid=await ghValidate(cfg.token,cfg.owner,cfg.repo);reCheck(valid.ok,valid.error);guard();}
+    const remote=await reRemoteRead(cfg);guard();
+    reCheck(remote.raw,'The saved GitHub plan is unavailable. Your browser copy is unchanged.');
+    if(syncEquivalent(remote.raw,disk)){
+      await syncRemember(remote,disk,ready);guard();recovery.remote=remote;syncResume();syncPresent(remote,true);return true;
+    }
+    guard();
+    // Keep controls inert only while the guarded local cache replacement is written.
+    const inert=document.body.inert;committing=true;recovery.busy=true;document.body.inert=true;
+    try{
+      await reEnqueue(async()=>{guard();await syncCacheRemote(remote,guard);recovery.seq++;});
+      if(await calcCheckSaved()&&p2Startup()){proj=runProjection(S);syncRenderReceived();syncPresent(remote,true);syncShowReceivedNotice();}
+    }finally{document.body.inert=inert;recovery.busy=false;committing=false;}
+    return true;
+  }catch(e){
+    // A new edit or switched profile cancels receipt without disturbing that work.
+    if(e.syncReturnCanceled)return true;
+    if(sameTarget()&&disk===recovery.disk&&seq===recovery.seq&&syncReturnNoDrafts()){
+      syncReturnPending=true;p2RemoteError(e);
+    }
+    return true;
+  }finally{recovery.checking=false;}
+}
 async function initGitHubLoad(){
   showDemoBanner(!ghIsConfigured());
   if(!ghIsConfigured()){
@@ -8403,6 +8684,119 @@ async function initGitHubLoad(){
     return;
   }
   await p2Check();
+}
+// Only connection fields go on the clipboard. Pasting never saves or contacts GitHub.
+const ghConnectionFields=['owner','repo','file','token'];
+function ghConnectionValues(){return Object.fromEntries(ghConnectionFields.map(key=>[key,reEl('gh-open-'+key).value.trim()]));}
+function ghConnectionValidate(value){
+  reCheck(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>['format','version',...ghConnectionFields].includes(key))&&
+    value.format==='ron-finance-connection'&&value.version===1&&ghConnectionFields.every(key=>typeof value[key]==='string'),'Copy a connection using Copy connection in the other browser.');
+  reCheck([value.owner,value.repo].every(text=>text.length>0&&text.length<=200&&/^[\w.-]+$/.test(text)&&text!=='.'&&text!=='..'),'The copied connection needs a valid GitHub username and repository.');
+  const match=/^finance_model_stable15_([a-f0-9-]+)\.json$/.exec(value.file);
+  reCheck(value.file===priorFile||match&&p4ID(match[1]),'The copied connection has an unsupported plan filename.');
+  reCheck(value.token.length>0&&value.token.length<=4096&&!/[\s\x00-\x1f\x7f]/.test(value.token),'The copied connection needs a GitHub token.');
+  return Object.fromEntries(ghConnectionFields.map(key=>[key,value[key]]));
+}
+function ghConnectionDecode(text){
+  reCheck(typeof text==='string'&&text.length>0&&text.length<=16384,'Copy a connection using Copy connection in the other browser.');
+  let value;try{value=JSON.parse(text);}catch{throw Error('Clipboard does not contain an app connection. Use Copy connection in the other browser.');}
+  return ghConnectionValidate(value);
+}
+function ghConnectionReady(){return !p4.leaving&&!recovery.busy&&reEl('gh-open-dialog').open;}
+function ghConnectionFill(text){
+  reCheck(ghConnectionReady(),'Open the connection panel again before pasting.');
+  const value=ghConnectionDecode(text); // Validate every field before changing any input.
+  for(const key of ghConnectionFields)reEl('gh-open-'+key).value=value[key];
+  reEl('gh-open-token').type='password';reEl('gh-open-show-token').textContent='Show token';reEl('gh-open-show-token').setAttribute('aria-pressed','false');
+  reEl('gh-paste-fallback').hidden=true;reEl('gh-connection-paste').value='';
+  reEl('gh-open-status').textContent='Connection pasted. Choose Open plan from GitHub to connect.';
+}
+function ghConnectionLegacyCopy(text){
+  let written=false;
+  const copy=event=>{if(event.clipboardData){event.preventDefault();event.clipboardData.setData('text/plain',text);written=true;}};
+  document.addEventListener('copy',copy);
+  try{return document.execCommand('copy')&&written;}catch{return false;}finally{document.removeEventListener('copy',copy);}
+}
+async function ghCopyConnection(){
+  const status=reEl('gh-open-status'),button=reEl('gh-copy-connection');
+  if(!ghConnectionReady())return;
+  try{
+    const data={format:'ron-finance-connection',version:1,...ghConnectionValues()};
+    ghConnectionValidate(data);
+    const text=JSON.stringify(data),profile=p4.profile;
+    let copied=false;
+    if(button.dataset.legacy!=='1'&&navigator.clipboard?.writeText){
+      try{await navigator.clipboard.writeText(text);copied=true;}catch{}
+    }
+    if(profile!==p4.profile||!ghConnectionReady())return;
+    if(!copied)copied=ghConnectionLegacyCopy(text);
+    if(!copied){button.dataset.legacy='1';status.textContent='Browser clipboard access was blocked. Click Copy connection again to use browser copy.';return;}
+    status.textContent='Connection copied, including the GitHub token. In the other browser, choose Paste connection.';
+  }catch(e){status.textContent=e.message;}
+}
+function ghConnectionPasteFallback(){
+  reEl('gh-paste-fallback').hidden=false;reEl('gh-connection-paste').value='';reEl('gh-connection-paste').focus();
+  reEl('gh-open-status').textContent='This browser requires a keyboard paste. Press ⌘V in the selected field.';
+}
+function ghConnectionPasteEvent(event){
+  if(!ghConnectionReady())return;
+  event.preventDefault();
+  try{ghConnectionFill(event.clipboardData?.getData('text/plain')||'');}
+  catch(e){reEl('gh-open-status').textContent=e.message;}
+  finally{reEl('gh-connection-paste').value='';}
+}
+async function ghPasteConnection(){
+  if(!ghConnectionReady())return;
+  const profile=p4.profile,previous=JSON.stringify(ghConnectionValues());
+  const current=()=>profile===p4.profile&&ghConnectionReady();
+  if(!navigator.clipboard?.readText){ghConnectionPasteFallback();return;}
+  let text;
+  try{text=await navigator.clipboard.readText();}
+  catch{if(current())ghConnectionPasteFallback();return;}
+  if(!current())return;
+  if(previous!==JSON.stringify(ghConnectionValues())){reEl('gh-open-status').textContent='Fields changed while reading the clipboard. Choose Paste connection again.';return;}
+  try{ghConnectionFill(text);}catch(e){reEl('gh-open-status').textContent=e.message;}
+}
+function ghOpenDialog(){
+  if(recovery.busy||recovery.checking||p4.leaving)return;
+  const cfg=ghGetConfig()||earlierConfig()||{};
+  reEl('gh-open-owner').value=cfg.owner||'';reEl('gh-open-repo').value=cfg.repo||'';
+  reEl('gh-open-file').value=ghIsConfigured()?reRemoteFile:priorFile;
+  reEl('gh-open-token').value=cfg.token||'';reEl('gh-open-token').type='password';reEl('gh-open-show-token').textContent='Show token';reEl('gh-open-show-token').setAttribute('aria-pressed','false');reEl('gh-open-status').textContent='';
+  reEl('gh-paste-fallback').hidden=true;reEl('gh-connection-paste').value='';delete reEl('gh-copy-connection').dataset.legacy;
+  reEl('gh-open-dialog').onclose=()=>{reEl('gh-open-token').value='';reEl('gh-open-token').type='password';reEl('gh-connection-paste').value='';reEl('gh-paste-fallback').hidden=true;};
+  reEl('gh-open-dialog').showModal();
+}
+async function ghOpenExisting(event){
+  event?.preventDefault();
+  if(recovery.busy||recovery.checking||p4.leaving)return;
+  const status=reEl('gh-open-status'),button=reEl('gh-open-submit');
+  const owner=reEl('gh-open-owner').value.trim(),repo=reEl('gh-open-repo').value.trim(),token=reEl('gh-open-token').value.trim(),file=reEl('gh-open-file').value.trim();
+  let cfg,ownsBusy=false;
+  try{
+    reCheck(owner&&repo&&token&&[owner,repo].every(v=>/^[\w.-]+$/.test(v)&&v!=='.'&&v!=='..'),'Enter the same username, private repository and token used for your GitHub plan.');
+    const match=/^finance_model_stable15_([a-f0-9-]+)\.json$/.exec(file);
+    reCheck(file===priorFile||match&&p4ID(match[1]),'Copy the GitHub file name from your other browser’s GitHub sync settings.');
+    cfg={owner,repo,token,...(file===priorFile?{originalFile:true}:{remoteSyncId:match[1]})};
+    reCheck(!edits&&!y3Unsaved()&&!setupAnnualHasEdits()&&!setupStrategyHasEdits()&&!recovery.dirty&&!recovery.failed,'Finish saving or discard current edits before opening another plan.');
+    await recovery.queue;reAssert();reCheck(!recovery.busy&&!recovery.checking,'Wait for the current operation to finish.');
+    const profile=p4.profile,seq=recovery.seq,disk=recovery.disk,identity=JSON.stringify(ghGetConfig());
+    const before=()=>{reAssert();reCheck(!p4.leaving&&profile===p4.profile&&seq===recovery.seq&&disk===recovery.disk&&identity===JSON.stringify(ghGetConfig()),'Plan or connection changed. Open the GitHub panel again.');};
+    recovery.busy=true;ownsBusy=true;button.disabled=true;rePause(false);status.textContent='Opening your saved GitHub plan…';
+    const valid=await ghValidate(token,owner,repo);reCheck(valid.ok,valid.error);
+    const remote=await reRemoteRead(cfg);before();reCheck(remote.raw,'That plan file was not found. Check the file name in your other browser. Nothing was uploaded.');
+    await reEnqueue(async()=>{
+      before();if(disk)await rePoint(disk,'Before opening GitHub plan');before();
+      await p4Put(GH_CONFIG_KEY,JSON.stringify(cfg),before);
+      reRemoteFile=syncFileFor(cfg);recovery.scope=reScope();recovery.restoreError=null;
+      const after=()=>{reAssert();reCheck(!p4.leaving&&profile===p4.profile&&seq===recovery.seq&&disk===recovery.disk&&JSON.stringify(cfg)===JSON.stringify(ghGetConfig()),'Connection changed while opening the saved plan.');};
+      await syncCacheRemote(remote,after);recovery.seq++;
+    });
+    reEl('gh-open-token').value='';reEl('gh-open-dialog').close();
+    if(await calcCheckSaved()&&p2Startup()){initApp();renderAll();ST('dashboard');syncPresent(remote,true);}
+    syncFileUI();updateHeader();
+  }catch(e){status.textContent=e.message;if(!ghIsConfigured())updateSyncStatus('demo');}
+  finally{if(ownsBusy){recovery.busy=false;button.disabled=false;}}
 }
 async function ghConnect(){
   const token=reEl('gh-token-input').value.trim(),owner=reEl('gh-owner-input').value.trim(),repo=reEl('gh-repo-input').value.trim();
@@ -8422,7 +8816,7 @@ async function ghConnect(){
     if(recovery.disk)await rePoint(recovery.disk,'Before connection');
     reAssert();
     await ghSetConfig(cfg);
-    reRemoteFile=cfg.originalFile?priorFile:profileFile;syncFileUI();
+    reRemoteFile=syncFileFor(cfg);syncFileUI();
     recovery.restoreError=null;
     recovery.scope=reScope();recovery.remote=remote;rePause();pcRender();
     reEl('gh-token-input').value='';
@@ -8467,7 +8861,7 @@ async function reviewOriginalFile(){
     rePreview(remote.raw,'sync file');
     const dialog=reEl('re-dialog'),apply=reEl('re-apply');
     reEl('re-title').textContent='Use original GitHub data file?';
-    reEl('re-caption').textContent=cfg.owner+'/'+cfg.repo+' · '+profileFile+' → '+priorFile+
+    reEl('re-caption').textContent=cfg.owner+'/'+cfg.repo+' · '+syncFileFor(cfg)+' → '+priorFile+
       '. Switching saves a local recovery copy and leaves both GitHub files and your local plan unchanged.';
     reEl('p2-notes').hidden=false;
     reEl('p2-notes').textContent=same?
@@ -8580,8 +8974,7 @@ function updateSyncStatus(status) {
     el.style.color = '#888';
 
   } else if (status === 'demo') {
-    el.textContent = '💾 Local mode';
-    el.style.color = '#b8900a';
+    const button=document.createElement('button');button.type='button';button.className='btn btn-light btn-sm';button.textContent='Local mode · Open GitHub plan';button.onclick=ghOpenDialog;el.replaceChildren(button);
   }
 }
 
@@ -8899,7 +9292,7 @@ function allocateRothConversionDraws(total, avail1, avail2, cfg) {
   }
   return {draw1, draw2};
 }
-const IRMAA_FILL_MODE_OPTIONS = [['','No extra fill'],['F','Fill to next tier'],['R','Use Roth above target']];
+const IRMAA_FILL_MODE_OPTIONS = [['','No extra fill'],['F','Fill next IRMAA tier'],['R','Use Roth above target']];
 function normalizeFundingOrder(a, b, c) {
   const raw = [a,b,c].map(v => String(v||'').toUpperCase());
   const first = FUNDING_ORDER_VALUES.includes(raw[0]) ? raw[0] : 'SEC';
@@ -9620,7 +10013,7 @@ function updateHeader(){
     const storage=ghCfg&&ghCfg.owner&&ghCfg.repo
       ? `GITHUB CONNECTION · ${ghCfg.owner}/${ghCfg.repo}`
       : 'DATA STORED LOCALLY IN YOUR BROWSER';
-    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE`;
+    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.18d`;
   }
 }
 function updateLabels(){
@@ -10540,9 +10933,6 @@ function renderCashFlowPlanningSummary(acaRows, scheduledRows) {
   } else if (hasSchedule && firstAcaIndex >= 0) {
     parts.push('Check the fixed withdrawal’s IRA funding option in Strategy Builder to see whether the plan can make additional draws.');
   }
-  if (proj.some(row => row.rothCashRequested1 > 0 || row.rothCashRequested2 > 0)) {
-    parts.push('Cash After Roth Transfer is used to check the cash floor. The Roth balances reflect the same transfer. Red amounts show a transfer limited by the available Roth balance.');
-  }
   root.innerHTML = parts.join(' ');
   root.hidden = !parts.length;
 }
@@ -10592,10 +10982,11 @@ function renderCF(){
   const spendingNote = document.getElementById('cf-spending-cost-note');
   if (spendingNote) spendingNote.hidden = !proj.some(hasSeparateSpendingCosts);
   const insuranceRoot = document.getElementById("cf-insurance-summary");
-  if (insuranceRoot) {
-    insuranceRoot.innerHTML = liCashFlowNotice(S,proj) + (proj.some(row=>row.insuranceBrokerageDeposit>0.49)
-      ? '<p class="marker-legend">To Brokerage shows insurance deposits sent directly to the brokerage account. Cash Flow shows any spending funded from brokerage under Securities Draw.</p>' : '');
-  }
+  if (insuranceRoot) insuranceRoot.innerHTML = liCashFlowNotice(S,proj);
+  const brokerageNote = document.getElementById('cf-brokerage-note');
+  if (brokerageNote) brokerageNote.hidden = !proj.some(row=>row.insuranceBrokerageDeposit>0.49);
+  const rothTransferNote = document.getElementById('cf-roth-transfer-note');
+  if (rothTransferNote) rothTransferNote.hidden = !proj.some(row=>row.rothCashRequested1>0||row.rothCashRequested2>0);
 
   // Scrollable column groups
   let groups = [
@@ -11894,7 +12285,7 @@ const OV_DEFS = {
   irmaa:{key:'ovIRMAA',fields:[
     {k:'level',lbl:'Target Cap',type:'select',opts:getIRMAALevelOptions,w:210},
     {k:'fillMode',lbl:'Mode',type:'select',opts:IRMAA_FILL_MODE_OPTIONS,w:160},
-    {k:'maxBracket',lbl:'Max Bracket',type:'select',opts:getMaxBracketOptions,w:300},
+    {k:'maxBracket',lbl:'Max federal tax bracket',type:'select',opts:getMaxBracketOptions,w:300},
     {k:'bracketHeadroom',lbl:'Bracket HR ($)',type:'number',w:120},
     {k:'startYear',lbl:'Start Year',type:'number',w:90},
     {k:'endYear',lbl:'End Year',type:'number',w:90},
@@ -13460,6 +13851,7 @@ function buildReportPayload(){
     k401Trad1: S.k401Trad1, k401Roth1: S.k401Roth1,
     k401Trad2: S.k401Trad2, k401Roth2: S.k401Roth2,
     wagesEnd1: S.wagesEnd1, wagesEnd2: S.wagesEnd2,
+    ...(S.rothConversionTarget?{rothConversionTarget:structuredClone(S.rothConversionTarget)}:{}),
     irmaaTarget: S.irmaaTarget, irmaaHeadroom: S.irmaaHeadroom,
     irmaaMaxBracket: S.irmaaMaxBracket || '', irmaaBracketHeadroom: S.irmaaBracketHeadroom || 0,
     generatedAt: new Date().toISOString(),
@@ -13874,22 +14266,35 @@ function generateReport(){
     ['Default Funding Order',formatFundingOrder(A.fundingOrder||['SEC','IRA','ROTH'])],
     ['Plan Period',A.startYear+'–'+A.endYear+' ('+(A.endYear-A.startYear+1)+' yrs)'],
   ]);
+  const globalRoth=A.rothConversionTarget,globalMagi=globalRoth&&globalRoth.method!=='cap';
   const rothRates=rateRows([
     ['Conversion Source',rothConvSourceLabel(A.rothConvSource, A.rothConvP1Pct)],
     ['Conversion Tax Funding',rothTaxFundingLabel(A.rothConvTaxFunding)],
-    ['Conversion Target',parseIRMAATargetLevel(A.irmaaTarget)!=null?irmaaLevelLabel(A.irmaaTarget,A.startYear):'Off'],
-    ['Fill Mode',A.irmaaFillMode==='F'?'Fill to next tier':A.irmaaFillMode==='R'?'Use Roth above target':'No extra fill'],
-    ['Target Cushion',fd(A.irmaaHeadroom)],
-    ['Federal Bracket Cap',A.irmaaMaxBracket?Math.round(parseF(A.irmaaMaxBracket)*100)+'%':'Off'],
-    ['Bracket Cushion',fd(A.irmaaBracketHeadroom||0)],
+    ...(globalMagi?[
+      ['Global Target Method',setupEsc(magiMethods[globalRoth.method])],
+      ['Fill Mode',setupEsc(IRMAA_FILL_MODE_OPTIONS.find(([v])=>v===(globalRoth.fillMode||''))?.[1]||'No extra fill')],
+      ['Maximum federal tax bracket',globalRoth.maxBracket?Math.round(+globalRoth.maxBracket*100)+'%':'No limit'],
+      ['Tax bracket buffer',fd(globalRoth.bracketHeadroom||0)],
+      ...(globalRoth.method==='manual'?[['MAGI Target',fd(globalRoth.target)]]:[
+        ['Target Bracket',setupEsc(magiTiers[globalRoth.tier])],
+        ['Safety Buffer',fd(globalRoth.buffer)],
+        ['Round Down',globalRoth.round?fd(globalRoth.round):'No rounding']
+      ])
+    ]:[
+      ['Conversion Target',parseIRMAATargetLevel(A.irmaaTarget)!=null?irmaaLevelLabel(A.irmaaTarget,A.startYear):'Off'],
+      ['Fill Mode',A.irmaaFillMode==='F'?'Fill to next tier':A.irmaaFillMode==='R'?'Use Roth above target':'No extra fill'],
+      ['Target Cushion',fd(A.irmaaHeadroom)],
+      ['Federal Bracket Cap',A.irmaaMaxBracket?Math.round(parseF(A.irmaaMaxBracket)*100)+'%':'Off'],
+      ['Bracket Cushion',fd(A.irmaaBracketHeadroom||0)]
+    ])
   ]);
   const showRothAssumptions =
-    parseIRMAATargetLevel(A.irmaaTarget)!=null ||
+    !!A.rothConversionTarget || parseIRMAATargetLevel(A.irmaaTarget)!=null ||
     !!A.irmaaMaxBracket ||
     rows.some(r => Math.abs(r.rothConv||0) >= 50 || Math.abs(r.rothConvDraw1||0) >= 50 || Math.abs(r.rothConvDraw2||0) >= 50);
   const rothRatesHtml = showRothAssumptions
     ? '<table class="assumption-subtable"><thead><tr>'+th('Roth Conversion Setting')+'<th class="r">Value</th></tr></thead><tbody>'+rothRates+'</tbody></table>' +
-      '<div class="assumption-note">These settings work together only when IRA-to-Roth conversions are modeled. Source controls whose IRA supplies conversions; target, fill mode, and cushions define how much room the model tries to use.</div>'
+      '<div class="assumption-note">These settings work together only when IRA-to-Roth conversions are modeled. Source controls whose IRA supplies conversions. The selected target method defines the conversion room. Year-specific targets take priority, and completed years retain their accepted settings.</div>'
     : '';
 
   // ── 6-Year Portfolio Implementation Summary ──  // ── 6-Year Portfolio Implementation Summary ──
@@ -14926,7 +15331,9 @@ function rothLabEnsureSettings(){
 function rothLabSaveSettings(){
   try { p4Settings(ROTH_LAB_SETTINGS_KEY, JSON.stringify(rothLabSettings)); } catch(e) {}
 }
-function rothLabDefaultStart(){ return S.startYear || new Date().getFullYear(); }
+function rothLabDefaultStart(){
+  return proj.find(r=>r.yr>=new Date().getFullYear()&&!checkInReadOnly(S,r.yr)&&!y3HasActuals(S.yearEndCloseouts?.[r.yr])&&S.yearEndCloseouts?.[r.yr]?.status!=='final')?.yr||S.endYear||S.startYear||new Date().getFullYear();
+}
 function rothLabDefaultEnd(){ return Math.min(S.endYear || rothLabDefaultStart(), rothLabDefaultStart() + 9); }
 function rothLabNumSetting(key, fallback){
   const raw = rothLabSettings[key];
@@ -14955,7 +15362,7 @@ function rothLabYearOptions(selected, opts){
 function rothLabCloneState(){
   return JSON.parse(JSON.stringify(S));
 }
-function rothLabReportMax(){ return 5; }
+function rothLabReportMax(){ return 6; }
 function rothLabCopyRows(rows){ return JSON.parse(JSON.stringify(rows || [])); }
 function rothLabRowsInWindow(rows, start, end){
   return (rows || []).filter(r => rothLabOverlap(r, start, end));
@@ -14968,6 +15375,7 @@ function rothLabCreateUserScenario(start, end){
     endYear:end,
     plain:rothLabCurrentPlanDescription(start, end),
     globals:{
+      ...(S.rothConversionTarget?{rothConversionTarget:structuredClone(S.rothConversionTarget)}:{}),
       irmaaTarget:S.irmaaTarget || '',
       irmaaFillMode:S.irmaaFillMode || '',
       irmaaHeadroom:S.irmaaHeadroom || 0,
@@ -14993,6 +15401,8 @@ function rothLabApplyUserScenarioSnapshot(st, snap, start, end){
   const clearEnd = Math.max(parseInt(snap.endYear)||end, end);
   rothLabClearConversionWindow(st, clearStart, clearEnd);
   const g = snap.globals || {};
+  if(g.rothConversionTarget)st.rothConversionTarget=structuredClone(g.rothConversionTarget);
+  else delete st.rothConversionTarget;
   st.irmaaTarget = g.irmaaTarget || '';
   st.irmaaFillMode = g.irmaaFillMode || '';
   st.irmaaHeadroom = g.irmaaHeadroom || 0;
@@ -15236,6 +15646,8 @@ function rothLabRangeText(row){
 }
 function rothLabCurrentPlanDescription(start, end){
   const bits = [];
+  const q=S.rothConversionTarget;
+  if(q&&q.method!=='cap')bits.push('Global '+(q.method==='manual'?'MAGI target '+shortDollar(q.target):magiLabel({magiRule:q})));
   (S.ovIncomeLevel || []).filter(r => rothLabOverlap(r,start,end)).forEach(r => {
     bits.push(rothLabRangeText(r) + (r.magiRule?' '+magiLabel(r):' MAGI target '+shortDollar(r.magiTarget)));
   });
@@ -15257,7 +15669,7 @@ function rothLabCurrentPlanDescription(start, end){
     bits.push(rothLabRangeText(r) + ' ACA Roth fill');
   });
   if (!bits.length) return 'No saved Roth conversion target rows overlap this analysis window. This is the current plan before adding lab scenarios.';
-  return 'Saved Roth target rows: ' + bits.join('; ') + '.';
+  return 'Saved Roth targets: ' + bits.join('; ') + '.';
 }
 function rothLabIRMAAScenarioText(defOrFillMode){
   const def = (defOrFillMode && typeof defOrFillMode === 'object') ? defOrFillMode : {fillMode:defOrFillMode};
@@ -15498,8 +15910,8 @@ function rothLabBetrAnalysis(rows, state, start, end){
   };
 }
 function rothLabScenarioDefs(){
-  const start = rothLabNumSetting('startYear', rothLabDefaultStart());
-  const end = Math.max(start, rothLabNumSetting('endYear', rothLabDefaultEnd()));
+  const start = Math.max(S.startYear,Math.min(S.endYear,rothLabNumSetting('startYear',rothLabDefaultStart())));
+  const end = Math.min(S.endYear,Math.max(start,rothLabNumSetting('endYear',rothLabDefaultEnd())));
   const irmaaHeadroom = Math.max(0, rothLabNumSetting('irmaaHeadroom', S.irmaaHeadroom || 0));
   const bracketHeadroom = Math.max(0, rothLabNumSetting('bracketHeadroom', S.irmaaBracketHeadroom || 0));
   const rawMaxBracket = String(rothLabSetting('maxBracket', '') || '');
@@ -15525,7 +15937,7 @@ function rothLabScenarioDefs(){
   const defs = [
     {kind:'current', label:'Current Plan', plain:rothLabCurrentPlanDescription(start, end), save:false},
     ...(rothLabSettings.userScenario ? [{kind:'user', label:'User Scenario', plain:rothLabUserScenarioDescription(rothLabSettings.userScenario), save:true, userScenario:rothLabSettings.userScenario}] : []),
-    {kind:'none', label:'No Extra Roth Conversions', plain:'Suppresses Roth conversion targets in the analysis window.', save:true}
+    {kind:'none', label:'No Extra Roth Conversions', plain:'No conversions in future editable years. Past, locked and saved-actual years are retained.', save:true}
   ];
   for (let lvl = 0; lvl <= 4; lvl++) {
     const nm = IRMAA_TARGET_NAMES[lvl] || ('Tier '+lvl);
@@ -15620,15 +16032,17 @@ function rothLabApplyScenario(st, def, start, end){
   return st;
 }
 function rothLabRunScenario(def, start, end, assumption, survivorLens, survivorDeathYear, ssStressMode, ssStressPct, ssStressStartYear, discountRate, taxFundingLensOverride){
-  const st = rothLabApplyAssumption(rothLabCloneState(), assumption);
+  const context=nwNoConversionScenario(proj,S);
+  const st=rothLabApplyAssumption(editCopy(context.withState),assumption);
   rothLabApplySurvivorLens(st, survivorLens, survivorDeathYear);
   rothLabApplySocialSecurityStress(st, ssStressMode, ssStressPct, ssStressStartYear);
-  rothLabApplyScenario(st, def, start, end);
+  if(def.kind==='none'){if(context.start!=null)rothLabApplyScenario(st,def,context.start,S.endYear);}
+  else rothLabApplyScenario(st,def,start,end);
   if (taxFundingLensOverride) rothLabApplyTaxFundingLens(st, taxFundingLensOverride, start, end);
   rothLabApplySurvivorLens(st, survivorLens, survivorDeathYear);
   rothLabApplySocialSecurityStress(st, ssStressMode, ssStressPct, ssStressStartYear);
-  const rows = runProjection(st);
-  return {def, state:st, rows, summary:rothLabSummarize(def, rows, start, end, discountRate, st)};
+  const rows = runProjection(st,undefined,context.options);
+  return {def,state:st,rows,comparisonStart:context.start,preserved:context.preserved,taxBasis:'calculated',projectionOptions:context.options,summary:rothLabSummarize(def, rows, start, end, discountRate, st)};
 }
 function rothLabTierRank(label){
   if (!label || label === 'Base') return 0;
@@ -15703,9 +16117,12 @@ function rothLabSummarize(def, rows, start, end, discountRate, state){
     save:!!def.save
   };
 }
+let rothLabComparisonCache=null;
 function rothLabBuildScenarios(){
-  const cfg = rothLabScenarioDefs();
-  const assumption = rothLabSetting('assumption', 'current');
+  const cfg=rothLabScenarioDefs();
+  const assumption=rothLabSetting('assumption','current');
+  const key=JSON.stringify([STORAGE_KEY,new Date().getFullYear(),S,proj,cfg,assumption]);
+  if(rothLabComparisonCache?.key===key)return rothLabComparisonCache.built;
   const scenarios = [];
   cfg.defs.forEach(def => {
     try {
@@ -15724,7 +16141,10 @@ function rothLabBuildScenarios(){
     }
     catch (e) { scenarios.push({def, rows:[], summary:{label:def.label, plain:'Could not run: '+e.message, save:false}}); }
   });
-  return {cfg, scenarios};
+  const built={cfg,scenarios};
+  built.comparison=rothLabComparisonValues(built);
+  rothLabComparisonCache={key,built};
+  return built;
 }
 function rothLabMoney(v, compact){ return f$(v || 0, !!compact); }
 function rothLabAgeText(r, state){
@@ -15795,52 +16215,34 @@ function rothLabHtmlJsString(v){
   return setupEsc(JSON.stringify(String(v || '')));
 }
 function rothLabReportSelections(scenarios){
-  const available = (scenarios || []).map(sc => sc.summary && sc.summary.label).filter(Boolean);
-  const saved = Array.isArray(rothLabSettings.reportSelections) ? rothLabSettings.reportSelections.slice() : ['Current Plan','No Extra Roth Conversions'];
-  const seen = new Set();
-  return saved.filter(label => {
-    if (!label || seen.has(label) || !available.includes(label)) return false;
-    seen.add(label);
-    return true;
-  }).slice(0, rothLabReportMax());
+  const available=scenarios.map(sc=>sc.summary?.label).filter(Boolean);
+  const baseline='No Extra Roth Conversions';
+  const saved=Array.isArray(rothLabSettings.reportSelections)?rothLabSettings.reportSelections:['Current Plan',baseline];
+  const picks=[...new Set(saved)].filter(label=>available.includes(label)&&label!==baseline);
+  return [baseline,...picks].filter(label=>available.includes(label));
 }
-function rothLabToggleReportScenario(label, checked){
-  appPreserveScroll(() => {
-    const built = rothLabBuildScenarios();
-    const available = (built.scenarios || []).map(sc => sc.summary && sc.summary.label).filter(Boolean);
-    const seen = new Set();
-    let selected = Array.isArray(rothLabSettings.reportSelections) ? rothLabSettings.reportSelections.slice() : ['Current Plan','No Extra Roth Conversions'];
-    selected = selected.filter(x => {
-      if (!x || x === label || !available.includes(x) || seen.has(x)) return false;
-      seen.add(x);
-      return true;
-    });
-    if (checked) {
-      if (!available.includes(label)) {
-        renderRothLab();
-        return;
-      }
-      if (selected.length >= rothLabReportMax()) {
-        alert('Choose up to '+rothLabReportMax()+' scenarios for the advisor report. Current Plan can be unchecked if another scenario tells the story better.');
-        renderRothLab();
-        return;
-      }
+function rothLabToggleReportScenario(label,checked){
+  if(label==='No Extra Roth Conversions')return;
+  appPreserveScroll(()=>{
+    const built=rothLabBuildScenarios();
+    let selected=rothLabReportSelections(built.scenarios).filter(x=>x!==label);
+    if(checked&&built.scenarios.some(sc=>sc.summary.label===label)){
+      if(selected.length>=rothLabReportMax()){alert('Choose up to '+(rothLabReportMax()-1)+' conversion strategies alongside the fixed no-conversion baseline.');return;}
       selected.push(label);
     }
-    rothLabSettings.reportSelections = selected;
-    rothLabSettings.reportSelectionMode = 'preserve-report-selections-v2';
-    rothLabSaveSettings();
-    renderRothLab();
+    rothLabSettings.reportSelections=selected;
+    rothLabSettings.reportSelectionMode='preserve-report-selections-v2';
+    rothLabSaveSettings();renderRothLab();
   });
 }
 function rothLabSelectedScenarios(scenarios){
-  const picks = rothLabReportSelections(scenarios);
-  return scenarios.filter(sc => picks.includes(sc.summary && sc.summary.label));
+  const picks=rothLabReportSelections(scenarios);
+  return picks.map(label=>scenarios.find(sc=>sc.summary?.label===label)).filter(Boolean);
 }
 function rothLabPrintAdvisorReport(){
   const report = document.getElementById('roth-advisor-report');
   if (!report) {
-    alert('Open the Advisor Report tab first, then print it.');
+    alert('Expand Detailed analysis first, then print it.');
     return;
   }
   const w = p4Report();
@@ -15848,7 +16250,7 @@ function rothLabPrintAdvisorReport(){
     alert('The print window was blocked. Allow popups for this page, then try again.');
     return;
   }
-  const title = 'Roth Conversion Advisor Report';
+  const title = 'Detailed Roth strategy analysis';
   const css = '<style>'+ 
     '@page{size:landscape;margin:.28in;@bottom-center{content:"Page " counter(page) " of " counter(pages);font-family:Arial,sans-serif;font-size:7.5pt;color:#555}}'+
     'body{font-family:Georgia,serif;color:#111;background:#fff;margin:0;padding:10px}'+
@@ -15930,15 +16332,15 @@ function rothLabReportRows(sc, cfg){
   return fullRows.slice(0, parseInt(detailSetting,10) || 10);
 }
 function rothLabSaveScenario(idx){
-  const built = rothLabBuildScenarios();
-  const scenario = built.scenarios[idx];
-  if (!scenario || !scenario.summary || !scenario.summary.save) return;
-  const def = scenario.def;
-  const start = built.cfg.start, end = built.cfg.end;
+  const built=rothLabBuildScenarios(),scenario=built.scenarios[idx];
+  if(!scenario?.summary?.save)return;
+  const def=scenario.def,context=nwNoConversionScenario(proj,S);
+  if(def.kind==='none'&&context.start==null)return;
+  const start=def.kind==='none'?context.start:built.cfg.start,end=def.kind==='none'?S.endYear:built.cfg.end;
   const saved=def.kind==='user';
   const a=saved?Math.min(def.userScenario.startYear||start,start):start,b=saved?Math.max(def.userScenario.endYear||end,end):end;
-  return labPropose('Roth Lab',def.label+' · '+a+'–'+b,
-    'Replace conversion targets for '+a+'–'+b+'. '+(saved?'Restore bookmarked global Roth and IRMAA settings, which can affect other years.':'Temporary stress tests and comparison assumptions stay in the Lab.'),
+  return labPropose('Roth Lab',rothLabDisplayName(def)+' · '+a+'–'+b,
+    'Replace conversion targets for '+a+'–'+b+'. '+(saved?'Restore bookmarked conversion settings. ':'')+'Calculated-tax funding, Medicare normalization and temporary stress tests stay in the Lab; saved tax budgets are not replaced.',
     plan=>rothLabApplyScenario(plan,def,start,end));
 }
 function rothLabBestNotes(scenarios){
@@ -15995,18 +16397,18 @@ function rothLabRenderControls(cfg){
   const currentPlan = rothLabCurrentPlanDescription(cfg.start, cfg.end);
   const userScenario = rothLabSettings.userScenario ? rothLabUserScenarioDescription(rothLabSettings.userScenario) : 'No saved User Plan yet. Use Save Current as User Plan on the Current Plan card when you want to freeze the current strategy before trying something else.';
   return '<div class="panel roth-lab-setup"><div class="sh">Roth Analysis Lab</div>'+ 
-    '<p class="roth-lab-lede">Compare Roth conversion stopping points without changing the saved plan. Pick the years and guardrails once, then use the tabs below to compare scenarios, inspect annual detail, or create an advisor report.</p>'+ 
+    '<p class="roth-lab-lede">These controls adjust temporary scenarios. Generated strategies replace conversion targets within the test years; your saved conversion rules outside those years remain. The no-future-conversion baseline suppresses all editable future conversions. Your saved plan stays unchanged.</p>'+ 
     '<div class="setup-check warn" style="margin-bottom:12px"><div class="setup-check-title">Plain-English Goal</div><div class="setup-check-body">This asks: if we intentionally create taxable income by moving IRA money into Roth, where is the useful stopping point? The right answer usually balances current taxes, Medicare IRMAA, future IRA pressure, Roth growth, survivor exposure, and ending net worth.</div></div>'+ 
     '<div class="roth-plan-snapshot-grid"><div class="roth-plan-snapshot"><strong>Current Plan</strong><div>'+setupEsc(currentPlan)+'</div></div><div class="roth-plan-snapshot user"><strong>User Scenario</strong><div>'+setupEsc(userScenario)+'</div></div></div>'+ 
     '<div class="roth-control-section">Analysis Window</div><div class="roth-control-grid">'+
-      setupField('Analysis Start Year', rothLabControlSelect('startYear', rothLabYearOptions(cfg.start)), 'First year to test Roth conversion targets.')+
-      setupField('Analysis End Year', rothLabControlSelect('endYear', rothLabYearOptions(cfg.end)), 'Last year to test. Later years still calculate the downstream effect on balances and taxes.')+
+      setupField('Test alternate strategies from', rothLabControlSelect('startYear', rothLabYearOptions(cfg.start)), 'First year to test Roth conversion targets.')+
+      setupField('Through', rothLabControlSelect('endYear', rothLabYearOptions(cfg.end)), 'Last year to test. Later years still calculate the downstream effect on balances and taxes.')+
       setupField('Assumption Lens', rothLabControlSelect('assumption', assumptionOptions), 'Rerun every scenario under one stress lens without changing the saved plan.')+
       setupField('Roth Lab Plan Funding Method', rothLabControlSelect('planTaxFundingLens', planTaxFundingOptions), planTaxFundingLens === 'SAVED' ? 'Uses the saved conversion-tax funding choice plus any dated conversion-tax Strategy overrides. Choose another option to force one method throughout the Roth Lab window without changing the saved plan.' : 'Temporarily forces this conversion-tax funding method throughout every Roth Lab scenario. Normal Cash-Flow Funding pays the conversion tax through cash above the floor and then the displayed account order. The saved plan is unchanged.')+
       valuationControlHtml+
       ssStressControlHtml+
       survivorControlHtml+
-      setupField('Detail Years', rothLabControlSelect('detailYears', detailOptions), 'How many annual rows to show. 5 years is usually best for a concise advisor report; Full plan is useful when the IRA does not drain quickly.')+
+      setupField('Detail Years', rothLabControlSelect('detailYears', detailOptions), 'Controls the detailed audit and printable full analysis. The comparison chart and paired annual table use the selected outcome year.')+
       setupField('Assumed Heir IRA Tax Rate (%)', rothLabControlNumber('heirTaxRate', rothLabHeirTaxPct()), 'Used only for Estate Value. It does not change the projection. Default 30 means remaining traditional IRA dollars are valued at 70% for heir comparison.')+
     '</div><div class="roth-control-section">Guardrails</div><div class="roth-control-grid">'+
       setupField('IRMAA Cushion ($)', rothLabControlNumber('irmaaHeadroom', cfg.irmaaHeadroom), 'Stay this far below the selected Medicare IRMAA income ceiling. A cushion helps avoid barely crossing a Medicare tier.')+
@@ -16047,8 +16449,8 @@ function rothLabRenderTabs(){
 }
 function rothLabRenderFieldGuide(){
   const cards = [
-    ['Current Plan','This is the plan exactly as saved now. It includes the saved Roth conversion strategies. Use it as the baseline unless a saved User Scenario tells the story better.'],
-    ['User Scenario','A frozen copy of Current Plan. Save one before experimenting, then restore it later if you want to go back. It does not update automatically when Current Plan changes.'],
+    ['Your conversion plan','Uses your saved conversion rules in a temporary calculated-tax projection. Future fixed tax-dollar funding budgets are excluded. Your saved plan stays unchanged.'],
+    ['Bookmarked conversion plan','A saved copy of conversion settings for later comparison. It does not replace the active plan or automatically track later changes.'],
     ['Analysis Start and End','These are the years where the lab actively changes Roth conversion targets. The app still runs the whole projection afterward so you can see final IRA, Roth, taxes, and net worth.'],
     ['Conversion Tax Funding','This saved-plan assumption determines whether incremental conversion tax follows normal funding, uses cash/taxable assets, uses a separate grossed-up IRA withdrawal, or is withheld from the gross conversion. Withholding reduces Net to Roth.'],
     ['IRMAA Cushion','IRMAA is the Medicare surcharge based on income. The cushion keeps income below a Medicare tier by a small safety amount, because being a few dollars over can create a bigger premium later.'],
@@ -16060,7 +16462,7 @@ function rothLabRenderFieldGuide(){
     ['Assumption Lens','This reruns every scenario under one what-if assumption, such as lower growth or frozen IRMAA thresholds. It helps show whether a strategy is fragile or still reasonable.'],
     ['Social Security Lens','This is a Roth Lab-only stress test. Scheduled benefits remain the normal plan assumption; the stress lens can temporarily reduce gross Social Security by a chosen percent starting in a chosen year so you can discuss whether the Roth strategy still works.'],
     ['Survivor Lens','For two-person plans, reruns every Roth Lab scenario as the current survivor plan, both living through plan end, or one person surviving a temporary death year. It is for analysis only and does not change Setup Guide survivor settings.'],
-    ['Detail Years','This controls how much annual detail appears in Year-by-Year and the advisor report. Five years is often enough for a meeting; Full plan or Until IRA drained helps when the ending matters.'],
+    ['Detail Years','This controls how much annual audit detail appears below. Five years is often enough for a meeting; Full plan or Until IRA drained helps when the ending matters.'],
     ['Estate Value','A simple heir-value estimate. Other assets and Roth count fully; remaining traditional IRA is reduced by the assumed heir IRA tax rate. This is only a comparison metric and does not change the projection.']
   ];
   return '<div class="panel"><div class="sh">Roth Lab Field Guide</div><p style="font-size:13px;line-height:1.6;margin:0 0 10px;color:#6a5830">Use this when a field name feels technical. The short version: set the years, pick any guardrails you care about, compare scenarios, then print only the few worth discussing.</p><div class="roth-help-grid">'+cards.map(c => '<div class="roth-help-card"><strong>'+setupEsc(c[0])+'</strong>'+setupEsc(c[1])+'</div>').join('')+'</div></div>';
@@ -16241,7 +16643,7 @@ function rothLabRenderBetrReport(selected, cfg){
 }
 function rothLabRenderSummary(scenarios, cfg){
   if (!scenarios.length) return '<div class="panel">No Roth scenarios could be run.</div>';
-  const base = scenarios[0].summary || {};
+  const base=(scenarios.find(sc=>sc.def?.kind==='none')||scenarios[0]).summary||{};
   let irmaaAnchorUsed = false;
   let taxAnchorUsed = false;
   let customAnchorUsed = false;
@@ -16263,11 +16665,11 @@ function rothLabRenderSummary(scenarios, cfg){
     } else {
       save = x.save ? '<button type="button" class="roth-scenario-action use" onclick="rothLabSaveScenario('+idx+')">Review Strategy</button>' : '<span class="roth-badge">Baseline</span>';
     }
-    const delta = idx === 0 ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta((x.finalNetWorth||0)-(base.finalNetWorth||0));
-    const estateDelta = idx === 0 ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta((x.estateValue||0)-(base.estateValue||0));
+    const delta = x.label===base.label ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta((x.finalNetWorth||0)-(base.finalNetWorth||0));
+    const estateDelta = x.label===base.label ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta((x.estateValue||0)-(base.estateValue||0));
     const tierWarning = rothLabTierRank(x.peakTier) >= 5 ? '<div class="roth-warning">Crosses top IRMAA tier</div>' : '';
     return '<div class="roth-card"'+idAttr+'>'+ 
-      '<div class="roth-card-head"><div><div class="roth-card-title">'+setupEsc(x.label || '')+'</div><div class="roth-card-desc">'+setupEsc(x.plain || '')+'</div>'+rothLabFirstYearMeta(sc, cfg)+'</div><div class="roth-card-actions">'+save+'</div></div>'+ 
+      '<div class="roth-card-head"><div><div class="roth-card-title">'+setupEsc(rothLabDisplayName(x.label))+'</div><div class="roth-card-desc">'+setupEsc(x.plain || '')+'</div>'+rothLabFirstYearMeta(sc, cfg)+'</div><div class="roth-card-actions">'+save+'</div></div>'+ 
       '<div class="roth-metric-section">Conversions and ending balances</div>'+ 
       '<div class="roth-metrics">'+ 
         rothLabMetric('Window gross conversion', rothLabMoney(x.windowConv,true))+ 
@@ -16332,7 +16734,7 @@ function rothLabReportSource(scenarios, cfg){
 function rothLabReportScenarioText(sc){
   const def = (sc && sc.def) || {};
   const x = (sc && sc.summary) || {};
-  if (def.kind === 'none') return 'No added Roth conversions in the analysis window.';
+  if(def.kind==='none')return 'No conversions in future editable years; past, locked and saved-actual years are retained.';
   if (def.kind === 'irmaa') return rothLabIRMAAScenarioText(def);
   if (def.kind === 'taxfill-guard') return 'Fills the current tax bracket, but stops at the selected IRMAA guardrail.';
   if (def.kind === 'taxfill') return 'Fills the current federal tax bracket and ignores Medicare tiers.';
@@ -16369,12 +16771,8 @@ function rothLabAdvisorAssumptions(scenarios, cfg){
 function rothLabScoreColgroup(){
   return '<colgroup><col style="width:19%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:6.5%"><col style="width:4.5%"><col style="width:6%"><col style="width:5.5%"></colgroup>';
 }
-function rothLabScenarioTaxTimingNote(selected, cfg){
-  const hasTaxOverride = (selected || []).some(sc => {
-    return (sc.rows || []).some(r => r.yr >= cfg.start && r.yr <= cfg.end && r.taxOvrActive);
-  });
-  if (!hasTaxOverride) return '';
-  return '<div class="roth-report-footnote"><strong>Tax funding note:</strong> Saved tax-funding timing overrides are applied to the selected scenarios for consistency. Income Tax still shows the projected tax; the override only changes which accounts fund taxes and cash flow in that year. If you want a pure tax-cost stress test, temporarily remove the override or add a later catch-up tax-funding strategy.</div>';
+function rothLabScenarioTaxTimingNote(selected,cfg){
+  return '<div class="roth-report-footnote"><strong>Calculated-tax comparison.</strong> Every scenario funds its calculated income taxes and Medicare premiums. Future fixed tax-dollar budgets are excluded from these temporary copies. Medicare already included in spending is replaced by each scenario’s calculated cost, without double-counting premiums. Past, locked/frozen and saved-actual years retain their accepted results and carry balances. Other spending assumptions and future Check-In balances still apply. Your saved plan is unchanged.</div>';
 }
 function rothLabDetailColgroup(){
   return '<colgroup><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:5.5%"><col style="width:6%"><col style="width:11.5%"><col style="width:11%"><col style="width:8%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:8.5%"></colgroup>';
@@ -16382,7 +16780,7 @@ function rothLabDetailColgroup(){
 function rothLabRenderAdvisorReport(scenarios, cfg){
   const selected = rothLabSelectedScenarios(scenarios);
   if (!selected.length) {
-    return '<div class="panel roth-advisor-report" id="roth-advisor-report"><div class="roth-report-title">Roth Conversion Advisor Report</div><div class="roth-report-sub">Select scenarios on the Advisor Report tab to build a concise advisor discussion report.</div></div>';
+    return '<div class="panel roth-advisor-report" id="roth-advisor-report"><div class="roth-report-title">Detailed Roth strategy analysis</div><div class="roth-report-sub">Select conversion strategies above to include them in the detailed comparison.</div></div>';
   }
   const base = selected[0].summary || {};
   const sourceHeading = rothLabReportSource(scenarios, cfg);
@@ -16392,14 +16790,14 @@ function rothLabRenderAdvisorReport(scenarios, cfg){
   const scoreRows = selected.map(sc => {
     const x = sc.summary || {};
     const first = (sc.rows || []).find(r => r.yr === cfg.start) || {};
-    const delta = x.label === 'Current Plan' ? '--' : ((x.finalNetWorth||0) - (base.finalNetWorth||0));
-    const estateDelta = x.label === 'Current Plan' ? '--' : ((x.estateValue||0) - (base.estateValue||0));
-    return '<tr><td><strong>'+setupEsc(x.label||'')+'</strong><div style="font-size:11px;color:#6a5830;line-height:1.35">'+setupEsc(rothLabReportScenarioText(sc))+'</div></td><td class="r">'+f$(first.agi||0,true)+'</td><td class="r">'+f$(first.rothConv||0,true)+'</td><td class="r">'+rothLabMoney(x.windowConv,true)+'</td><td class="r">'+rothLabMoney(x.incomeTax,true)+'</td><td class="r">'+rothLabMoney(x.irmaa,true)+'</td><td class="r bold">'+rothLabMoney(x.burden,true)+'</td><td class="r">'+rothLabMoney(x.finalIRA,true)+'</td><td class="r">'+setupEsc(rothLabIraDrainText(x.iraDrainYear))+'</td><td class="r">'+rothLabMoney(x.finalRoth,true)+'</td><td class="r">'+rothLabMoney(x.finalOther,true)+'</td><td class="r bold">'+rothLabMoney(x.finalNetWorth,true)+'<div style="font-size:10px">'+(delta === '--' ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta(delta))+'</div></td><td class="r bold">'+rothLabMoney(x.estateValue,true)+'<div style="font-size:10px">'+(estateDelta === '--' ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta(estateDelta))+'</div></td><td class="r rate-col">'+fp(x.avgEff||0)+'</td><td class="r rate-col">'+fp(x.peakMarg||0)+'</td><td class="peak-irmaa-col">'+setupEsc(x.peakTier||'Base')+'</td></tr>';
+    const delta = x.label===base.label ? '--' : ((x.finalNetWorth||0) - (base.finalNetWorth||0));
+    const estateDelta = x.label===base.label ? '--' : ((x.estateValue||0) - (base.estateValue||0));
+    return '<tr><td><strong>'+setupEsc(rothLabDisplayName(x.label))+'</strong><div style="font-size:11px;color:#6a5830;line-height:1.35">'+setupEsc(rothLabReportScenarioText(sc))+'</div></td><td class="r">'+f$(first.agi||0,true)+'</td><td class="r">'+f$(first.rothConv||0,true)+'</td><td class="r">'+rothLabMoney(x.windowConv,true)+'</td><td class="r">'+rothLabMoney(x.incomeTax,true)+'</td><td class="r">'+rothLabMoney(x.irmaa,true)+'</td><td class="r bold">'+rothLabMoney(x.burden,true)+'</td><td class="r">'+rothLabMoney(x.finalIRA,true)+'</td><td class="r">'+setupEsc(rothLabIraDrainText(x.iraDrainYear))+'</td><td class="r">'+rothLabMoney(x.finalRoth,true)+'</td><td class="r">'+rothLabMoney(x.finalOther,true)+'</td><td class="r bold">'+rothLabMoney(x.finalNetWorth,true)+'<div style="font-size:10px">'+(delta === '--' ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta(delta))+'</div></td><td class="r bold">'+rothLabMoney(x.estateValue,true)+'<div style="font-size:10px">'+(estateDelta === '--' ? '<span style="color:#8a7a5a">--</span>' : rothLabDelta(estateDelta))+'</div></td><td class="r rate-col">'+fp(x.avgEff||0)+'</td><td class="r rate-col">'+fp(x.peakMarg||0)+'</td><td class="peak-irmaa-col">'+setupEsc(x.peakTier||'Base')+'</td></tr>';
   }).join('');
   const notes = selected.map(sc => {
     const x = sc.summary || {};
     const first = (sc.rows || []).find(r => r.yr === cfg.start) || {};
-    return '<div class="roth-report-note"><strong>'+setupEsc(x.label||'')+'</strong><div>Window '+cfg.start+'-'+cfg.end+'</div><div>First-year AGI '+f$(first.agi||0,true)+'</div><div>First-year Roth conversion '+f$(first.rothConv||0,true)+'</div><div>'+setupEsc(rothLabReportScenarioText(sc))+'</div></div>';
+    return '<div class="roth-report-note"><strong>'+setupEsc(rothLabDisplayName(x.label))+'</strong><div>Window '+cfg.start+'-'+cfg.end+'</div><div>First-year AGI '+f$(first.agi||0,true)+'</div><div>First-year Roth conversion '+f$(first.rothConv||0,true)+'</div><div>'+setupEsc(rothLabReportScenarioText(sc))+'</div></div>';
   }).join('');
   const detailBlocks = selected.map(sc => {
     const rows = rothLabReportRows(sc, cfg).map(r => {
@@ -16411,15 +16809,15 @@ function rothLabRenderAdvisorReport(scenarios, cfg){
       const createdAmount = rothLabIrmaaCreatedAmount(sc.state || S, r, sc.rows || []);
       return '<tr><td>'+r.yr+'</td><td>'+setupEsc(rothLabAgeText(r, sc.state || S))+'</td><td class="r">'+f$(r.agi,true)+'</td><td class="r bold">'+f$(r.rothConv||0,true)+'</td><td class="r">'+f$(r.rothConvNet??r.rothConv??0,true)+'</td><td class="r rate-col">'+fp(r.effRate||0)+'</td><td class="r rate-col">'+fp(r.margRate||0)+'</td><td class="irmaa-detail">'+rothLabIrmaaLevelWithAmount(createdTier||'Base', createdAmount)+'</td><td class="irmaa-detail">'+rothLabIrmaaLevelWithAmount(r.irmaaTier||'Base', r.irmaaTx||0)+'</td><td class="r">'+f$(r.incomeTax||0,true)+'</td><td class="r">'+f$(endIRA,true)+'</td><td class="r">'+f$(endRoth,true)+'</td><td class="r">'+f$(endOther,true)+'</td><td class="r bold">'+f$(endNetWorth,true)+'</td></tr>';
     }).join('');
-    return '<div style="margin-top:16px"><div class="sh">'+setupEsc(sc.summary.label)+' Detail</div><div class="roth-report-table-wrap"><table class="roth-report-table roth-report-detail-table"><thead><tr><th>Year</th><th>Ages</th><th class="r">AGI</th><th class="r">Gross Roth</th><th class="r">Net to Roth</th><th class="r rate-col">Eff Rate</th><th class="r rate-col">Marg Rate</th><th class="irmaa-detail">IRMAA Created</th><th class="irmaa-detail">IRMAA Paid</th><th class="r">Income Tax</th><th class="r">End IRA</th><th class="r">End Roth</th><th class="r">End Other</th><th class="r">End NW</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+    return '<div style="margin-top:16px"><div class="sh">'+setupEsc(rothLabDisplayName(sc.def))+' Detail</div><div class="roth-report-table-wrap"><table class="roth-report-table roth-report-detail-table"><thead><tr><th>Year</th><th>Ages</th><th class="r">AGI</th><th class="r">Gross Roth</th><th class="r">Net to Roth</th><th class="r rate-col">Eff Rate</th><th class="r rate-col">Marg Rate</th><th class="irmaa-detail">IRMAA Created</th><th class="irmaa-detail">IRMAA Paid</th><th class="r">Income Tax</th><th class="r">End IRA</th><th class="r">End Roth</th><th class="r">End Other</th><th class="r">End NW</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   }).join('');
-  return '<div class="panel roth-advisor-report" id="roth-advisor-report">'+sourceHeading+'<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><div class="roth-report-title">Roth Conversion Advisor Report</div><div class="roth-report-sub">Selected Roth conversion scenarios for advisor discussion. Income Tax includes federal plus state; IRMAA is shown separately. Estate Value applies the assumed heir IRA tax rate to remaining traditional IRA dollars.</div></div><button class="btn btn-dark" onclick="rothLabPrintAdvisorReport()">Print / Save PDF</button></div><div class="sh">Scenario Comparison</div><div class="roth-report-table-wrap"><table class="roth-report-table roth-report-score-table">'+rothLabScoreColgroup()+'<thead><tr><th>Scenario</th><th class="r">First AGI</th><th class="r">First Roth</th><th class="r">Window Roth</th><th class="r">Income Tax</th><th class="r">IRMAA</th><th class="r">Tax+Med</th><th class="r">Final IRA</th><th class="r">IRA Gone</th><th class="r">Final Roth</th><th class="r">Final Other</th><th class="r">Final NW</th><th class="r">Estate Value</th><th class="r rate-col">Wt Eff</th><th class="r rate-col">Peak Marg<br>Rate</th><th class="peak-irmaa-col">Peak<br>IRMAA</th></tr></thead><tbody>'+scoreRows+'</tbody></table></div><div class="roth-report-footnote"><strong>Estate Value formula:</strong> Final Other Assets + Final Roth + Final IRA x (1 - assumed heir IRA tax rate). Current assumed heir IRA tax rate: '+setupEsc(rothLabHeirTaxRateLabel())+'. This is a rough discussion estimate, not an estate-tax or inherited-IRA tax projection.</div>'+taxTimingNote+'<section class="roth-report-analysis-page">'+valuationReport+betrReport+'<div class="sh">Advisor Questions</div><ul class="roth-report-questions"><li>Which income target is most reasonable after considering federal tax, state tax, Medicare IRMAA, and cash flow?</li><li>Is the selected IRMAA tier worth paying to reduce future IRA/RMD pressure?</li><li>Should conversions stop at an IRMAA tier, a federal tax bracket, or a custom MAGI amount?</li><li>Does the present-value comparison change which strategy is worth discussing, or do the nominal ending balances still tell the clearer story?</li></ul></section><div class="roth-report-details">'+detailBlocks+'</div></div>';
+  return '<div class="panel roth-advisor-report" id="roth-advisor-report">'+sourceHeading+'<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><div class="roth-report-title">Detailed Roth strategy analysis</div><div class="roth-report-sub">Selected strategies using calculated tax cash flows. All differences are relative to no future conversions. Income Tax includes federal plus state; IRMAA is shown separately. Estate Value applies the assumed heir IRA tax rate to remaining traditional IRA dollars.</div></div><button class="btn btn-dark" onclick="rothLabPrintAdvisorReport()">Print / Save PDF</button></div><div class="sh">Scenario Comparison</div><div class="roth-report-table-wrap"><table class="roth-report-table roth-report-score-table">'+rothLabScoreColgroup()+'<thead><tr><th>Scenario</th><th class="r">First AGI</th><th class="r">First Roth</th><th class="r">Window Roth</th><th class="r">Income Tax</th><th class="r">IRMAA</th><th class="r">Tax+Med</th><th class="r">Final IRA</th><th class="r">IRA Gone</th><th class="r">Final Roth</th><th class="r">Final Other</th><th class="r">Final NW</th><th class="r">Estate Value</th><th class="r rate-col">Wt Eff</th><th class="r rate-col">Peak Marg<br>Rate</th><th class="peak-irmaa-col">Peak<br>IRMAA</th></tr></thead><tbody>'+scoreRows+'</tbody></table></div><div class="roth-report-footnote"><strong>Estate Value formula:</strong> Final Other Assets + Final Roth + Final IRA x (1 - assumed heir IRA tax rate). Current assumed heir IRA tax rate: '+setupEsc(rothLabHeirTaxRateLabel())+'. This is a rough discussion estimate, not an estate-tax or inherited-IRA tax projection.</div>'+taxTimingNote+'<section class="roth-report-analysis-page">'+valuationReport+betrReport+'<div class="sh">Advisor Questions</div><ul class="roth-report-questions"><li>Which income target is most reasonable after considering federal tax, state tax, Medicare IRMAA, and cash flow?</li><li>Is the selected IRMAA tier worth paying to reduce future IRA/RMD pressure?</li><li>Should conversions stop at an IRMAA tier, a federal tax bracket, or a custom MAGI amount?</li><li>Does the present-value comparison change which strategy is worth discussing, or do the nominal ending balances still tell the clearer story?</li></ul></section><div class="roth-report-details">'+detailBlocks+'</div></div>';
 }
 function rothLabRenderDetails(scenarios, cfg){
   const idx = Math.min(Math.max(0, parseInt(rothLabSetting('detail','1')) || 0), scenarios.length-1);
   const sc = scenarios[idx] || scenarios[0];
   if (!sc || !sc.rows || !sc.rows.length) return '';
-  const opts = scenarios.map((x,i)=>'<option value="'+i+'" '+(i===idx?'selected':'')+'>'+setupEsc(x.summary.label)+'</option>').join('');
+  const opts = scenarios.map((x,i)=>'<option value="'+i+'" '+(i===idx?'selected':'')+'>'+setupEsc(rothLabDisplayName(x.def))+'</option>').join('');
   const detailSetting = String(rothLabSetting('detailYears','10'));
   const fullRows = sc.rows.filter(r=>r.yr>=cfg.start && r.yr <= (S.endYear || r.yr));
   const analysisRows = sc.rows.filter(r=>r.yr>=cfg.start && r.yr<=cfg.end);
@@ -16446,23 +16844,283 @@ function rothLabRenderDetails(scenarios, cfg){
   const emptyNote = shownRows.length ? '' : '<p style="font-size:13px;color:#6a5830">No detail rows match this selection.</p>';
   return '<div class="panel" style="margin-top:16px"><div class="roth-detail-head"><div><div class="sh" style="margin-bottom:0">Year-by-Year Detail</div><div class="roth-detail-note">Showing '+setupEsc(rothLabDetailModeLabel(detailSetting))+' for the selected scenario. Gross Roth is the taxable amount removed from Traditional IRA; Net to Roth is after any conversion withholding. Income Tax includes federal plus state, while IRMAA is shown separately.</div></div><div class="setup-field" style="min-width:280px"><label>Detail Scenario</label><select onchange="rothLabSet(\'detail\',this.value)">'+opts+'</select></div></div>'+emptyNote+'<div class="roth-table-wrap"><table class="roth-table"><thead><tr><th>Year</th><th>Ages</th><th class="r">AGI</th><th class="r">Gross Roth</th><th class="r">Net to Roth</th><th class="r rate-col">Eff Rate</th><th class="r rate-col">Marg Rate</th><th class="irmaa-detail">IRMAA Created</th><th class="irmaa-detail">IRMAA Paid</th><th class="r">Income Tax</th><th class="r">End IRA</th><th class="r">End Roth</th><th class="r">End Other</th><th class="r">End NW</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
 }
+// Comparison results are presentation data only; never merge scenario states into S.
+const rothLabCompareStyles=`
+#roth-compare-report>.roth-report-source{display:none}.roth-compare-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.roth-compare-head h2{margin:0;color:var(--gold);font-size:25px}.roth-compare-note{font-size:12px;line-height:1.5;color:var(--ink2);margin:8px 0}.roth-compare-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 20px;margin:15px 0}.roth-compare-controls label{font-size:12px;display:block}.roth-compare-controls select{width:auto;min-width:130px}.roth-compare-currency{display:flex;gap:6px;flex-wrap:wrap}.roth-compare-currency button[aria-pressed=true]{background:var(--cream3);border-color:var(--gold);font-weight:800}.roth-compare-selection{display:flex;gap:10px 24px;flex-wrap:wrap;margin:12px 0}.roth-compare-choice{display:inline-flex;align-items:center;gap:8px;font-size:13px;min-height:30px}.roth-compare-choice input{width:auto;margin:0}.roth-compare-result{font-size:13px;margin-top:15px}.roth-compare-value{font-size:30px;font-weight:800;margin:2px 0}.roth-compare-good{color:var(--green)}.roth-compare-bad{color:var(--red)}.roth-compare-legend{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.roth-compare-legend button{font-size:12px}.roth-compare-legend button[aria-pressed=true]{background:var(--cream3);border-color:var(--gold);font-weight:800}.roth-chart-swatch{display:inline-block;width:22px;border-top:3px solid;vertical-align:middle;margin-right:7px}.roth-compare-chart{position:relative;width:100%;height:210px;margin:8px 0 15px}.roth-compare-chart svg{display:block;width:100%;height:210px}.roth-compare-table-wrap{overflow-x:auto}.roth-compare-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.roth-compare-table th{background:var(--cream3);text-align:left;font-size:11px}.roth-compare-table th,.roth-compare-table td{padding:9px 8px;border-bottom:1px solid #d9caa7;vertical-align:top}.roth-compare-table .r{text-align:right;white-space:nowrap}.roth-compare-focus{font:inherit;text-align:left;background:transparent;border:0;color:inherit;text-decoration:underline;padding:0;cursor:pointer}.roth-compare-focus[aria-pressed=true]{font-weight:800;text-decoration-thickness:2px}.roth-compare-section{margin:14px 0;border:1px solid var(--cream3);border-radius:6px;padding:12px}.roth-compare-section>summary{font-size:15px;font-weight:700;cursor:pointer}.roth-compare-section .panel{margin-top:12px}.roth-compare-table .roth-compare-row-note{font-size:11px;line-height:1.4;margin-top:4px;white-space:normal}.roth-compare-extra-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px}.roth-compare-method li{margin:7px 0;font-size:12px;line-height:1.5}.roth-compare-chart-empty{padding:28px 0;color:var(--ink2)}
+.roth-compare-chart:focus-visible{outline:2px solid var(--gold);outline-offset:4px}.roth-chart-tooltip{position:absolute;z-index:20;box-sizing:border-box;width:290px;max-width:calc(100% - 8px);padding:11px 13px;border:1px solid #b7a26f;border-radius:7px;background:#fffcf4;color:#281f11;box-shadow:0 3px 14px #0003;font-size:12px;line-height:1.4;pointer-events:none}.roth-chart-tooltip strong{display:block;font-size:13px;margin-bottom:2px}.roth-chart-tooltip .roth-chart-basis{font-size:11px;color:#725e36;margin-bottom:7px}.roth-chart-tooltip dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0}.roth-chart-tooltip dt,.roth-chart-tooltip dd{margin:0}.roth-chart-tooltip dd{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700}
+@media(max-width:650px){.roth-compare-head h2{font-size:22px}.roth-compare-controls{gap:12px}.roth-compare-table th,.roth-compare-table td{padding:8px 5px}.roth-compare-value{font-size:25px}.roth-compare-section{padding:10px}.roth-compare-choice{min-height:40px}}
+`;
+let rothLabOpenSections={};
+let rothLabCompareObserver=null;
+function rothLabDisplayName(value){
+  const label=typeof value==='string'?value:value?.label||'';
+  return label==='Current Plan'?'Your conversion plan':label==='No Extra Roth Conversions'?'No future conversions':label==='User Scenario'?'Bookmarked conversion plan':label;
+}
+function rothLabOutcomeYear(){return Math.max(S.startYear,Math.min(S.endYear,parseInt(rothLabSetting('compareYear',S.endYear))||S.endYear));}
+function rothLabCompareToday(){return rothLabSetting('compareDollarBasis','future')==='today';}
+function rothLabCompareFactor(year){return rothLabCompareToday()?todayDollarValueForYear(1,year):1;}
+function rothLabCompareSet(key,value){
+  const focus=document.activeElement?.id;
+  appPreserveScroll(()=>{rothLabSettings[key]=value;rothLabSaveSettings();renderRothLab();if(focus)reEl(focus)?.focus({preventScroll:true});});
+}
+function rothLabInspect(label){
+  const built=rothLabBuildScenarios(),idx=built.scenarios.findIndex(sc=>sc.summary.label===label);
+  if(idx<0)return;
+  rothLabSettings.detail=String(idx);rothLabCompareSet('compareFocus',label);
+}
+// Estimate only the two premium bills already triggered by an outcome year's income.
+// The short tail is never merged into a plan or credited with post-horizon asset growth.
+function rothLabIrmaaPremiumRows(sc){
+  const rows=sc.rows;if(!rows.length)return new Map();
+  const end=rows.at(-1).yr,extended=editCopy(sc.state);
+  extended.endYear=end+2;extended.frozenYearResults??={};
+  for(const year of [end-1,end]){
+    const row=rows.find(r=>r.yr===year);if(!row)continue;
+    const saved=sc.state.frozenYearResults?.[year];
+    if(saved?.active){extended.frozenYearResults[year]=editCopy(saved);continue;}
+    const checkIn={year,captureResults:true};
+    runProjection(editCopy(sc.state),checkIn,sc.projectionOptions);
+    if(!checkIn.carry)throw Error('Cannot preserve the comparison carry for '+year+'.');
+    extended.frozenYearResults[year]=editCopy({version:1,active:true,row,carry:checkIn.carry,
+      checkIn:{values:checkIn.values,inheritedAccounts:checkIn.inheritedAccounts},savedEntries:sc.state.soy?.[year]??null});
+  }
+  rothLabStripTaxFundingOverrides(extended,end+1,end+2);
+  rothLabApplyScenario(extended,{kind:'none'},end+1,end+2);
+  const tail=runProjection(extended,undefined,sc.projectionOptions).filter(r=>r.yr>end);
+  return new Map(rows.concat(tail).map(r=>[r.yr,r]));
+}
+function rothLabPendingIrmaa(premiumRows,state,year){
+  const inflation=Math.max(0,parseF(state.spendInfl)||0),bills=[];
+  for(const premiumYear of [year+1,year+2]){
+    const row=premiumRows.get(premiumYear);
+    if(!row)throw Error('Missing IRMAA estimate for '+premiumYear+'.');
+    const amount=Math.max(0,row.irmaaTx||0);
+    bills.push({premiumYear,incomeYear:row.irmaaLookbackYear||premiumYear-2,amount,
+      reserve:amount/Math.pow(1+inflation,premiumYear-year),outsidePlan:premiumYear>state.endYear});
+  }
+  return {reserve:bills.reduce((sum,b)=>sum+b.reserve,0),bills};
+}
+function rothLabComparisonValues(built){
+  const current=built.scenarios.find(sc=>sc.def.kind==='current'&&sc.rows.length),baseline=built.scenarios.find(sc=>sc.def.kind==='none'&&sc.rows.length);
+  const byLabel=new Map();if(!current||!baseline)return {byLabel,error:'The current-plan and no-conversion scenarios must both run successfully. Check the assumptions below.'};
+  const rates=nwAfterTaxEstimates(current.rows,current.state),baseRows=new Map(baseline.rows.map(r=>[r.yr,r]));
+  const premiumByLabel=new Map(built.scenarios.filter(sc=>sc.rows.length).map(sc=>[sc.summary.label,rothLabIrmaaPremiumRows(sc)]));
+  const after=(r,e)=>r.netWorth-Math.max(0,(r.ira1||0)+(r.ira2||0)+(r.pre2020Inh1||0)+(r.pre2020Inh2||0)+(r.post2020Inh||0))*e.iraRate-Math.max(0,r.sec||0)*e.gainPct*e.gainRate;
+  for(const sc of built.scenarios){
+    let tax=0,irmaa=0,taxToday=0,irmaaToday=0;
+    const points=sc.rows.map(row=>{
+      const e=rates.get(row.yr),base=baseRows.get(row.yr);if(!e||!base)throw Error('Missing matching comparison year '+row.yr+'.');
+      if(sc.comparisonStart!=null&&row.yr>=sc.comparisonStart){
+        const cost=row.incomeTax||0,premium=row.irmaaTx||0,factor=todayDollarValueForYear(1,row.yr);
+        tax+=cost;irmaa+=premium;taxToday+=cost*factor;irmaaToday+=premium*factor;
+      }
+      const pending=rothLabPendingIrmaa(premiumByLabel.get(sc.summary.label),sc.state,row.yr);
+      const basePending=rothLabPendingIrmaa(premiumByLabel.get(baseline.summary.label),baseline.state,row.yr);
+      const beforePending=after(row,e),baseBeforePending=after(base,e);
+      const value=beforePending-pending.reserve,baselineValue=baseBeforePending-basePending.reserve,delta=value-baselineValue;
+      return {year:row.yr,afterTax:value,baselineAfterTax:baselineValue,advantage:Math.abs(delta)<.005?0:delta,
+        beforePending,baselineBeforePending:baseBeforePending,pendingIrmaa:pending.reserve,baselinePendingIrmaa:basePending.reserve,
+        pendingIrmaaDifference:pending.reserve-basePending.reserve,irmaaBills:pending.bills,
+        gross:row.netWorth,tax,irmaa,taxToday,irmaaToday,row};
+    });
+    byLabel.set(sc.summary.label,points);
+  }
+  return {byLabel,rates,current,baseline,premiumByLabel,start:current.comparisonStart,preserved:current.preserved||[]};
+}
+function rothLabCompareFocus(built,selected){
+  const candidates=selected.filter(sc=>sc.def.kind!=='none'&&sc.rows.length),label=rothLabSetting('compareFocus','Current Plan');
+  return candidates.find(sc=>sc.summary.label===label)||candidates[0]||null;
+}
+function rothLabCompareMoney(value,signed=false){return (signed&&value>.005?'+':'')+f$(Math.abs(value)<.005?0:value);}
+function rothLabCompareClass(value){return value>.005?'roth-compare-good':value<-.005?'roth-compare-bad':'';}
+function rothLabComparePoint(sc,built,year=rothLabOutcomeYear()){return built.comparison.byLabel.get(sc.summary.label)?.find(p=>p.year===year);}
+function rothLabChartSeries(built,year=rothLabOutcomeYear()){
+  const selected=rothLabSelectedScenarios(built.scenarios),focus=rothLabCompareFocus(built,selected);
+  const colors=['#256c9b','#9b6f00','#167f72','#8055a5','#b44e29','#4f6472','#956a00','#b24b77','#477b28','#4c5ac1','#8d6244','#222d3a'];
+  const dashes=['','8 3','3 3','10 3 2 3','6 2 2 2','2 4'];
+  return selected.filter(sc=>sc.def.kind!=='none'&&sc.rows.length).map(sc=>{
+    const i=Math.max(0,built.scenarios.indexOf(sc));
+    return {label:sc.summary.label,name:rothLabDisplayName(sc.def),color:colors[i%colors.length],dash:dashes[i%dashes.length],
+      focused:sc===focus,points:(built.comparison.byLabel.get(sc.summary.label)||[]).filter(p=>p.year<=year)};
+  });
+}
+function rothLabChartLayout(series,width){
+  if(!series.length)return null;
+  const w=Math.max(220,Math.floor(width)),h=210,L=w<420?50:65,R=15,T=20,B=32;
+  const values=series.flatMap(s=>s.points.map(p=>p.advantage*rothLabCompareFactor(p.year)));
+  if(!values.length)return null;
+  const years=series.flatMap(s=>s.points.map(p=>p.year)),first=Math.min(...years),last=Math.max(...years);
+  let lo=Math.min(0,...values),hi=Math.max(0,...values);
+  if(Math.abs(hi-lo)<1){lo=-1;hi=1;}
+  const gap=(hi-lo)*.1;lo-=gap;hi+=gap;
+  const x=year=>L+(year-first)/Math.max(1,last-first)*(w-L-R),y=v=>T+(hi-v)/(hi-lo)*(h-T-B);
+  return {w,h,L,R,T,B,first,last,lo,hi,x,y,values};
+}
+function rothLabChartSVG(series,width){
+  const plot=rothLabChartLayout(series,width);if(!plot)return '';
+  const {w,h,L,R,T,B,first,last,lo,hi,x,y,values}=plot;
+  const ticks=[...new Set([first,Math.round((first+last)/2),last])],ink='#6a5830';
+  const compact=v=>Math.abs(v)>=1e6?(v/1e6).toFixed(1)+'M':Math.abs(v)>=1000?Math.round(v/1000)+'k':Math.round(v);
+  const paths=series.slice().sort((a,b)=>Number(a.focused)-Number(b.focused)).map(s=>{
+    const d=s.points.map((p,i)=>(i?'L':'M')+x(p.year).toFixed(2)+','+y(p.advantage*rothLabCompareFactor(p.year)).toFixed(2)).join(' ');
+    const end=s.points.at(-1),click='rothLabInspect('+rothLabHtmlJsString(s.label)+')';
+    return `<g data-chart-strategy="${setupEsc(s.label)}"><path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.focused?3.2:2}" ${s.dash?'stroke-dasharray="'+s.dash+'"':''}/><path d="${d}" fill="none" stroke="transparent" stroke-width="16" style="cursor:pointer" onclick="${click}" aria-hidden="true"/>${end?`<circle cx="${x(end.year)}" cy="${y(end.advantage*rothLabCompareFactor(end.year))}" r="${s.focused?4:3}" fill="${s.color}"/>`:''}</g>`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="After-tax advantage for ${setupEsc(series.map(s=>s.name).join(', '))}, including pending IRMAA. Positive favors conversions."><line x1="${L}" x2="${w-R}" y1="${y(0)}" y2="${y(0)}" stroke="#aaa" stroke-dasharray="4 4"/>${[lo*.8,0,hi*.8].map(v=>`<text x="${L-7}" y="${y(v)+4}" text-anchor="end" fill="${ink}" font-size="11">${compact(v)}</text>`).join('')}${paths}${ticks.map(yr=>`<text x="${x(yr)}" y="${h-7}" text-anchor="middle" fill="${ink}" font-size="11">${yr}</text>`).join('')}${values.every(v=>Math.abs(v)<.005)?`<text x="${(L+w-R)/2}" y="45" text-anchor="middle" fill="${ink}" font-size="12">Same estimated after-tax NW</text>`:''}</svg>`;
+}
+function rothLabChartTooltip(series,point){
+  const factor=rothLabCompareFactor(point.year),balances=rothLabIraBalances(point.row);
+  const rows=[['Estimated after-tax NW',point.afterTax,'after-tax',false],['Advantage vs no conversions',point.advantage,'advantage',true],
+    ['Net worth',point.row.netWorth||0,'net-worth',false],['Pre-tax IRAs',balances.preTax,'pre-tax',false],['Roth IRAs',balances.roth,'roth',false]];
+  return `<strong>${point.year} · ${setupEsc(series.name)}</strong><div class="roth-chart-basis">Year-end · ${rothLabCompareToday()?'Today’s $':'Future $'}</div><dl>${rows.map(([label,value,key,signed])=>`<dt>${label}</dt><dd data-hover-value="${key}" class="${signed?rothLabCompareClass(value):''}">${rothLabCompareMoney(value*factor,signed)}</dd>`).join('')}</dl>`;
+}
+function rothLabDrawCompareChart(built){
+  const host=reEl('roth-comparison-chart');if(!host||!host.isConnected||!host.clientWidth)return;
+  const series=rothLabChartSeries(built),plot=rothLabChartLayout(series,host.clientWidth);
+  host.innerHTML=rothLabChartSVG(series,host.clientWidth);if(!plot)return;
+  const svg=host.querySelector('svg'),ns='http://www.w3.org/2000/svg';
+  const guide=document.createElementNS(ns,'g'),line=document.createElementNS(ns,'line'),dot=document.createElementNS(ns,'circle');
+  guide.setAttribute('pointer-events','none');guide.setAttribute('aria-hidden','true');guide.setAttribute('visibility','hidden');guide.setAttribute('data-chart-guide','');
+  line.setAttribute('y1',plot.T);line.setAttribute('y2',plot.h-plot.B);line.setAttribute('stroke','#9c8b65');line.setAttribute('stroke-dasharray','3 3');
+  dot.setAttribute('r','4.5');dot.setAttribute('stroke','#fffaf0');dot.setAttribute('stroke-width','2');guide.append(line,dot);svg.append(guide);
+  const tip=document.createElement('div');tip.id='roth-chart-tooltip';tip.className='roth-chart-tooltip';tip.hidden=true;tip.setAttribute('role','tooltip');tip.setAttribute('data-no-print','');host.append(tip);
+  host.tabIndex=0;host.setAttribute('role','group');host.setAttribute('aria-label','After-tax advantage chart. Hover or tap a line for year-end values. Use left and right arrow keys for years, up and down for strategies.');host.setAttribute('aria-describedby',tip.id);
+  let active=null,lastPointer='mouse';
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const hide=()=>{tip.hidden=true;guide.setAttribute('visibility','hidden');active=null;};
+  function show(si,pi,keyboard=false){
+    const s=series[si],point=s?.points[pi];if(!point)return;
+    if(active?.si===si&&active?.pi===pi&&!tip.hidden)return;
+    active={si,pi};tip.setAttribute('aria-live',keyboard?'polite':'off');tip.innerHTML=rothLabChartTooltip(s,point);tip.dataset.chartYear=point.year;tip.dataset.chartSeries=s.label;tip.hidden=false;
+    const x=plot.x(point.year),y=plot.y(point.advantage*rothLabCompareFactor(point.year));
+    line.setAttribute('x1',x);line.setAttribute('x2',x);dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('fill',s.color);guide.setAttribute('visibility','visible');
+    const rect=svg.getBoundingClientRect(),px=x*rect.width/plot.w,py=y*rect.height/plot.h;
+    const left=px+14+tip.offsetWidth>host.clientWidth?px-tip.offsetWidth-14:px+14;
+    tip.style.left=clamp(left,0,Math.max(0,host.clientWidth-tip.offsetWidth))+'px';
+    const top=Math.max(8,(reEl('hdr')?.getBoundingClientRect().bottom||0)+8)-rect.top;
+    tip.style.top=clamp(py-tip.offsetHeight/2,top,Math.max(top,window.innerHeight-rect.top-tip.offsetHeight-8))+'px';
+  }
+  function move(event){
+    lastPointer=event.pointerType||'mouse';
+    const rect=svg.getBoundingClientRect(),x=(event.clientX-rect.left)*plot.w/rect.width,y=(event.clientY-rect.top)*plot.h/rect.height;
+    if(x<plot.L-10||x>plot.w-plot.R+10||y<plot.T-16||y>plot.h-plot.B+12){hide();return;}
+    const year=Math.round(plot.first+clamp((x-plot.L)/(plot.w-plot.L-plot.R),0,1)*(plot.last-plot.first));
+    const target=event.target.closest?.('[data-chart-strategy]')?.dataset.chartStrategy;
+    const candidates=series.map((s,si)=>{const pi=s.points.reduce((best,p,i)=>Math.abs(p.year-year)<Math.abs(s.points[best].year-year)?i:best,0);return {si,pi,distance:Math.abs(plot.y(s.points[pi].advantage*rothLabCompareFactor(s.points[pi].year))-y),focused:s.focused,label:s.label};});
+    const nearest=candidates.find(c=>c.label===target)||candidates.sort((a,b)=>Math.abs(a.distance-b.distance)<.5?Number(b.focused)-Number(a.focused):a.distance-b.distance)[0];
+    if(nearest)show(nearest.si,nearest.pi);
+  }
+  host.onpointermove=move;host.onpointerdown=move;host.onpointerleave=event=>{if((event.pointerType||'mouse')==='mouse')hide();};host.onblur=hide;
+  host.onkeydown=event=>{
+    if(event.key==='Escape'){hide();return;}
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
+    event.preventDefault();let si=active?.si??Math.max(0,series.findIndex(s=>s.focused)),pi=active?.pi??series[si].points.length-1;
+    const year=series[si].points[pi].year;
+    if(event.key==='ArrowUp'||event.key==='ArrowDown'){si=(si+(event.key==='ArrowDown'?1:-1)+series.length)%series.length;pi=series[si].points.findIndex(p=>p.year===year);if(pi<0)pi=0;}
+    else pi=event.key==='Home'?0:event.key==='End'?series[si].points.length-1:clamp(pi+(event.key==='ArrowRight'?1:-1),0,series[si].points.length-1);
+    show(si,pi,true);
+  };
+  svg.addEventListener('click',event=>{if(lastPointer==='touch'||lastPointer==='pen'){event.preventDefault();event.stopPropagation();}},true);
+}
+function rothLabChartLegend(built){
+  const series=rothLabChartSeries(built);
+  return `<div class="roth-compare-legend" role="group" aria-label="Inspect selected strategy">${series.map(s=>`<button class="btn btn-light btn-sm" data-chart-inspect="${setupEsc(s.label)}" aria-pressed="${s.focused}" onclick="rothLabInspect(${rothLabHtmlJsString(s.label)})"><span class="roth-chart-swatch" style="border-top-color:${s.color};border-top-style:${s.dash?'dashed':'solid'}" aria-hidden="true"></span>${setupEsc(s.name)}</button>`).join('')}</div>`;
+}
+function rothLabSection(key,title,body){return `<details class="roth-compare-section" data-roth-section="${key}" ${rothLabOpenSections[key]?'open':''}><summary>${title}</summary>${body}</details>`;}
+function rothLabComparePicker(built){
+  const picks=rothLabReportSelections(built.scenarios);
+  return '<div class="roth-compare-selection"><span class="roth-compare-choice"><strong>No future conversions</strong> · fixed baseline</span>'+built.scenarios.filter(sc=>sc.def.kind==='current').map(sc=>`<label class="roth-compare-choice"><input type="checkbox" id="roth-compare-current" ${picks.includes(sc.summary.label)?'checked':''} onchange="rothLabToggleReportScenario(${rothLabHtmlJsString(sc.summary.label)},this.checked)">${setupEsc(rothLabDisplayName(sc.def))}</label>`).join('')+'</div>'+
+    rothLabSection('selection','Compare other strategies',`<p class="roth-compare-note">Select up to ${rothLabReportMax()-1} conversion strategies alongside the fixed baseline. Selecting a scenario changes only this analysis.</p><div class="roth-compare-extra-grid">${built.scenarios.filter(sc=>!['current','none'].includes(sc.def.kind)).map(sc=>`<label class="roth-compare-choice"><input type="checkbox" ${picks.includes(sc.summary.label)?'checked':''} onchange="rothLabToggleReportScenario(${rothLabHtmlJsString(sc.summary.label)},this.checked)">${setupEsc(rothLabDisplayName(sc.def))}</label>`).join('')}</div><div style="margin-top:10px"><button class="btn btn-light btn-sm" onclick="rothLabSetReportPreset('retiree')">Medicare tier preset</button> <button class="btn btn-light btn-sm" onclick="rothLabSetReportPreset('worker')">Tax bracket preset</button></div>`);
+}
+function rothLabCompareAnnual(built,focus,year){
+  if(!focus)return '';
+  const today=rothLabCompareToday(),points=built.comparison.byLabel.get(focus.summary.label).filter(p=>p.year<=year);
+  const baseByYear=new Map(built.comparison.baseline.rows.map(r=>[r.yr,r]));
+  const rows=points.map(p=>{
+    const b=baseByYear.get(p.year),factor=rothLabCompareFactor(p.year);
+    return `<tr><td>${p.year}</td><td class="r">${rothLabCompareMoney(p.afterTax*factor)}</td><td class="r">${rothLabCompareMoney(p.baselineAfterTax*factor)}</td><td class="r ${rothLabCompareClass(p.advantage)}">${rothLabCompareMoney(p.advantage*factor,true)}</td><td class="r">${rothLabCompareMoney(((p.row.incomeTax||0)-(b.incomeTax||0))*factor,true)}</td><td class="r">${rothLabCompareMoney(((p.row.irmaaTx||0)-(b.irmaaTx||0))*factor,true)}</td><td class="r">${rothLabCompareMoney(p.pendingIrmaaDifference*factor,true)}</td></tr>`;
+  }).join('');
+  return `<p class="roth-compare-note">${setupEsc(rothLabDisplayName(focus.def))} versus no future conversions · ${today?'Today’s dollars':'Future dollars'}. NW is measured at year-end. Annual tax differences show the conversion scenario minus the baseline.</p><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-compare-annual-table"><thead><tr><th>Year</th><th class="r">After-tax NW<br>With conversions</th><th class="r">After-tax NW<br>No conversions</th><th class="r">Advantage</th><th class="r">Income tax<br>difference</th><th class="r">IRMAA paid<br>difference</th><th class="r">IRMAA still due<br>difference</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function rothLabRenderPendingIrmaa(built,selected,year){
+  const factor=rothLabCompareFactor(year),baseline=rothLabComparePoint(built.comparison.baseline,built,year);
+  const rows=selected.flatMap(sc=>{
+    const p=rothLabComparePoint(sc,built,year);if(!p)return [];
+    return p.irmaaBills.map((bill,i)=>`<tr><td>${setupEsc(rothLabDisplayName(sc.def))}</td><td>${bill.incomeYear}</td><td>${bill.premiumYear}${bill.outsidePlan?' · after plan':''}</td><td class="r">${rothLabCompareMoney(bill.amount)}</td><td class="r">${rothLabCompareMoney(bill.reserve*factor)}</td><td class="r">${i===0?rothLabCompareMoney(p.pendingIrmaa*factor):'—'}</td><td class="r">${i===0?rothLabCompareMoney((p.pendingIrmaa-baseline.pendingIrmaa)*factor,true):'—'}</td></tr>`);
+  }).join('');
+  return `<p class="roth-compare-note">Premium amounts are future dollars in the year billed. Reserves are discounted to ${rothLabCompareToday()?'today’s dollars':'the selected outcome year'} using spending inflation and subtracted from after-tax NW. Already-paid premiums are excluded from this reserve. IRMAA triggered by the final income years is included without extending your saved plan.</p><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-irmaa-reserve-table"><thead><tr><th>Scenario</th><th>Income year</th><th>Premium year</th><th class="r">Estimated bill</th><th class="r">Reserved amount</th><th class="r">Total reserve</th><th class="r">Extra vs baseline</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function rothLabFirstAhead(built,scenario){
+  if(!scenario||scenario.def.kind==='none')return null;
+  return built.comparison.byLabel.get(scenario.summary.label)?.find(p=>p.year>=(built.comparison.start||S.startYear)&&p.advantage>.5)?.year??null;
+}
+function rothLabShowIraBalances(){return rothLabSetting('compareShowIraBalances','0')==='1';}
+function rothLabIraBalances(row){
+  return {preTax:(row.ira1||0)+(row.ira2||0)+(row.pre2020Inh1||0)+(row.pre2020Inh2||0)+(row.post2020Inh||0),
+    roth:(row.roth1||0)+(row.roth2||0)};
+}
+function rothLabRenderCompare(built){
+  const {comparison:C}=built,year=rothLabOutcomeYear(),today=rothLabCompareToday(),showBalances=rothLabShowIraBalances();
+  const selected=rothLabSelectedScenarios(built.scenarios),focus=rothLabCompareFocus(built,selected);
+  const choices=Array.from({length:S.endYear-S.startYear+1},(_,i)=>S.startYear+i).map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join('');
+  const controls=`<div class="roth-compare-controls"><div><label for="roth-compare-year">Outcome at end of year</label><select id="roth-compare-year" onchange="rothLabCompareSet('compareYear',this.value)">${choices}</select></div><div><label>Show comparison in</label><div class="roth-compare-currency" role="group" aria-label="Comparison dollars"><button class="btn btn-light btn-sm" id="roth-compare-future" aria-pressed="${!today}" onclick="rothLabCompareSet('compareDollarBasis','future')">Future $</button><button class="btn btn-light btn-sm" id="roth-compare-today" aria-pressed="${today}" onclick="rothLabCompareSet('compareDollarBasis','today')">Today’s $</button></div></div></div>`;
+  const inspectOptions=selected.filter(sc=>sc.def.kind!=='none'&&sc.rows.length).map(sc=>`<option value="${setupEsc(sc.summary.label)}" ${sc===focus?'selected':''}>${setupEsc(rothLabDisplayName(sc.def))}</option>`).join('');
+  const inspect=inspectOptions?`<div class="roth-compare-controls"><div><label for="roth-compare-inspect">Inspect headline &amp; yearly detail</label><select id="roth-compare-inspect" onchange="rothLabInspect(this.value)">${inspectOptions}</select></div></div>`:'';
+  const head=`<div class="roth-compare-head"><div><h2>Compare strategies</h2><p class="roth-compare-note">Calculated taxes in every scenario · your saved plan stays unchanged</p></div><button class="btn btn-dark btn-sm" data-no-print onclick="rothLabPrintComparison()">Print / Save PDF</button></div>`;
+  if(C.error)return `<div class="panel">${head}${controls}<p role="alert">${setupEsc(C.error)}</p>${built.scenarios.filter(sc=>!sc.rows.length).map(sc=>`<p>${setupEsc(rothLabDisplayName(sc.def)+': '+sc.summary.plain)}</p>`).join('')}</div>`;
+  const p=focus?rothLabComparePoint(focus,built,year):null,factor=rothLabCompareFactor(year);
+  const firstAhead=rothLabFirstAhead(built,focus);
+  const result=p?`<div class="roth-compare-result">Estimated after-tax advantage at the end of ${year}<div class="roth-compare-value ${rothLabCompareClass(p.advantage)}" id="roth-compare-advantage">${rothLabCompareMoney(p.advantage*factor,true)}</div><div class="roth-compare-note">${setupEsc(rothLabDisplayName(focus.def))} ${p.advantage>.005?'is ahead of':p.advantage<-.005?'is behind':'matches'} no future conversions · ${today?'Today’s dollars':'Future dollars'}.${firstAhead?' First projected year ahead: '+firstAhead+'.':' No positive advantage within the plan.'}</div></div><div class="roth-compare-chart" id="roth-comparison-chart"></div>${rothLabChartLegend(built)}<div class="roth-compare-note">Hover or tap a line for year-end balances and the advantage versus no conversions. Use the selector or a labeled line button to inspect a strategy. Above zero favors conversions.</div>`:'<p class="roth-compare-chart-empty">Select a conversion strategy to see its advantage against the baseline.</p>';
+  const rows=selected.map(sc=>{
+    const point=rothLabComparePoint(sc,built,year);if(!point)return `<tr><td>${setupEsc(rothLabDisplayName(sc.def))}</td><td colspan="${showBalances?7:5}">${setupEsc(sc.summary.plain||'No results available.')}</td></tr>`;
+    const label=sc.def.kind==='none'?`<strong>${setupEsc(rothLabDisplayName(sc.def))}</strong><div class="roth-compare-row-note">Fixed baseline</div>`:`<button class="roth-compare-focus" aria-pressed="${sc===focus}" onclick="rothLabInspect(${rothLabHtmlJsString(sc.summary.label)})">${setupEsc(rothLabDisplayName(sc.def))}</button><div class="roth-compare-row-note">Select to inspect its chart and annual differences</div>`;
+    const balances=showBalances?rothLabIraBalances(point.row):null;
+    const balanceCells=balances?`<td class="r" data-ira-balance="pre-tax">${rothLabCompareMoney(balances.preTax*factor)}</td><td class="r" data-ira-balance="roth">${rothLabCompareMoney(balances.roth*factor)}</td>`:'';
+    return `<tr data-roth-scenario="${setupEsc(sc.summary.label)}"><td>${label}</td><td class="r">${rothLabCompareMoney(point.afterTax*factor)}</td><td class="r ${rothLabCompareClass(point.advantage)}">${sc.def.kind==='none'?'—':rothLabCompareMoney(point.advantage*factor,true)}</td><td class="r" data-first-ahead="${setupEsc(sc.summary.label)}">${sc.def.kind==='none'?'—':rothLabFirstAhead(built,sc)??'Not within plan'}</td><td class="r">${rothLabCompareMoney(today?point.taxToday:point.tax)}</td><td class="r">${rothLabCompareMoney(today?point.irmaaToday:point.irmaa)}</td>${balanceCells}</tr>`;
+  }).join('');
+  const report=`<section id="roth-compare-report">${rothLabReportSource(built.scenarios,built.cfg)}<div class="roth-compare-note">Outcome: end of ${year} · ${today?'Today’s dollars (spending-inflation adjustment)':'Future dollars'} · fixed baseline: no future conversions</div>${result}<div class="roth-compare-table-controls" data-no-print style="display:flex;justify-content:flex-end;margin:12px 0 4px"><label class="roth-compare-choice" style="display:inline-flex;align-items:center;gap:8px;min-height:36px" for="roth-compare-show-ira"><input id="roth-compare-show-ira" type="checkbox" role="switch" aria-checked="${showBalances}" ${showBalances?'checked':''} onchange="rothLabCompareSet('compareShowIraBalances',this.checked?'1':'0')">Show IRA balances</label></div><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-compare-table"><thead><tr><th>Scenario</th><th class="r">Estimated after-tax NW<br>End of ${year}</th><th class="r">Advantage<br>vs no conversions</th><th class="r">First year ahead<br><span style="font-weight:400">Full plan</span></th><th class="r">Income tax</th><th class="r">IRMAA paid</th>${showBalances?`<th class="r">Pre-tax IRAs<br><span style="font-weight:400">End of ${year}</span></th><th class="r">Roth IRAs<br><span style="font-weight:400">End of ${year}</span></th>`:''}</tr></thead><tbody>${rows}</tbody></table></div>${showBalances?'<p class="roth-compare-note">IRA balances are combined year-end account totals before the estimated withdrawal-tax adjustment.</p>':''}<p class="roth-compare-note">${C.start==null?'There are no editable future years; saved results are retained.':year<C.start?'No editable future tax costs fall within this outcome year.':`Tax costs cover ${C.start}–${year}.`} ${today?'Each annual tax payment is discounted to today’s dollars. ':''}Past, locked/frozen and saved-actual years keep their accepted results and carry balances.</p><p class="roth-compare-note">After-tax NW includes a reserve for IRMAA still due from the last two income years, including bills after the plan ends.</p>${rothLabSection('irmaa-reserve','See IRMAA still due, including after the plan ends',rothLabRenderPendingIrmaa(built,selected,year))}${rothLabSection('annual','See how the advantage changes by year',rothLabCompareAnnual(built,focus,year))}</section>`;
+  return `<div class="panel roth-compare-panel">${head}${controls}${rothLabComparePicker(built)}${inspect}${report}</div>`;
+}
+function rothLabRenderCompareMethod(built){
+  if(built.comparison.error)return '';
+  const C=built.comparison;
+  const rateRows=[...C.rates].filter(([yr])=>yr<=rothLabOutcomeYear()).map(([yr,e])=>`<tr><td>${yr}</td><td class="r">${fp(e.iraRate)}</td><td class="r">${fp(e.gainRate)}</td><td class="r">${fp(e.gainPct)}</td><td>${e.source} · ${setupEsc(e.iraMethod)}; ${setupEsc(e.gainMethod)}</td></tr>`).join('');
+  return `<ul class="roth-compare-method"><li>Every scenario is a temporary copy. Fixed future tax-dollar budgets are excluded, so each case funds its own calculated taxes.</li><li>When Medicare is included in spending, the saved premium estimate is removed from that budget and replaced by each scenario’s calculated premiums. The remaining non-Medicare budget is kept equal, with a minimum of zero. Separately funded Medicare stays separate.</li><li>No future conversions suppresses every conversion source from ${C.start??'the first editable year'} through ${S.endYear}, except protected years. Your conversion plan retains your saved conversion rules. Other strategies replace targets within ${built.cfg.start}–${built.cfg.end}, retaining saved rules outside that window.</li><li>Estimated after-tax NW uses end-of-year balances. It reduces traditional and inherited IRA balances and assumed taxable investment gains by the same estimated tax rates in all scenarios. Rates are derived from the calculated-tax version of your conversion plan. Cash, qualified Roth withdrawals and eligible HSA medical spending retain full value.</li><li>IRMAA paid within the projection is already funded in the account balances. After-tax NW also sets aside the next two premium bills triggered by the last two income years. Bills after the plan end are estimated in a separate two-year calculation with further conversions stopped; no post-plan asset growth is credited. Each bill is discounted to the outcome year using spending inflation. As a bill is paid, it leaves the reserve, so it is counted once. Both the conversion case and baseline carry their own reserves; the difference can increase or decrease the advantage. No withdrawal-penalty or estate-tax reserve is added. Estate Value below is a separate heir estimate.</li><li>Today’s dollars use spending inflation. Advanced present-value and heir-tax settings apply to the detailed analysis below.</li></ul><div class="roth-compare-table-wrap"><table class="roth-compare-table"><thead><tr><th>Year</th><th class="r">IRA tax rate</th><th class="r">Gains tax rate</th><th class="r">Assumed gain</th><th>Rate source</th></tr></thead><tbody>${rateRows}</tbody></table></div>`;
+}
+function rothLabPrintComparison(){
+  const built=rothLabBuildScenarios(),source=reEl('roth-compare-report');if(!source)return;
+  const clone=source.cloneNode(true);clone.querySelectorAll('[data-no-print]').forEach(node=>node.remove());clone.querySelectorAll('details').forEach(d=>d.open=true);
+  clone.querySelectorAll('button').forEach(button=>{const text=document.createElement('strong');text.replaceChildren(...button.childNodes);button.replaceWith(text);});
+  const chart=clone.querySelector('#roth-comparison-chart');
+  if(chart){chart.innerHTML=rothLabChartSVG(rothLabChartSeries(built),900);for(const attr of ['tabindex','role','aria-label','aria-describedby'])chart.removeAttribute(attr);}
+  clone.querySelectorAll('[onclick]').forEach(node=>node.removeAttribute('onclick'));
+  const w=p4Report();if(!w){alert('Allow popups to open the printable comparison.');return;}
+  const style=rothLabCompareStyles+'@page{size:landscape;margin:.4in}body{font-family:Georgia,serif;background:#fff;color:#1a1208;--cream3:#f1dfb3;--ink2:#53452b;--green:#1a5c1a;--red:#9b1c10;margin:20px}.roth-compare-table-wrap{overflow:visible}.roth-compare-table{font-size:11px}.roth-compare-section{break-inside:auto}.roth-compare-chart{break-inside:avoid}.roth-report-source{font-size:12px;margin:8px 0}#roth-compare-report>.roth-report-source{display:block}button{display:none}';
+  w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Roth Lab — Compare strategies</title><style>'+style+'</style></head><body><h1>Roth Lab — Compare strategies</h1><p>Calculated taxes in both scenarios. Temporary analysis; saved plan unchanged.</p>'+clone.outerHTML+'<h2>Calculation assumptions</h2>'+rothLabRenderCompareMethod(built)+'</body></html>');w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch{}},250);
+}
+
+function rothLabReviewActions(built){
+  const picks=rothLabSelectedScenarios(built.scenarios);
+  return '<div class="roth-control-section">Optional saved-plan actions</div><p class="roth-compare-note">Comparing never applies changes. Review a strategy to see the proposed conversion-rule changes before saving. Temporary calculated-tax and stress assumptions stay in the Lab.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-light btn-sm" onclick="rothLabSaveCurrentAsUserScenario()">Bookmark current conversion settings</button>'+picks.filter(sc=>sc.summary.save&&(sc.def.kind!=='none'||built.comparison.start!=null)).map(sc=>'<button class="btn btn-light btn-sm" data-roth-apply-index="'+built.scenarios.indexOf(sc)+'" onclick="rothLabSaveScenario('+built.scenarios.indexOf(sc)+')">Review '+setupEsc(rothLabDisplayName(sc.def))+' for saved plan</button>').join('')+'</div>';
+}
+
 function renderRothLab(){
   rothLabEnsureSettings();
-  const root = document.getElementById('roth-lab-root');
-  if (!root) return;
-  const built = rothLabBuildScenarios();
-  const tab = rothLabActiveTab();
-  let body = '';
-  if (tab === 'details') {
-    body = rothLabRenderIRMAAWatchlist(built.scenarios, built.cfg) + rothLabRenderDetails(built.scenarios, built.cfg);
-  } else if (tab === 'report') {
-    body = rothLabRenderReportLauncher(built.scenarios, built.cfg) + rothLabRenderAdvisorReport(built.scenarios, built.cfg);
-  } else if (tab === 'guide') {
-    body = rothLabRenderFieldGuide();
-  } else {
-    body = rothLabRenderScenarioGuide() + rothLabBestNotes(built.scenarios) + rothLabRenderSummary(built.scenarios, built.cfg);
-  }
-  root.innerHTML = rothLabRenderControls(built.cfg) + rothLabRenderTabs() + body;
+  const root=reEl('roth-lab-root');if(!root)return;
+  root.querySelectorAll('[data-roth-section]').forEach(d=>rothLabOpenSections[d.dataset.rothSection]=d.open);
+  if(rothLabCompareObserver)rothLabCompareObserver.disconnect();
+  const built=rothLabBuildScenarios();
+  root.innerHTML='<style>'+rothLabCompareStyles+'</style>'+rothLabRenderCompare(built)
+    +rothLabSection('settings','Adjust strategies & assumptions',rothLabRenderControls(built.cfg)+rothLabReviewActions(built))
+    +rothLabSection('method','How these estimates work',rothLabRenderCompareMethod(built))
+    +rothLabSection('advanced','Detailed tax, estate & break-even analysis',
+      '<p class="roth-compare-note">Full-plan diagnostics through '+S.endYear+'. Estate Value uses the separate heir IRA tax rate; the main comparison uses estimated household withdrawal taxes.</p>'
+      +rothLabRenderAdvisorReport(built.scenarios,built.cfg)
+      +rothLabSection('metrics','All scenario metrics',rothLabRenderSummary(built.scenarios,built.cfg)))
+    +rothLabSection('audit','Audit annual taxes & account balances',rothLabRenderIRMAAWatchlist(built.scenarios,built.cfg)+rothLabRenderDetails(built.scenarios,built.cfg))
+    +rothLabSection('help','Explain the controls',rothLabRenderFieldGuide());
+  rothLabDrawCompareChart(built);
+  if(globalThis.ResizeObserver&&reEl('roth-comparison-chart')){rothLabCompareObserver=new ResizeObserver(()=>rothLabDrawCompareChart(built));rothLabCompareObserver.observe(reEl('roth-comparison-chart'));}
 }
 
 
@@ -16743,11 +17401,11 @@ function showWelcomePage2() {
           <div style="color:#c8960c;font-size:12px;font-weight:700;margin-bottom:6px">🔄 Roth Conversions — Optional Strategy</div>
           <div style="font-size:11.5px;color:#b8a888;line-height:1.7">
             A Roth conversion moves money from a traditional IRA to a Roth IRA. It raises taxable income now, but can reduce future RMDs and lets the converted money grow tax-free.<br>
-            <span style="color:#e8dfc8">· IRMAA Target Cap</span> — convert up to a Medicare income tier. You can also add a Max Bracket so the conversion stops at a chosen federal tax bracket if that is lower.<br>
-            <span style="color:#e8dfc8">· Off + Max Bracket</span> — skip IRMAA targeting and simply fill to the selected tax bracket, less Bracket HR.<br>
+            <span style="color:#e8dfc8">· IRMAA Target Cap</span> — convert up to a Medicare income tier. You can also add a Maximum federal tax bracket so the conversion stops at a chosen federal tax bracket if that is lower.<br>
+            <span style="color:#e8dfc8">· Off + Maximum federal tax bracket</span> — skip IRMAA targeting and simply fill to the selected tax bracket, less Bracket HR.<br>
             <span style="color:#e8dfc8">· Tax Bracket Fill</span> — fill the bracket your income is already in, using its own headroom setting.<br>
             <span style="color:#e8dfc8">· Income Level Override</span> — convert to reach a specific dollar MAGI target.<br>
-            If more than one strategy is set for the same year, <strong style="color:#c8960c">Income Level takes priority</strong>, then IRMAA / Max Bracket, then Tax Bracket Fill.
+            If more than one strategy is set for the same year, <strong style="color:#c8960c">Income Level takes priority</strong>, then IRMAA / Maximum federal tax bracket, then Tax Bracket Fill.
           </div>
         </div>
 
@@ -18158,22 +18816,77 @@ function renderSetupSurvivorStep(){
     liLabAvailable()?'<div style="grid-column:1/-1"><button class="btn btn-light" onclick="liLabOpen()">Open Insurance Lab</button></div>':''
   ].join('');
 }
+function setupRothTarget(key,value){
+ return editRun('Setup',()=>{
+   const prior=S.rothConversionTarget,preservedYears={};
+   for(const y of Object.keys({...S.yearEndCloseouts,...S.frozenYearResults})){
+     if(!magiClosed(S,+y))continue;
+     const rule=structuredClone(globalMagiRule(S,+y)||{method:'cap'});
+     delete rule.preservedYears;preservedYears[y]=rule;
+   }
+   if(key==='method'){
+     reCheck(value==='cap'||Object.hasOwn(magiMethods,value),'Choose a Roth target method.');
+     if(value==='cap')S.rothConversionTarget={method:'cap'};
+     else {
+       const rule=prior&&['current','official','projected'].includes(prior.method)?structuredClone(prior):{tier:parseIRMAATargetLevel(S.irmaaTarget)??1,buffer:S.irmaaHeadroom??0,round:0,years:{}};
+       const settings=magiControls(prior?.method==='cap'||!prior?{fillMode:S.irmaaFillMode||'',maxBracket:S.irmaaMaxBracket||'',bracketHeadroom:S.irmaaBracketHeadroom||0}:prior);
+       if(settings&&value==='manual'&&settings.fillMode==='F')settings.fillMode='';
+       S.rothConversionTarget=value==='manual'?{method:value,target:prior?.target??magiAt(S,+S.startYear)?.target??getProjectionIncomeTargetInfo(S,+S.startYear,magiFiling(S,+S.startYear),getScaledTables(S,+S.startYear))?.targetIncome??0,...settings}:{...rule,method:value,...settings};
+     }
+   }else{
+     reCheck(['tier','buffer','round','target','fillMode','maxBracket','bracketHeadroom'].includes(key)&&S.rothConversionTarget,'Choose a Roth target method first.');
+     if(['fillMode','maxBracket'].includes(key))S.rothConversionTarget[key]=String(value);
+     else{
+       reCheck(String(value).trim()!==''&&Number.isFinite(+value),'Enter a valid Roth target amount.');
+       S.rothConversionTarget[key]=+value;
+     }
+   }
+   delete S.rothConversionTarget.preservedYears;
+   if(Object.keys(preservedYears).length)S.rothConversionTarget.preservedYears=preservedYears;
+   if(S.rothConversionTarget.method==='cap'&&Object.values(preservedYears).every(r=>r.method==='cap'))delete S.rothConversionTarget;
+   globalMagiValidate(S);
+   setupAfterChange(true);
+ });
+}
+function setupRothTargetControls(){
+ const q=S.rothConversionTarget,method=q?.method||'cap';
+ const select=(key,label,value,options,note='')=>setupField(label,
+   '<select id="global-roth-'+key+'" aria-label="'+setupEsc(label)+'" onchange="setupRothTarget(\''+key+'\',this.value)">'+options.map(([v,t])=>'<option value="'+setupEsc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+setupEsc(t)+'</option>').join('')+'</select>',note);
+ const input=(key,label,value,note)=>setupField(label,
+   '<input id="global-roth-'+key+'" aria-label="'+setupEsc(label)+'" type="number" min="0" step="any" value="'+setupEsc(value)+'" onchange="setupRothTarget(\''+key+'\',this.value)">',note);
+ let body=select('method','Target method',method,magiMethodOptions(q&&method!=='cap'?'current':'cap'),magiMethodHelp(method,S.startYear)+'<br>Default for open years; year-specific targets take priority.');
+ const fillOptions=IRMAA_FILL_MODE_OPTIONS.filter(([v])=>method!=='manual'||v!=='F');
+ const common=()=>select('fillMode','Fill mode',q?.fillMode||'',fillOptions,magiFillHelp(q?.fillMode,method==='manual'))+
+   select('maxBracket','Maximum federal tax bracket',q?.maxBracket||'',magiBracketOptions(S,+S.startYear,q?.maxBracket||''),'Optional tax limit on conversions. The lower of this limit and the income target applies.')+
+   input('bracketHeadroom','Tax bracket buffer ($)',q?.bracketHeadroom??0,'Leave this much income room below the selected federal tax bracket limit.');
+ if(method==='cap')return body+[
+    setupSelect('Target IRMAA tier','irmaaTarget',S.irmaaTarget ?? '',getIRMAALevelOptions({startYear:S.startYear, level:S.irmaaTarget}, getFilingForYearForState(S,S.startYear)),{rerender:true,note:'The Medicare MAGI ceiling to target. Off means no global IRMAA ceiling; a maximum federal tax bracket can still guide conversions.'}),
+    setupInput('Safety buffer ($)','irmaaHeadroom','number',S.irmaaHeadroom,{min:0,note:'A cushion below the selected IRMAA target. Example: $4,000 means stop about $4,000 under the Medicare income tier.'}),
+    setupSelect('Fill mode','irmaaFillMode',S.irmaaFillMode || '',IRMAA_FILL_MODE_OPTIONS,{rerender:true,note:magiFillHelp(S.irmaaFillMode)}),
+    setupSelect('Maximum federal tax bracket','irmaaMaxBracket',S.irmaaMaxBracket || '',magiBracketOptions(S,+S.startYear,S.irmaaMaxBracket||''),{note:'Optional federal tax bracket ceiling for Roth conversions. Use this when you want conversions to stop before entering a higher ordinary-income bracket.'}),
+    setupInput('Tax bracket buffer ($)','irmaaBracketHeadroom','number',S.irmaaBracketHeadroom || 0,{min:0,note:'A cushion below the selected federal bracket limit. This is separate from IRMAA headroom.'})
+ ].join('');
+ if(method==='manual')return body+input('target','Income target (MAGI) ($)',q.target,'Includes tax-exempt interest. Zero allows no target-driven conversions.')+common();
+ let info=null;
+ try{info=magiInfo(S,+S.startYear,{...q,tier:0,buffer:0,years:{}});}catch{}
+ const tables=info?getScaledTables(S,info.basis):null,cuts=info?getIRMAAThresholdsForFiling(info.filing,tables):null;
+ body+=select('tier','Target IRMAA tier',q.tier,magiTiers.map((t,i)=>[i,i+' · '+(info?magiMoney(irmaaCeiling(cuts,i+1,tables))+' · ':'')+t]),
+   info?'Ceilings before buffer · '+S.startYear+' income · '+info.basis+' '+info.status.toLowerCase()+' · '+setupEsc(info.filing)+'. Later years follow the selected method.':'Ceilings unavailable. Review accepted IRMAA thresholds in Plan Changes.');
+ return body+input('buffer','Safety buffer ($)',q.buffer,'Subtracted from the bracket ceiling. Zero is allowed.')+
+   select('round','Round down',q.round,[[0,'No rounding'],[100,'Nearest $100'],[1000,'Nearest $1,000']])+common();
+}
 function renderSetupMedicareStep(){
   return [
     medicareFundingControlsHtml('guide'),
     '<div class="setup-check done" style="grid-column:1/-1"><div class="setup-check-title">What this section is for</div><div class="setup-check-body">This section does two jobs. First, it estimates IRMAA, the Medicare premium surcharge based on income. Second, it gives the Roth conversion engine guardrails so it can convert IRA money without accidentally crossing income thresholds you want to avoid.</div></div>',
     '<div class="setup-check warn" style="grid-column:1/-1"><div class="setup-check-title">Roth conversion in plain English</div><div class="setup-check-body">A Roth conversion moves money from a traditional IRA to a Roth IRA. It creates taxable income now, but can reduce future RMDs and future taxable income. These fields tell the model how much income room it is allowed to use for conversions.</div></div>',
-    '<div class="setup-check warn" style="grid-column:1/-1"><div class="setup-check-title">How the limits work together</div><div class="setup-check-body">The model first calculates normal income. If there is room under your selected IRMAA target and tax bracket cap, it can fill that room with Roth conversions. Headroom leaves a safety cushion below the limit. When both IRMAA and bracket limits are set, the lower practical limit wins.</div></div>',
+    '<div class="setup-check warn" style="grid-column:1/-1"><div class="setup-check-title">How the limits work together</div><div class="setup-check-body">The model first calculates normal income, then fills available room under your Roth conversion target. Choose a global method below, or set exceptions in Strategies. The lower of the income target and any maximum federal tax bracket applies. Fill mode controls what happens when regular income is already above the target.</div></div>',
     '<div class="sh" style="grid-column:1/-1;margin-top:4px">Medicare Cost Assumptions</div>',
     setupInfoCard('MAGI thresholds and costs are separate', 'IRMAA MAGI thresholds are the taxable-income levels that define each IRMAA tier. They can grow slowly while Part B premiums and IRMAA surcharge dollars rise faster.', 'warn'),
     setupInput('IRMAA MAGI Threshold Inflation (%)','irmaaInfl','pct',setupPct(S.irmaaInfl),{step:'0.1',min:0,note:'Annual percent increase for the MAGI income thresholds that define each IRMAA tier after the latest tax table year. Current default: 2.0%.'}),
     setupInput('Medicare Cost Inflation (%)','medicareCostInfl','pct',setupPct(S.medicareCostInfl ?? S.irmaaInfl),{step:'0.1',min:0,note:'How standard Part B premiums and IRMAA surcharge dollars inflate after the latest tax table year. Current conservative default: 6.5%.'}),
     '<div class="sh" style="grid-column:1/-1;margin-top:4px">Roth Conversion Guardrails</div>',
-    setupSelect('IRMAA Target Cap','irmaaTarget',S.irmaaTarget || '',getIRMAALevelOptions({startYear:S.startYear, level:S.irmaaTarget}, getFilingForYearForState(S,S.startYear)),{rerender:true,note:'The Medicare MAGI ceiling to target. Off means no global IRMAA ceiling; a Max Bracket can still guide Roth conversions.'}),
-    setupSelect('IRMAA Fill Mode','irmaaFillMode',S.irmaaFillMode || '',IRMAA_FILL_MODE_OPTIONS,{note:'What to do when normal income is already above the selected IRMAA target. No extra fill leaves conversions and normal funding alone; Fill to next tier uses the next threshold; Use Roth above target can prefer Roth withdrawals instead of additional taxable draws.'}),
-    setupInput('IRMAA Headroom ($)','irmaaHeadroom','number',S.irmaaHeadroom,{min:0,note:'A cushion below the selected IRMAA target. Example: $4,000 means stop about $4,000 under the Medicare income tier.'}),
-    setupSelect('IRMAA Max Bracket','irmaaMaxBracket',S.irmaaMaxBracket || '',getMaxBracketOptions({startYear:S.startYear, level:S.irmaaTarget}),{note:'Optional federal tax bracket ceiling for Roth conversions. Use this when you want conversions to stop before entering a higher ordinary-income bracket.'}),
-    setupInput('Bracket Headroom ($)','irmaaBracketHeadroom','number',S.irmaaBracketHeadroom || 0,{min:0,note:'A cushion below the selected federal bracket limit. This is separate from IRMAA headroom.'}),
+    '<div class="setup-field-grid" style="grid-column:1/-1">'+setupRothTargetControls()+'</div>',
     setupInput('Medicare MAGI - 2 Years Before Start ($)','medicareMagi2','number',S.medicareMagi2,{min:0,note:'Medicare uses a two-year lookback. This value estimates IRMAA for the first plan year because the model cannot calculate income from before the plan starts.'}),
     setupInput('Medicare MAGI - 1 Year Before Start ($)','medicareMagi1','number',S.medicareMagi1,{min:0,note:'This estimates IRMAA for the second plan year. After that, the model uses projected income from two years earlier.'})
   ].join('');
@@ -19118,7 +19831,7 @@ function strategyTierLabels(){
    for(const o of el.options){
      if(o.value==='')continue;
      const i=+o.value;
-     const text=i+' – '+magiTiers[i]+(info?' · '+magiMoney(levels[i]):'');
+     const text=i+' · '+(info?magiMoney(levels[i])+' · ':'')+magiTiers[i];
      if(o.textContent!==text)o.textContent=text;
    }
    if(id==='strat-tier')reEl('tier-basis').textContent=info?'Ceilings before buffer · '+y+' income · '+info.basis+' '+info.status.toLowerCase()+' · '+info.filing:'Ceilings unavailable for this selection.';
@@ -19143,19 +19856,22 @@ function magiForm(row,yr,end){
  }
  return '<div class="mt-panel">'+
  '<div class="setup-field-grid">'+stratInput('start','Start year',y0,{min:yr,max:end})+stratInput('end','End year',y1,{min:yr,max:end})+
- stratSelect('method','Target method',method,[...Object.entries(magiMethods),['cap','IRMAA cap, fill mode and federal bracket']])+'</div>'+
+ stratSelect('method','Target method',method,magiMethodOptions(seed.magiRule?'current':'cap'))+'</div><p id="mt-method-help" class="mt-note"></p>'+
 
  '<div id="mt-cap" class="setup-field-grid" hidden>'+
- stratSelect('level','IRMAA Target Cap',String(seed.level??''),getIRMAALevelOptions({startYear:y0},magiFiling(S,y0)))+
- stratSelect('fill','Fill Mode',seed.fillMode||'',IRMAA_FILL_MODE_OPTIONS)+
- stratSelect('bracket','Max Bracket',seed.maxBracket||'',[['','No cap'],...(seed.maxBracket?[[String(seed.maxBracket),'Saved bracket']]:[])])+
+ stratSelect('level','Target IRMAA tier',String(seed.level??''),getIRMAALevelOptions({startYear:y0},magiFiling(S,y0)))+
+
  stratInput('irmaaHeadroom','IRMAA Cushion ($)',(method==='cap'?seed.headroom??'':S.irmaaHeadroom??0),{min:0,step:'any',note:'Blank uses the Setup cushion. Enter zero for no cushion.'})+
- stratInput('bracketHeadroom','Federal Bracket Cushion ($)',(method==='cap'?seed.bracketHeadroom??'':S.irmaaBracketHeadroom??0),{min:0,step:'any'})+'</div>'+
+ '</div>'+
  '<div id="mt-manual">'+stratInput('magi','MAGI target ($)',seed.magiTarget,{min:0,step:'any',note:'Medicare MAGI includes tax-exempt interest. A manual target takes priority over calculated targets.'})+'</div>'+
- '<div id="mt-rules"><div class="setup-field-grid">'+stratSelect('tier','Target bracket',String(q.tier??1),tiers,'<span id="tier-basis"></span><br>The highest bracket has no ceiling. Use a manual amount for that bracket.')+
+ '<div id="mt-rules"><div class="setup-field-grid">'+stratSelect('tier','Target IRMAA tier',String(q.tier??1),tiers,'<span id="tier-basis"></span><br>The highest bracket has no ceiling. Use a manual amount for that bracket.')+
  stratInput('buffer','Safety buffer ($)',q.buffer??4000,{min:0,step:'any',note:'Subtracted from the bracket ceiling. Zero is allowed.'})+
  stratSelect('round','Round down',String(q.round??0),[['0','No rounding'],['100','Nearest $100'],['1000','Nearest $1,000']])+'</div>'+
  '<details class="mt-note"><summary>Annual overrides · bracket, buffer or manual target</summary><p>Leave blank to follow the strategy. Reset clears this year’s exceptions. Separate manual MAGI rows take priority.</p>'+years+'</details></div>'+
+ '<div class="setup-field-grid" id="mt-common">'+
+ stratSelect('fill','Fill mode',(method==='cap'||method==='manual'?seed.fillMode:q.fillMode)||'',IRMAA_FILL_MODE_OPTIONS,'<span id="mt-fill-help"></span>')+
+ stratSelect('bracket','Maximum federal tax bracket',(method==='cap'||method==='manual'?seed.maxBracket:q.maxBracket)||'',magiBracketOptions(S,y0,(method==='cap'||method==='manual'?seed.maxBracket:q.maxBracket)||''),'Optional conversion limit. The lower of this and the income target applies.')+
+ stratInput('bracketHeadroom','Tax bracket buffer ($)',(method==='cap'||method==='manual'?seed.bracketHeadroom:q.bracketHeadroom)??0,{min:0,step:'any',note:'Income room to leave below the selected federal tax bracket limit.'})+'</div>'+
  stratText('notes','Notes',seed.notes||'')+
  '<div id="mt-warning" role="alert"></div><div id="mt-preview"></div></div>';
 }
@@ -19203,6 +19919,15 @@ function magiRead(){
    magiValidate(row);
  }
 
+ if(method!=='cap'){
+   const settings=row.magiRule||row,saved=(original||magiCopy),old=from===to?(saved?.magiRule||saved):null;
+   for(const [key,id,fallback] of [['fillMode','fill',''],['maxBracket','bracket',''],['bracketHeadroom','bracketHeadroom',0]]){
+     const value=stratVal(id);
+     if(key==='bracketHeadroom')num(id,'federal tax bracket buffer');
+     if(!old||Object.hasOwn(old,key)||String(value)!==String(old[key]??fallback))settings[key]=key==='bracketHeadroom'?+value:value;
+   }
+   magiControlsValidate(settings,method==='manual');
+ }
  const A={...S,ovIncomeLevel:[...(S.ovIncomeLevel||[])],ovIRMAA:[...(S.ovIRMAA||[])]},rows=A[to];
  if(original&&from===to)rows[i]=row;
  else {if(original)A[from].splice(i,1);rows.push(row);}
@@ -19222,6 +19947,11 @@ function magiRefresh(){
  if(!manual&&stratVal('method')!=='cap')strategyTierLabels();
 
  const cap=stratVal('method')==='cap';
+ reEl('mt-method-help').textContent=magiMethodHelp(stratVal('method'),stratVal('start'));
+ const fill=reEl('strat-fill'),fillValue=fill.value;
+ const options=IRMAA_FILL_MODE_OPTIONS.filter(([v])=>!manual||v!=='F');
+ fill.replaceChildren(...options.map(([v,t])=>new Option(t,v)));fill.value=manual&&fillValue==='F'?'':fillValue;
+ reEl('mt-fill-help').textContent=magiFillHelp(fill.value,manual);
  reEl('mt-cap').hidden=!cap;reEl('mt-cap').style.display=cap?'grid':'none';
  reEl('mt-rules').hidden=manual||cap;reEl('mt-manual').hidden=!manual;
  for(const el of document.querySelectorAll('.mt-line')){
@@ -19240,7 +19970,7 @@ function magiRefresh(){
      };
      const data={startYear:y,level:stratVal('level')};
      update('level',getIRMAALevelOptions(data,magiFiling(S,y)));
-     update('bracket',getMaxBracketOptions(data,magiFiling(S,y)));
+     update('bracket',magiBracketOptions(S,y,stratVal('bracket')));
    }
    const {row,A}=magiRead();
    const messages=[];
@@ -19273,8 +20003,8 @@ function magiRefresh(){
    }
    const first=items.shift();
    const table=rows=>'<div class="mt-scroll"><table><thead><tr><th>Income → premium</th><th>Threshold basis</th><th>Ceiling less buffer</th><th>Effective MAGI</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-   const help={manual:'A fixed target applies to the selected income years.',current:'Uses each income year’s table, like the existing IRMAA cap. The premium year is still two years later.',official:'Uses the newest official IRMAA table in your plan up to the premium year, without adding projected growth.',projected:'Uses the accepted table for the premium year or the plan’s inflation projection. Future thresholds may differ.'};
-   box.innerHTML='<div class="mt-note"><strong>Target preview</strong> · '+help[stratVal('method')]+table(first)+(items.length?'<details><summary>Show '+items.length+' more income years</summary>'+table(items.join(''))+'</details>':'')+'<p>Review strategy shows projected conversions, taxes and surcharges before you decide. Income can exceed the target even without conversions.</p></div>';
+   const help=Object.fromEntries(Object.keys(magiMethods).map(method=>[method,magiMethodHelp(method,row.startYear)]));
+   box.innerHTML='<div class="mt-note"><strong>Target preview</strong> · '+help[stratVal('method')]+table(first)+(items.length?'<details><summary>Show '+items.length+' more income years</summary>'+table(items.join(''))+'</details>':'')+'<p>Review strategy shows projected conversions, taxes and surcharges before you decide. Income can exceed the target even without conversions. A maximum federal tax bracket can reduce conversion room further.</p></div>';
    return true;
  }catch(e){warning.textContent=e.message;return false;}
 }
@@ -20502,10 +21232,16 @@ async function p4UnwrapRow(row){
 // Wait for Chart.js then init
 // First open from pre-profile Version 1.5. Never replace a saved plan.
 function onlyTransferMetadata(original,clean,result){
-    // Only bookkeeping additions may be carried forward without review.
-    const metadata=new Set(['calculationVersion','_m_irmaaLevelSchemeV2','_m_irmaaPartDIncluded','annualCheckInHistory']);
+    // Accept only format bookkeeping: every existing input and every full projection row must match.
+    const flags=new Set(['_m_by1fixed','_m_irmaaLevelSchemeV2','_m_irmaaPartDIncluded']);
+    const records=new Set(['taxPaymentChecks','caTaxPaymentChecks','annualCheckInHistory','annualCheckInLocks','frozenYearResults','yearEndCloseouts','yearRevisions']);
+    const added=k=>k==='calculationVersion'?clean[k]===calcId(original):
+      k==='medicareFundingMode'?clean[k]==='included'&&medicareFundingMode(original)==='included':
+      ['ovMedicareFunding','ovRothCashTransfers'].includes(k)?Array.isArray(clean[k])&&clean[k].length===0:
+      flags.has(k)?clean[k]===true:
+      records.has(k)&&clean[k]&&typeof clean[k]==='object'&&!Array.isArray(clean[k])&&Object.keys(clean[k]).length===0;
     return Object.keys(original).every(k=>Object.hasOwn(clean,k)&&p2Equal(original[k],clean[k]))&&
-      Object.keys(clean).every(k=>Object.hasOwn(original,k)||metadata.has(k))&&
+      Object.keys(clean).every(k=>Object.hasOwn(original,k)||added(k))&&
       calcId(original)===calcId(clean)&&p2Equal(calcRows(original),result)&&p2Equal(calcRows(clean),result);
 }
 async function openEarlierPlan(transfer){
@@ -20515,28 +21251,63 @@ async function openEarlierPlan(transfer){
     const original=reValidate(raw);
     const {candidate,result}=reCandidate(raw);
     const clean=JSON.parse(JSON.stringify(candidate));
-    const same=onlyTransferMetadata(original,clean,result);
-    const data=same&&!p2Equal(original,clean)?JSON.stringify(clean):raw;
+    const data=JSON.stringify(clean);
     await reEnqueue(async()=>{
       guard();reAssert();
       reCheck(recovery.disk===null&&!recovery.blocked,'A saved plan was found. Reopen the app.');
       if(data!==raw)await rePoint(raw,'Original Version 1.5 plan');
       await reCommit(data,'Version 1.5 transfer',null,guard);
     });
-    if(!same){p2Hold(raw);return false;}
     return true;
   }catch(error){
     p2Hold(raw,'Your earlier plan is unchanged. '+error.message);
     return false;
   }
 }
+async function recoverStartupCache(){
+  if(recovery.disk!==null)return;
+  const profile=p4.profile,identity=JSON.stringify(ghGetConfig()),seq=recovery.seq;
+  const guard=()=>{reAssert();reCheck(!p4.leaving&&profile===p4.profile&&seq===recovery.seq&&recovery.disk===null&&identity===JSON.stringify(ghGetConfig()),'The saved source changed. Try opening the app again.');};
+  for(const row of (await reRows()).filter(r=>r.kind==='routine'&&!r.pending)){
+    try{
+      const record=await reRead(row.id),original=record.raw,parsed=reValidate(original),data=JSON.stringify(reCandidate(original).candidate);
+      if(record.proof){
+        try{
+          const {method,digest,summary,seal}=record.proof;
+          reCheck(method===calcId(parsed)&&seal===await reHash(JSON.stringify([original,method,digest,summary])),'The saved calculation verification could not be read.');
+          if(p2Equal(parsed,JSON.parse(data)))reCheck(digest===(await calcProof(original)).digest,'The saved figures could not be reproduced by this version.');
+        }catch(error){throw Object.assign(error,{startupRaw:original});}
+      }
+      await reEnqueue(async()=>{guard();if(data!==original)await rePoint(original,'Original recovered plan');await reCommit(data,'restore',null,guard);});
+      recovery.blocked=false;reEl('re-warning').hidden=true;reStatus('Saved plan recovered automatically.');if(syncOpening)syncOpening={disk:recovery.disk,seq:recovery.seq};return;
+    }catch(error){if(error.startupRaw||p4.leaving||recovery.disk!==null||seq!==recovery.seq)throw error;}
+  }
+  if(recovery.held!=null)return;
+  if(recovery.blocked||!p4.profile.newPlanDefaults)p2Hold(null,'No readable saved plan was found in this browser. Open a saved JSON backup to continue.');
+}
+async function openStartupPlan(){
+  const raw=recovery.disk;if(!raw||recovery.failed)return;
+  try{
+    const original=reValidate(raw),{candidate,result}=reCandidate(raw),data=JSON.stringify(candidate);
+    if(p2Equal(original,JSON.parse(data)))return;
+    if(!await calcCheckSaved())return;
+    const seq=recovery.seq,profile=p4.profile,identity=JSON.stringify(ghGetConfig());
+    const guard=()=>{reAssert();reCheck(!p4.leaving&&profile===p4.profile&&seq===recovery.seq&&raw===recovery.disk&&identity===JSON.stringify(ghGetConfig()),'The saved plan changed while opening. Try again.');};
+    await reEnqueue(async()=>{guard();await reCommit(data,'migration',null,guard,null,{startupFormat:true,assert:(before,after)=>{guard();reCheck(before===raw&&after===data,'The saved source changed during its format update.');}});});
+    recovery.blocked=false;if(recovery.held!==undefined)p2Release();
+  }catch(e){p2Hold(raw,'This saved file could not be opened. '+e.message);}
+}
 async function p4Launch(earlier=null){
   appDisableScrollRestoration();
   reInit();
   appScrollTopAfterLoad();
   await recovery.queue;
-  const ready=(!earlier||await openEarlierPlan(earlier))&&await calcCheckSaved();
-  if(ready)await restoreEarlierSync(earlier);
+  if(earlier)await openEarlierPlan(earlier);
+  // Recover a verified original connection before an obsolete browser copy can block startup.
+  await restoreEarlierSync(earlier);
+  await syncOpenGitHub();
+  try{await recoverStartupCache();await openStartupPlan();}catch(e){p2Hold(e.startupRaw??recovery.disk,'Could not load the saved plan. '+e.message);}
+  const ready=!recovery.blocked&&await calcCheckSaved();
   annualInitializing=ready&&p4.profile.newPlanDefaults===true&&recovery.disk===null&&!recovery.blocked;
   if(annualInitializing)await taxUpdateCheck(false,true);
   document.body.classList.remove('p4-locked');
@@ -20627,16 +21398,16 @@ function earlierHint(){
   p4El('legacy-heading').textContent=github?'Use your existing GitHub plan':
     choice==='review'?'Use your plan from this browser':choice==='file'?'Import a saved plan':'Start with an empty plan';
   p4El('legacy-help').textContent=github?
-    'Review the saved plan from '+cfg.owner+'/'+cfg.repo+'. Your original stays unchanged.':
-    choice==='review'?'Review a copy before accepting. If you edited your plan elsewhere, this browser’s copy may be older.':
-    choice==='file'?'Choose a JSON file to review before accepting.':'Your earlier plan stays in place.';
+    'Open the saved plan from '+cfg.owner+'/'+cfg.repo+'.':
+    choice==='review'?'Open this browser’s saved plan.':
+    choice==='file'?'Choose your saved plan JSON file.':'Your earlier plan stays in place.';
   const previous=!p4El('legacy-notice').hidden;
   const simple=previous&&p4El('legacy-options').hidden;
   p4El('p4-settings').hidden=simple;
   p4El('p4-intro').hidden=previous;
   if(previous){
     p4El('p4-heading').textContent='Welcome back';
-    p4El('p4-go').textContent=choice==='empty'?'Start a new plan':'Review plan';
+    p4El('p4-go').textContent=choice==='empty'?'Start a new plan':'Open plan';
     if(simple)p4El('p4-tip').textContent='Anyone using this browser can open the saved copy. For a passphrase, choose Other options.';
   }
 }
@@ -20741,22 +21512,11 @@ async function p4Start(e){
         const browser=localStorage.getItem('financeModelV3'),config=localStorage.getItem('financeModelV2_gh');
         transfer=await earlierRead(choice);
         profile.originalSource=choice==='github'?p4El('legacy-gh').dataset.repo.toLowerCase():'browser';
-        if(automatic){
-          if(choice==='github'&&browser!==null){
-            let match=false;
-            try{
-              const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
-              match=canonical(JSON.parse(browser))===canonical(JSON.parse(transfer.raw));
-            }catch{}
-            if(!match)throw Error('Your browser and GitHub plans differ. Review the GitHub copy or choose Other options for the browser copy. Neither has been changed.');
-          }
-          transfer.remote=choice==='github';
-
-          transfer.guard=()=>{
-            if(localStorage.getItem('financeModelV3')!==browser||localStorage.getItem('financeModelV2_gh')!==config)
-              throw Error('Your previous plan or connection changed. Reload to check again.');
-          };
-        }
+        transfer.remote=choice==='github';
+        transfer.guard=()=>{
+          if(choice!=='file'&&(localStorage.getItem('financeModelV3')!==browser||localStorage.getItem('financeModelV2_gh')!==config))
+            throw Error('Your previous plan or connection changed. Reload to check again.');
+        };
       }
       const add=()=>{
         const rows=p4List();
@@ -20783,12 +21543,14 @@ async function p4Start(e){
     release=await pmLease(profile.id,false);
     pmAssert(profile);
     if(key){
-      for(const suffix of ['',':github',':rothLabSettings',':riskLabSettings']){
-        const k=p4Base(profile.id)+suffix,packed=localStorage.getItem(k);
+      const base=p4Base(profile.id),keys=['',':github',':rothLabSettings',':riskLabSettings'].map(suffix=>base+suffix);
+      keys.push(...Object.keys(localStorage).filter(k=>k.startsWith(base+':history:')&&k.endsWith(':sync-base')));
+      for(const k of keys){
+        const packed=localStorage.getItem(k);
         p4.saved.set(k,packed);
         try{p4.cache.set(k,await p4Open(key,k,packed));}
         catch{
-          if(suffix==='')p4.cache.set(k,packed);
+          if(k===base)p4.cache.set(k,packed);
           else throw Error('Unable to verify protected settings. Your saved data has not been replaced.');
         }
       }
@@ -20800,20 +21562,12 @@ async function p4Start(e){
     const app=document.createElement('script');
     app.textContent=p4El('p4-code').textContent;
     document.body.append(app);
-    const direct=!e&&creating&&transfer;
+    const direct=creating&&transfer;
     await p4Launch(direct||null);
     // The preference is optional. Never treat a storage limit as a failed plan save.
     try{sessionStorage.setItem(p4Last,profile.id);}catch{}
     try{localStorage.setItem(p4Last,profile.id);}catch{}
-    if(transfer&&!direct&&recovery.disk===null&&!recovery.blocked){
-      closeWelcomeModal('export');
-      try{
-        const {raw,label}=transfer;
-        rePreview(raw,'import',null,null,label);
-        reEl('re-title').textContent='Review · '+label;
-        reEl('p2-notes').textContent+=transfer.label.startsWith('GitHub · ')?' The original stays in place. After acceptance, sync resumes only if the plans match.':' The original stays in place.';
-      }catch(err){reFail(err);}
-    }
+
   }catch(e){if(!p4.profile)release?.();p4El('p4-error').textContent=e.message;}
   finally{p4.busy=false;p4El('p4-go').disabled=false;p4El('p4-form').inert=false;}
 }
@@ -21151,7 +21905,6 @@ async function p4Reopen(){
   p4El('p4-list').value=row.id;
   p4Mode(false);
   if(row.protected)return;
-  if(!localStorage.getItem(p4Base(row.id))&&!(row.newPlanDefaults&&rows.length===1&&!earlierConfig()&&localStorage.getItem('financeModelV3')===null))return;
   const home=p4El('p4-home');
   home.style.visibility='hidden';
   try{await p4Start(null);}
@@ -21168,7 +21921,11 @@ function p4Boot(){
     p4Reopen().catch(e=>{p4El('p4-error').textContent=e.message;});
   }catch(e){p4El('p4-error').textContent=e.message;p4El('p4-go').disabled=true;}
 }
-window.addEventListener('pageshow',e=>{if(e.persisted&&p4.profile)location.reload();});
+window.addEventListener('pageshow',e=>{if(e.persisted&&p4.profile){
+  // Protected profiles retain the existing reload-and-unlock behavior after navigation.
+  if(p4.profile.protected){location.reload();return;}
+  document.body.classList.remove('p4-locked');syncOnReturn(true);
+}});
 window.addEventListener('pagehide',()=>{if(p4.profile){document.body.classList.add('p4-locked');p4CloseReports();}});
 p4Boot();
 
