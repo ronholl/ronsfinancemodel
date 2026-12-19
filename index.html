@@ -901,7 +901,7 @@ body.editing-plan input,body.editing-plan select{scroll-margin-bottom:150px}
 body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style){display:none!important}
 #re-dialog th:first-child{white-space:nowrap}#p2-notes{background:#fcf0cf;border-left:3px solid var(--gold);padding:10px;margin:10px 0}
 </style>
-<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.18h</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
+<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.19a</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
 <p>Your saved data is still here. Try again, or download a copy to keep it safe.</p>
 <button class="btn btn-dark" type="button" onclick="location.reload()">Try again</button><button class="btn btn-light" id="p2-original" onclick="reDownload(recovery.held)">Download saved file</button>
 <div id="p2-github-path" hidden><p></p><button class="btn btn-light" type="button" onclick="ghOpenDialog()">GitHub connection settings</button></div>
@@ -5816,6 +5816,10 @@ function bucketPlanFlowIntroHtml(){
     '</div>'+
   '</div>';
 }
+// Bucket warnings use the same whole-dollar precision as their displayed amounts.
+function bucketPlanHasTargetGap(account){
+  return Number.isFinite(account.targetGap) && account.targetGap >= 0.5;
+}
 function bucketPlanActionItems(account, moneyFn, year, options){
   const yr = parseInt(year != null ? year : account.reviewYear, 10) || account.reviewYear;
   const seedYear = options && options.seedYear != null ? parseInt(options.seedYear, 10) : bucketPlanSeedYear(S || {}, proj || [], yr);
@@ -5865,7 +5869,7 @@ function bucketPlanActionItems(account, moneyFn, year, options){
       });
     });
   }
-  if ((account.targetGap || 0) > 0) {
+  if (bucketPlanHasTargetGap(account)) {
     actions.push({kind:'Review gap', from:'Plan Target', to:'Available Balance', amount:account.targetGap, why:'Targets exceed starting balance'});
   }
   return actions;
@@ -5966,7 +5970,7 @@ function bucketPlanGuidance(account, moneyFn){
   } else {
     notes.push('No Intermediate refill is projected from Long-Term at the next start-of-year review.');
   }
-  if ((account.targetGap || 0) > 0) {
+  if (bucketPlanHasTargetGap(account)) {
     notes.push('Bucket targets exceed starting balance by ' + moneyFn(account.targetGap) + '; review assumptions before treating targets as fully fundable.');
   }
   if ((account.unassignedBalance || 0) > 0 && account.forceLongZero) {
@@ -6544,7 +6548,7 @@ function renderPortfolioPlan(){
         ? 'No bucket move is needed for the '+actionTargetYear+' start-of-year target.'
         : 'No bucket transfers due this year.';
     const actions = a.enabled ? bucketPlanActionItemsListHtml(actionItems, money, actionEmptyText) : '<div class="bucket-action-empty">Bucket Lab is off for this account.</div>';
-    const warning = a.targetGap > 0 ? '<div class="bucket-warning">Target gap: '+money(a.targetGap)+'</div>' : '';
+    const warning = bucketPlanHasTargetGap(a) ? '<div class="bucket-warning">Target gap: '+money(a.targetGap)+'</div>' : '';
     const drawdownInfo = a.futureGrowthGap > 0 ? '<div class="bucket-info">Planned draws in this window exceed the current inherited IRA balance by '+money(a.futureGrowthGap)+'. Short-Term target is capped at available balance; future growth may help fund the final draw.</div>' : '';
     const policy = a.policy || {shortYears:a.shortYears||0, intermediateYears:a.intermediateYears||0, defaultShortYears:0, defaultIntermediateYears:0, isCustom:false};
     const keyJs = setupJsString(a.key);
@@ -10163,7 +10167,7 @@ function updateHeader(){
     const storage=ghCfg&&ghCfg.owner&&ghCfg.repo
       ? `GITHUB CONNECTION · ${ghCfg.owner}/${ghCfg.repo}`
       : 'DATA STORED LOCALLY IN YOUR BROWSER';
-    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.18h`;
+    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.19a`;
   }
 }
 function updateLabels(){
@@ -18568,7 +18572,7 @@ function liCompare(){
 function liReportTable(rows){
   const cols=[['insurancePremiumsIncluded','Premiums in budget'],['insurancePremiumsAdded','Premiums added'],['insuranceBudgetReduction','Premiums saved'],['insuranceDeathBenefit','Death benefit'],['insuranceSurrender','Surrender'],['insuranceBrokerageDeposit','To brokerage'],['insuranceGain','Taxable gain']].filter(([key])=>rows.some(r=>Math.abs(r[key]||0)>.49||(key==='insuranceSurrender'&&r.insuranceSurrenderPending)));
   if(!cols.length)return '';
-  return '<table><thead><tr><th>Year</th>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.yr+'</td>'+cols.map(([key])=>{const v=key==='insuranceSurrender'?liSurrenderDisplay(r):r[key];return '<td>'+(typeof v==='string'?v:liMoney(v))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table>';
+  return '<table><thead><tr><th>Year</th>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.yr+'</td>'+cols.map(([key])=>{const v=key==='insuranceSurrender'?liSurrenderDisplay(r):r[key];return '<td>'+(v==null?'—':typeof v==='string'?v:liMoney(v))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table>';
 }
 
 // Insurance Lab state is session-only; comparisons never write the saved plan.
