@@ -901,7 +901,7 @@ body.editing-plan input,body.editing-plan select{scroll-margin-bottom:150px}
 body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style){display:none!important}
 #re-dialog th:first-child{white-space:nowrap}#p2-notes{background:#fcf0cf;border-left:3px solid var(--gold);padding:10px;margin:10px 0}
 </style>
-<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.19a</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
+<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.19b</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
 <p>Your saved data is still here. Try again, or download a copy to keep it safe.</p>
 <button class="btn btn-dark" type="button" onclick="location.reload()">Try again</button><button class="btn btn-light" id="p2-original" onclick="reDownload(recovery.held)">Download saved file</button>
 <div id="p2-github-path" hidden><p></p><button class="btn btn-light" type="button" onclick="ghOpenDialog()">GitHub connection settings</button></div>
@@ -4290,7 +4290,9 @@ function calcBaseline(S, checkIn, comparison) {
     // If user entered a dollar tax override for this year, use it directly (no iteration)
     const taxOvrAmt = ovTaxOvr != null ? parseF(ovTaxOvr) : null;
     if (taxOvrAmt != null) taxEst = taxOvrAmt;
-    const spendWithTax = spendingCash + taxEst; // initial — will be updated after solver
+    const priorYearTaxPayment=comparison?.priorYearTaxPayments?.[yr]??0;
+    reCheck(Number.isFinite(priorYearTaxPayment)&&priorYearTaxPayment>=0,'Check the prior-year tax payment for '+yr+'.');
+    const spendWithTax = spendingCash + taxEst + priorYearTaxPayment; // initial — will be updated after solver
 
     // ── Social Security ───────────────────────────────────────────────────
     // SS starts the year person IS ssAge at start of year: age = yr - by - 1 = ssAge → yr = by + ssAge + 1
@@ -4739,7 +4741,7 @@ function calcBaseline(S, checkIn, comparison) {
       for (let taxPass = 0; taxPass < TAX_SOLVER_MAX_PASSES; taxPass++) {
         const normalTaxEstimate = normalTaxFunding ? taxEstimate : baseTaxFundingEst;
         spendingCash=(separateMedicare?householdSpending+medicareEstimate:spending)+insurancePremiums;
-        const totalRequired = spendingCash + normalTaxEstimate + cashGapNeeded + scheduledEarlyIraTax;
+        const totalRequired = spendingCash + normalTaxEstimate + cashGapNeeded + scheduledEarlyIraTax + priorYearTaxPayment;
 
         // ── Excess / shortfall_inner ────────────────────────────────────────────────
         // Excess mandatory funding goes to Securities
@@ -5242,8 +5244,9 @@ function calcBaseline(S, checkIn, comparison) {
     // Tax override controls funding. Otherwise conversion withholding is a tax payment,
     // while outside/IRA methods remain cash-flow requirements funded by their dedicated draws.
     const dedicatedTax = rothTaxFundingCfg.method === 'WITHHOLD' || (taxOvrActive && !acaFillOn) ? 0 : rothConvTaxFundingNeed;
-    const fundingTax = earlyIraCashTax_f + (normalTaxFunding
+    const currentYearTaxFunding = earlyIraCashTax_f + (normalTaxFunding
       ? netTaxNeeded : (taxOvrActive ? taxOvrAmt : baseTaxFunding) + dedicatedTax);
+    const fundingTax=currentYearTaxFunding+priorYearTaxPayment;
     const effRate  = agi > 0 ? cashTax / agi : 0;
     const taxableInc = Math.max(0, agi - fedRes.effDed);
     const margRate = getMarginalRate(taxableInc, taxFiling, tables);
@@ -5408,6 +5411,8 @@ function calcBaseline(S, checkIn, comparison) {
       dependentCount, childTaxCredit:fedRes.childTaxCredit, otherDependentCredit:fedRes.otherDependentCredit, caDependentCredit,
       fedOrd: fedRes.ordTax, ltcg: fedRes.ltcgTax, niit, netInvestmentIncome, niitThreshold, niitExcessMagi, niitTaxableBase, stTax, caExemptionCredit, caSeniorCount, caAgi, taxState:effectiveState, irmaaTx, medicareBase, irmaaMagi, irmaaLookbackYear, irmaaSurvivorRelief, taxFiling,
       totalTax: cashTax, incomeTax:effectiveCloseoutIncomeTax, projectedIncomeTax:incomeTax, cashTax, fundingTax, taxOvrActive,
+      ...(priorYearTaxPayment>0?{priorYearTaxPayment,currentYearTaxFunding}:{}),
+      ...(comparison?.captureTaxFunding?{calculatedTaxCash:earlyIraCashTax_f+Math.max(0,totalTax-totalWithheld-(rothConvTaxWithheld-earlyIraWithheldTax_f))}:{}),
       effRate, margRate, blended, irmaaTier,
       // EOY Balances
       startCashBal, startSec, startSecTaxableBal, startSecTreasuryBal, startSecCAMuniBal, startSecOtherMuniBal, startIRA1, startIRA2, startRoth1, startRoth2, startHSA: startHSABal, startPre2020Inh1, startPre2020Inh2, startPost2020Inh,
@@ -10167,7 +10172,7 @@ function updateHeader(){
     const storage=ghCfg&&ghCfg.owner&&ghCfg.repo
       ? `GITHUB CONNECTION · ${ghCfg.owner}/${ghCfg.repo}`
       : 'DATA STORED LOCALLY IN YOUR BROWSER';
-    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.19a`;
+    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.19b`;
   }
 }
 function updateLabels(){
@@ -15439,6 +15444,11 @@ function rothLabEnsureSettings(){
     if (saved && typeof saved === 'object') rothLabSettings = Object.assign(rothLabSettings, saved);
   } catch(e) {}
   let changed = false;
+  if(rothLabSettings.comparisonWindowMode!=='remaining-plan-v1'){
+    rothLabSettings.previousAnalysisWindow={startYear:rothLabSettings.startYear,endYear:rothLabSettings.endYear};
+    rothLabSettings.startYear=null;rothLabSettings.endYear=null;
+    rothLabSettings.comparisonWindowMode='remaining-plan-v1';changed=true;
+  }
   if (!Array.isArray(rothLabSettings.reportSelections)) {
     rothLabSettings.reportSelections = ['Current Plan','No Extra Roth Conversions'];
     changed = true;
@@ -15490,7 +15500,10 @@ function rothLabSaveSettings(){
 function rothLabDefaultStart(){
   return proj.find(r=>r.yr>=new Date().getFullYear()&&!checkInReadOnly(S,r.yr)&&!y3HasActuals(S.yearEndCloseouts?.[r.yr])&&S.yearEndCloseouts?.[r.yr]?.status!=='final')?.yr||S.endYear||S.startYear||new Date().getFullYear();
 }
-function rothLabDefaultEnd(){ return Math.min(S.endYear || rothLabDefaultStart(), rothLabDefaultStart() + 9); }
+function rothLabDefaultEnd(){ return S.endYear || rothLabDefaultStart(); }
+function rothLabUseFullWindow(){
+  appPreserveScroll(()=>{rothLabSettings.startYear=null;rothLabSettings.endYear=null;rothLabSaveSettings();renderRothLab();});
+}
 function rothLabNumSetting(key, fallback){
   const raw = rothLabSettings[key];
   if (raw === null || raw === undefined || raw === '') return fallback;
@@ -16066,7 +16079,7 @@ function rothLabBetrAnalysis(rows, state, start, end){
   };
 }
 function rothLabScenarioDefs(){
-  const start = Math.max(S.startYear,Math.min(S.endYear,rothLabNumSetting('startYear',rothLabDefaultStart())));
+  const start = Math.max(rothLabDefaultStart(),S.startYear,Math.min(S.endYear,rothLabNumSetting('startYear',rothLabDefaultStart())));
   const end = Math.min(S.endYear,Math.max(start,rothLabNumSetting('endYear',rothLabDefaultEnd())));
   const irmaaHeadroom = Math.max(0, rothLabNumSetting('irmaaHeadroom', S.irmaaHeadroom || 0));
   const bracketHeadroom = Math.max(0, rothLabNumSetting('bracketHeadroom', S.irmaaBracketHeadroom || 0));
@@ -16130,10 +16143,10 @@ function rothLabApplyTaxFundingLens(st, method, start, end){
   st.ovRothTaxFunding.push({method:normalizeRothTaxFunding(lens), startYear:start, endYear:end, notes:'Roth Lab temporary conversion-tax funding lens'});
   return st;
 }
-function rothLabApplyTaxFillGuard(st, def, start, end){
+function rothLabApplyTaxFillGuard(st, def, start, end,comparison){
   const base = JSON.parse(JSON.stringify(st));
   rothLabSuppressGlobalTargets(base, start, end, 'Roth Lab: baseline for guarded tax-fill');
-  const baseRows = runProjection(base).filter(r => r.yr >= start && r.yr <= end);
+  const baseRows = runProjection(base,undefined,comparison).filter(r => r.yr >= start && r.yr <= end);
   const guardLevel = parseIRMAATargetLevel(def.guardLevel);
   baseRows.forEach(r => {
     const tables = getScaledTables(base, r.yr);
@@ -16154,7 +16167,7 @@ function rothLabApplyTaxFillGuard(st, def, start, end){
     }
   });
 }
-function rothLabApplyScenario(st, def, start, end){
+function rothLabApplyScenario(st, def, start, end,comparison){
   if (def.kind === 'current') return st;
   if (def.kind === 'user') return rothLabApplyUserScenarioSnapshot(st, def.userScenario, start, end);
   rothLabClearConversionWindow(st, start, end);
@@ -16172,7 +16185,7 @@ function rothLabApplyScenario(st, def, start, end){
   if (def.kind === 'none') {
     rothLabSuppressGlobalTargets(st, start, end, 'Roth Lab: no extra Roth conversions');
   } else if (def.kind === 'taxfill-guard') {
-    rothLabApplyTaxFillGuard(st, def, start, end);
+    rothLabApplyTaxFillGuard(st, def, start, end,comparison);
   } else if (def.kind === 'taxfill') {
     st.ovIRMAA.push({level:'', fillMode:'', maxBracket:'', bracketHeadroom:'', headroom:0, startYear:start, endYear:end, notes:'Roth Lab: suppress IRMAA target so tax-fill can run'});
     st.ovTaxFill.push({active:'T', headroom:def.bracketHeadroom || 0, startYear:start, endYear:end, notes:'Roth Lab: tax bracket fill only - ignores IRMAA'});
@@ -16187,18 +16200,42 @@ function rothLabApplyScenario(st, def, start, end){
   }
   return st;
 }
-function rothLabRunScenario(def, start, end, assumption, survivorLens, survivorDeathYear, ssStressMode, ssStressPct, ssStressStartYear, discountRate, taxFundingLensOverride){
+// Derive a shared prior-year/reserve portion from the accepted tax-funding strategy.
+// This diagnostic run keeps the saved budgets; it never rewrites the accepted plan.
+function rothLabPriorTaxes(context=nwNoConversionScenario(proj,S)){
+  const empty={mode:'strategy',rows:[],references:[],byYear:{},total:0,error:null};
+  if(context.start==null)return empty;
+  const eligible=proj.filter(r=>r.yr>=context.start&&!context.preserved.includes(r.yr)&&r.taxOvrActive);
+  if(!eligible.length)return empty;
+  try{
+    const reference=new Map(runProjection(editCopy(S),undefined,{captureTaxFunding:true}).map(r=>[r.yr,r]));
+    const references=eligible.map(r=>{
+      const currentTaxCash=reference.get(r.yr)?.calculatedTaxCash;
+      reCheck(Number.isFinite(currentTaxCash)&&currentTaxCash>=0&&Number.isFinite(r.fundingTax)&&r.fundingTax>=0,'Could not separate the saved tax-funding estimate for '+r.yr+'.');
+      return {year:r.yr,savedFunding:r.fundingTax,referenceTaxCash:currentTaxCash,
+        amount:Math.round(Math.max(0,r.fundingTax-currentTaxCash)*100)/100};
+    });
+    const rows=references.filter(r=>r.amount>0),byYear=Object.fromEntries(rows.map(r=>[r.year,r.amount]));
+    return {mode:'strategy',rows,references,byYear,total:rows.reduce((sum,r)=>sum+r.amount,0),error:null};
+  }catch(e){return {...empty,error:e.message};}
+}
+function rothLabPriorTaxOpen(){
+  const el=document.querySelector('[data-roth-section="tax-funding"]');if(el){el.open=true;el.scrollIntoView({block:'nearest'});}
+}
+function rothLabRunScenario(def, start, end, assumption, survivorLens, survivorDeathYear, ssStressMode, ssStressPct, ssStressStartYear, discountRate, taxFundingLensOverride,priorTaxes){
   const context=nwNoConversionScenario(proj,S);
+  const payments=priorTaxes||rothLabPriorTaxes(context);reCheck(!payments.error,payments.error);
+  const projectionOptions={...context.options,...(payments.rows.length?{priorYearTaxPayments:payments.byYear}:{})};
   const st=rothLabApplyAssumption(editCopy(context.withState),assumption);
   rothLabApplySurvivorLens(st, survivorLens, survivorDeathYear);
   rothLabApplySocialSecurityStress(st, ssStressMode, ssStressPct, ssStressStartYear);
-  if(def.kind==='none'){if(context.start!=null)rothLabApplyScenario(st,def,context.start,S.endYear);}
-  else rothLabApplyScenario(st,def,start,end);
+  if(def.kind==='none'){if(context.start!=null)rothLabApplyScenario(st,def,context.start,S.endYear,projectionOptions);}
+  else rothLabApplyScenario(st,def,start,end,projectionOptions);
   if (taxFundingLensOverride) rothLabApplyTaxFundingLens(st, taxFundingLensOverride, start, end);
   rothLabApplySurvivorLens(st, survivorLens, survivorDeathYear);
   rothLabApplySocialSecurityStress(st, ssStressMode, ssStressPct, ssStressStartYear);
-  const rows = runProjection(st,undefined,context.options);
-  return {def,state:st,rows,comparisonStart:context.start,preserved:context.preserved,taxBasis:'calculated',projectionOptions:context.options,summary:rothLabSummarize(def, rows, start, end, discountRate, st)};
+  const rows = runProjection(st,undefined,projectionOptions);
+  return {def,state:st,rows,comparisonStart:context.start,preserved:context.preserved,taxBasis:'calculated',projectionOptions,priorTaxes:payments,summary:rothLabSummarize(def, rows, start, end, discountRate, st)};
 }
 function rothLabTierRank(label){
   if (!label || label === 'Base') return 0;
@@ -16277,17 +16314,18 @@ let rothLabComparisonCache=null;
 function rothLabBuildScenarios(){
   const cfg=rothLabScenarioDefs();
   const assumption=rothLabSetting('assumption','current');
-  const key=JSON.stringify([STORAGE_KEY,new Date().getFullYear(),S,proj,cfg,assumption]);
+  const priorTaxes=rothLabPriorTaxes();
+  const key=JSON.stringify([STORAGE_KEY,new Date().getFullYear(),S,proj,cfg,assumption,priorTaxes]);
   if(rothLabComparisonCache?.key===key)return rothLabComparisonCache.built;
   const scenarios = [];
   cfg.defs.forEach(def => {
     try {
-      const scenario = rothLabRunScenario(def, cfg.start, cfg.end, assumption, cfg.survivorLens, cfg.survivorDeathYear, cfg.ssStressMode, cfg.ssStressPct, cfg.ssStressStartYear, cfg.discountRate, cfg.planTaxFundingLens === 'SAVED' ? null : cfg.planTaxFundingLens);
+      const scenario = rothLabRunScenario(def, cfg.start, cfg.end, assumption, cfg.survivorLens, cfg.survivorDeathYear, cfg.ssStressMode, cfg.ssStressPct, cfg.ssStressStartYear, cfg.discountRate, cfg.planTaxFundingLens === 'SAVED' ? null : cfg.planTaxFundingLens,priorTaxes);
       if (scenario.summary && scenario.summary.betr && scenario.summary.betr.available) {
         scenario.summary.betrFundingComparison = {};
         scenario.summary.betrFundingComparison.SAVED = scenario.summary.betr;
         ROTH_TAX_FUNDING_VALUES.forEach(method => {
-          const alt = rothLabRunScenario(def, cfg.start, cfg.end, assumption, cfg.survivorLens, cfg.survivorDeathYear, cfg.ssStressMode, cfg.ssStressPct, cfg.ssStressStartYear, cfg.discountRate, method);
+          const alt = rothLabRunScenario(def, cfg.start, cfg.end, assumption, cfg.survivorLens, cfg.survivorDeathYear, cfg.ssStressMode, cfg.ssStressPct, cfg.ssStressStartYear, cfg.discountRate, method,priorTaxes);
           scenario.summary.betrFundingComparison[method] = alt.summary && alt.summary.betr ? alt.summary.betr : {available:false};
         });
         const selectedBetr = scenario.summary.betrFundingComparison[cfg.betrTaxFundingMethod];
@@ -16297,8 +16335,8 @@ function rothLabBuildScenarios(){
     }
     catch (e) { scenarios.push({def, rows:[], summary:{label:def.label, plain:'Could not run: '+e.message, save:false}}); }
   });
-  const built={cfg,scenarios};
-  built.comparison=rothLabComparisonValues(built);
+  const built={cfg,scenarios,priorTaxes};
+  built.comparison=priorTaxes.error?{byLabel:new Map(),error:priorTaxes.error,start:nwNoConversionScenario(proj,S).start,preserved:nwNoConversionScenario(proj,S).preserved}:rothLabComparisonValues(built);
   rothLabComparisonCache={key,built};
   return built;
 }
@@ -16558,7 +16596,7 @@ function rothLabRenderControls(cfg){
     '<div class="roth-plan-snapshot-grid"><div class="roth-plan-snapshot"><strong>Current Plan</strong><div>'+setupEsc(currentPlan)+'</div></div><div class="roth-plan-snapshot user"><strong>User Scenario</strong><div>'+setupEsc(userScenario)+'</div></div></div>'+ 
     '<div class="roth-control-section">Analysis Window</div><div class="roth-control-grid">'+
       setupField('Test alternate strategies from', rothLabControlSelect('startYear', rothLabYearOptions(cfg.start)), 'First year to test Roth conversion targets.')+
-      setupField('Through', rothLabControlSelect('endYear', rothLabYearOptions(cfg.end)), 'Last year to test. Later years still calculate the downstream effect on balances and taxes.')+
+      setupField('Through', rothLabControlSelect('endYear', rothLabYearOptions(cfg.end)), 'Defaults to the plan end. Later years outside a custom window use your saved conversion rules.')+'<div><button class="btn btn-light btn-sm" onclick="rothLabUseFullWindow()">Use full remaining plan</button></div>'+
       setupField('Assumption Lens', rothLabControlSelect('assumption', assumptionOptions), 'Rerun every scenario under one stress lens without changing the saved plan.')+
       setupField('Roth Lab Plan Funding Method', rothLabControlSelect('planTaxFundingLens', planTaxFundingOptions), planTaxFundingLens === 'SAVED' ? 'Uses the saved conversion-tax funding choice plus any dated conversion-tax Strategy overrides. Choose another option to force one method throughout the Roth Lab window without changing the saved plan.' : 'Temporarily forces this conversion-tax funding method throughout every Roth Lab scenario. Normal Cash-Flow Funding pays the conversion tax through cash above the floor and then the displayed account order. The saved plan is unchanged.')+
       valuationControlHtml+
@@ -17003,7 +17041,7 @@ function rothLabRenderDetails(scenarios, cfg){
 // Comparison results are presentation data only; never merge scenario states into S.
 const rothLabCompareStyles=`
 #roth-compare-report>.roth-report-source{display:none}.roth-compare-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.roth-compare-head h2{margin:0;color:var(--gold);font-size:25px}.roth-compare-note{font-size:12px;line-height:1.5;color:var(--ink2);margin:8px 0}.roth-compare-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 20px;margin:15px 0}.roth-compare-controls label{font-size:12px;display:block}.roth-compare-controls select{width:auto;min-width:130px}.roth-compare-currency{display:flex;gap:6px;flex-wrap:wrap}.roth-compare-currency button[aria-pressed=true]{background:var(--cream3);border-color:var(--gold);font-weight:800}.roth-compare-selection{display:flex;gap:10px 24px;flex-wrap:wrap;margin:12px 0}.roth-compare-choice{display:inline-flex;align-items:center;gap:8px;font-size:13px;min-height:30px}.roth-compare-choice input{width:auto;margin:0}.roth-compare-result{font-size:13px;margin-top:15px}.roth-compare-value{font-size:30px;font-weight:800;margin:2px 0}.roth-compare-good{color:var(--green)}.roth-compare-bad{color:var(--red)}.roth-compare-legend{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.roth-compare-legend button{font-size:12px}.roth-compare-legend button[aria-pressed=true]{background:var(--cream3);border-color:var(--gold);font-weight:800}.roth-chart-swatch{display:inline-block;width:22px;border-top:3px solid;vertical-align:middle;margin-right:7px}.roth-compare-chart{position:relative;width:100%;height:210px;margin:8px 0 15px}.roth-compare-chart svg{display:block;width:100%;height:210px}.roth-compare-table-wrap{overflow-x:auto}.roth-compare-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.roth-compare-table th{background:var(--cream3);text-align:left;font-size:11px}.roth-compare-table th,.roth-compare-table td{padding:9px 8px;border-bottom:1px solid #d9caa7;vertical-align:top}.roth-compare-table .r{text-align:right;white-space:nowrap}.roth-compare-focus{font:inherit;text-align:left;background:transparent;border:0;color:inherit;text-decoration:underline;padding:0;cursor:pointer}.roth-compare-focus[aria-pressed=true]{font-weight:800;text-decoration-thickness:2px}.roth-compare-section{margin:14px 0;border:1px solid var(--cream3);border-radius:6px;padding:12px}.roth-compare-section>summary{font-size:15px;font-weight:700;cursor:pointer}.roth-compare-section .panel{margin-top:12px}.roth-compare-table .roth-compare-row-note{font-size:11px;line-height:1.4;margin-top:4px;white-space:normal}.roth-compare-extra-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px}.roth-compare-method li{margin:7px 0;font-size:12px;line-height:1.5}.roth-compare-chart-empty{padding:28px 0;color:var(--ink2)}
-.roth-compare-chart:focus-visible{outline:2px solid var(--gold);outline-offset:4px}.roth-chart-tooltip{position:absolute;z-index:20;box-sizing:border-box;width:290px;max-width:calc(100% - 8px);padding:11px 13px;border:1px solid #b7a26f;border-radius:7px;background:#fffcf4;color:#281f11;box-shadow:0 3px 14px #0003;font-size:12px;line-height:1.4;pointer-events:none}.roth-chart-tooltip strong{display:block;font-size:13px;margin-bottom:2px}.roth-chart-tooltip .roth-chart-basis{font-size:11px;color:#725e36;margin-bottom:7px}.roth-chart-tooltip dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0}.roth-chart-tooltip dt,.roth-chart-tooltip dd{margin:0}.roth-chart-tooltip dd{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700}
+.roth-compare-window{padding:11px 13px;border-left:4px solid var(--gold);background:var(--cream3);font-size:13px;line-height:1.5;margin:12px 0}.roth-compare-window p{margin:5px 0}.roth-compare-chart:focus-visible{outline:2px solid var(--gold);outline-offset:4px}.roth-chart-tooltip{position:absolute;z-index:20;box-sizing:border-box;width:290px;max-width:calc(100% - 8px);padding:11px 13px;border:1px solid #b7a26f;border-radius:7px;background:#fffcf4;color:#281f11;box-shadow:0 3px 14px #0003;font-size:12px;line-height:1.4;pointer-events:none}.roth-chart-tooltip strong{display:block;font-size:13px;margin-bottom:2px}.roth-chart-tooltip .roth-chart-basis{font-size:11px;color:#725e36;margin-bottom:7px}.roth-chart-tooltip dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0}.roth-chart-tooltip dt,.roth-chart-tooltip dd{margin:0}.roth-chart-tooltip dd{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700}
 @media(max-width:650px){.roth-compare-head h2{font-size:22px}.roth-compare-controls{gap:12px}.roth-compare-table th,.roth-compare-table td{padding:8px 5px}.roth-compare-value{font-size:25px}.roth-compare-section{padding:10px}.roth-compare-choice{min-height:40px}}
 `;
 let rothLabOpenSections={};
@@ -17215,6 +17253,39 @@ function rothLabIraBalances(row){
   return {preTax:(row.ira1||0)+(row.ira2||0)+(row.pre2020Inh1||0)+(row.pre2020Inh2||0)+(row.post2020Inh||0),
     roth:(row.roth1||0)+(row.roth2||0)};
 }
+function rothLabWindowHtml(built,year){
+  const C=built.comparison,start=C.start;
+  if(start==null)return '<p class="roth-compare-note" id="roth-compare-window"><strong>No editable future years.</strong> Saved results are retained.</p>';
+  const cfg=built.cfg,full=cfg.start===start&&cfg.end===S.endYear;
+  const prefix=(C.preserved||[]).filter(y=>y<start),middle=(C.preserved||[]).filter(y=>y>start);
+  const futureEntries=Object.entries(S.soy||{}).filter(([y,r])=>+y>start&&+y<=S.endYear&&['cash','sec','secTaxableBal','secTreasuryBal','secCAMuniBal','secOtherMuniBal','ira1','ira2','roth1','roth2','hsa','pre2020Inh1','pre2020Inh2','post2020Inh'].some(k=>r[k]!=null&&r[k]!=='' )).map(([y])=>y);
+  return `<div class="roth-compare-window" id="roth-compare-window"><strong>Conversion targets tested: ${cfg.start}–${cfg.end}</strong> · Outcome: end of ${year}. ${prefix.length?`Locked/actual years retained: ${prefix.join(', ')}.`:''}${!full?`<p>Alternatives use your saved rules outside the test window.${cfg.end<S.endYear?' Saved rules resume in '+(cfg.end+1)+'.':''} The no-future-conversions baseline stops editable conversions from ${start} through ${S.endYear}.</p><button class="btn btn-light btn-sm" data-no-print onclick="rothLabUseFullWindow()">Use full remaining plan (${start}–${S.endYear})</button>`:''}</div>`+
+    (middle.length?`<p class="roth-compare-note" role="note">Protected checkpoints: ${middle.join(', ')}. Every scenario returns to those saved closing balances, so earlier hypothetical differences do not carry through normally.</p>`:'')+
+    (futureEntries.length?`<p class="roth-compare-note">Future opening balances entered for ${futureEntries.join(', ')} reset those accounts in every scenario.</p>`:'');
+}
+function rothLabPriorTaxHtml(built){
+  const P=built.priorTaxes;
+  if(P.error)return `<p class="roth-compare-note" id="roth-prior-tax-summary" role="alert">${setupEsc(P.error)}</p>`;
+  if(!P.total)return '';
+  const years=P.rows.map(r=>r.year).join(', ');
+  return `<p class="roth-compare-note" id="roth-prior-tax-summary">Prior-year funding from your saved tax strategy: ${magiMoney(P.total)} in ${years}, shared by every scenario. <button class="btn btn-light btn-sm" data-no-print onclick="rothLabPriorTaxOpen()">See tax funding</button></p>`;
+}
+function rothLabReconciliation(built,year){
+  const C=built.comparison,saved=new Map(proj.map(r=>[r.yr,r])),references=new Map(built.priorTaxes.references.map(r=>[r.year,r]));
+  const rows=C.current.rows.filter(r=>r.yr<=year&&(saved.get(r.yr)?.taxOvrActive||(r.priorYearTaxPayment||0)>0));
+  const html=rows.map(r=>{
+    const retained=C.preserved.includes(r.yr),ref=references.get(r.yr);
+    return `<tr><td>${r.yr}${retained?' · retained':''}</td><td class="r">${magiMoney(saved.get(r.yr)?.fundingTax||0)}</td><td class="r">${retained?'—':magiMoney(r.currentYearTaxFunding??r.fundingTax)}</td><td class="r">${retained?'—':magiMoney(ref?.amount||0)}</td><td class="r">${magiMoney(r.fundingTax)}</td></tr>`;
+  }).join('');
+  const sources=built.priorTaxes.rows.filter(r=>r.year<=year).map(r=>`<li>${r.year}: saved funding ${magiMoney(r.savedFunding)} − calculated current-year cash tax ${magiMoney(r.referenceTaxCash)} = ${magiMoney(r.amount)} shared prior-year funding.</li>`).join('');
+  return `<p class="roth-compare-note">Cash Flow keeps your saved tax-payment budgets. The Lab separates any amount above your saved plan's calculated current-year cash tax and uses it as the same prior-year funding estimate in every scenario. Each scenario then calculates its own current-year taxes. Budgets below calculated tax do not create a negative prior-year payment.</p>${sources?`<ul class="roth-compare-method">${sources}</ul>`:''}<p class="roth-compare-note">This is a funding estimate, not a tax-return balance due. Earlier payments reduce account balances once and are not added to current-year tax liability. Paying from an IRA can create taxable withdrawals and affect conversion room. Locked/actual years retain their saved results. The Lab shows year-end wealth; Cash Flow's NW columns show start-of-year wealth.</p><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-tax-reconciliation"><thead><tr><th>Year</th><th class="r">Saved Cash Flow<br>tax funding</th><th class="r">Your plan in Lab<br>current-year cash</th><th class="r">Prior-year funding<br>same in all cases</th><th class="r">Total Lab<br>tax cash</th></tr></thead><tbody>${html||'<tr><td colspan="5">No fixed tax budgets or prior-year funding through this outcome year.</td></tr>'}</tbody></table></div>`;
+}
+function rothLabResultDrivers(built,selected,year){
+  const C=built.comparison,factor=rothLabCompareFactor(year),money=v=>rothLabCompareMoney(v*factor),rmd=r=>(r.rmd1||0)+(r.rmd2||0)+(r.qcdRmd1||0)+(r.qcdRmd2||0);
+  const effort=selected.map(sc=>{const p=rothLabComparePoint(sc,built,year);if(!p)return '';const rows=C.start==null?[]:sc.rows.filter(r=>r.yr>=C.start&&r.yr<=year),flow=(r,v)=>v*(rothLabCompareToday()?todayDollarValueForYear(1,r.yr):1),sum=fn=>rows.reduce((s,r)=>s+flow(r,fn(r)),0);return `<tr><td>${setupEsc(rothLabDisplayName(sc.def))}</td><td class="r">${rothLabCompareMoney(sum(r=>r.rothConv||0))}</td><td class="r">${rothLabCompareMoney(Math.max(0,...rows.map(r=>flow(r,r.rothConv||0))))}</td><td class="r">${rothLabCompareMoney(sum(rmd))}</td><td class="r">${money(rmd(p.row))}</td></tr>`;}).join('');
+  const valuation=selected.map(sc=>{const p=rothLabComparePoint(sc,built,year);if(!p)return '';const e=C.rates.get(year),r=p.row,b=rothLabIraBalances(r);return `<tr><td>${setupEsc(rothLabDisplayName(sc.def))}</td><td class="r">${money(r.netWorth)}</td><td class="r">${money(b.preTax*e.iraRate)}</td><td class="r">${money(Math.max(0,r.sec||0)*e.gainPct*e.gainRate)}</td><td class="r">${money(p.pendingIrmaa)}</td><td class="r">${money(p.afterTax)}</td></tr>`;}).join('');
+  return `<p class="roth-compare-note">Both traditional and Roth IRAs use the plan's investment return. A larger Roth balance can come with higher earlier taxes and IRMAA. Compare the remaining spendable wealth as well as the reduction in taxable IRAs.</p><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-conversion-effort"><thead><tr><th>Scenario</th><th class="r">Total converted</th><th class="r">Largest annual conversion</th><th class="r">Regular IRA RMDs<br>${C.start??year}–${year}</th><th class="r">Regular IRA RMDs<br>${year}</th></tr></thead><tbody>${effort}</tbody></table></div><p class="roth-compare-note">Conversion totals cover the comparison period through the outcome year. Protected years retain their accepted amounts. Regular-IRA RMDs include QCDs applied toward the requirement; inherited IRA requirements are separate. ${rothLabCompareToday()?'Flow totals are shown in plan-start dollars, with each payment discounted in its own year.':''}</p><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-value-reconciliation"><thead><tr><th>Scenario</th><th class="r">Year-end NW</th><th class="r">Less estimated<br>IRA taxes</th><th class="r">Less estimated<br>investment-gain taxes</th><th class="r">Less IRMAA<br>still due</th><th class="r">Estimated<br>after-tax NW</th></tr></thead><tbody>${valuation}</tbody></table></div><p class="roth-compare-note">Estimated after-tax NW is the first amount less the three reserves. First year ahead is the first positive crossing; a strategy can fall behind later. Your saved conversion rules and the Lab's tier targets can differ in method, cushion and test years.</p>`;
+}
 function rothLabRenderCompare(built){
   const {comparison:C}=built,year=rothLabOutcomeYear(),today=rothLabCompareToday(),showBalances=rothLabShowIraBalances();
   const selected=rothLabSelectedScenarios(built.scenarios),focus=rothLabCompareFocus(built,selected);
@@ -17223,7 +17294,7 @@ function rothLabRenderCompare(built){
   const inspectOptions=selected.filter(sc=>sc.def.kind!=='none'&&sc.rows.length).map(sc=>`<option value="${setupEsc(sc.summary.label)}" ${sc===focus?'selected':''}>${setupEsc(rothLabDisplayName(sc.def))}</option>`).join('');
   const inspect=inspectOptions?`<div class="roth-compare-controls"><div><label for="roth-compare-inspect">Inspect headline &amp; yearly detail</label><select id="roth-compare-inspect" onchange="rothLabInspect(this.value)">${inspectOptions}</select></div></div>`:'';
   const head=`<div class="roth-compare-head"><div><h2>Compare strategies</h2><p class="roth-compare-note">Calculated taxes in every scenario · your saved plan stays unchanged</p></div><button class="btn btn-dark btn-sm" data-no-print onclick="rothLabPrintComparison()">Print / Save PDF</button></div>`;
-  if(C.error)return `<div class="panel">${head}${controls}<p role="alert">${setupEsc(C.error)}</p>${built.scenarios.filter(sc=>!sc.rows.length).map(sc=>`<p>${setupEsc(rothLabDisplayName(sc.def)+': '+sc.summary.plain)}</p>`).join('')}</div>`;
+  if(C.error)return `<div class="panel">${head}${rothLabWindowHtml(built,year)}${controls}${rothLabPriorTaxHtml(built)}<p role="alert">${setupEsc(C.error)}</p></div>`;
   const p=focus?rothLabComparePoint(focus,built,year):null,factor=rothLabCompareFactor(year);
   const firstAhead=rothLabFirstAhead(built,focus);
   const result=p?`<div class="roth-compare-result">Estimated after-tax advantage at the end of ${year}<div class="roth-compare-value ${rothLabCompareClass(p.advantage)}" id="roth-compare-advantage">${rothLabCompareMoney(p.advantage*factor,true)}</div><div class="roth-compare-note">${setupEsc(rothLabDisplayName(focus.def))} ${p.advantage>.005?'is ahead of':p.advantage<-.005?'is behind':'matches'} no future conversions · ${today?'Today’s dollars':'Future dollars'}.${firstAhead?' First projected year ahead: '+firstAhead+'.':' No positive advantage within the plan.'}</div></div><div class="roth-compare-chart" id="roth-comparison-chart"></div>${rothLabChartLegend(built)}<div class="roth-compare-note">Hover or tap a line for year-end balances and the advantage versus no conversions. Use the selector or a labeled line button to inspect a strategy. Above zero favors conversions.</div>`:'<p class="roth-compare-chart-empty">Select a conversion strategy to see its advantage against the baseline.</p>';
@@ -17234,18 +17305,18 @@ function rothLabRenderCompare(built){
     const balanceCells=balances?`<td class="r" data-ira-balance="pre-tax">${rothLabCompareMoney(balances.preTax*factor)}</td><td class="r" data-ira-balance="roth">${rothLabCompareMoney(balances.roth*factor)}</td>`:'';
     return `<tr data-roth-scenario="${setupEsc(sc.summary.label)}"><td>${label}</td><td class="r">${rothLabCompareMoney(point.afterTax*factor)}</td><td class="r ${rothLabCompareClass(point.advantage)}">${sc.def.kind==='none'?'—':rothLabCompareMoney(point.advantage*factor,true)}</td><td class="r" data-first-ahead="${setupEsc(sc.summary.label)}">${sc.def.kind==='none'?'—':rothLabFirstAhead(built,sc)??'Not within plan'}</td><td class="r">${rothLabCompareMoney(today?point.taxToday:point.tax)}</td><td class="r">${rothLabCompareMoney(today?point.irmaaToday:point.irmaa)}</td>${balanceCells}</tr>`;
   }).join('');
-  const report=`<section id="roth-compare-report">${rothLabReportSource(built.scenarios,built.cfg)}<div class="roth-compare-note">Outcome: end of ${year} · ${today?'Today’s dollars (spending-inflation adjustment)':'Future dollars'} · fixed baseline: no future conversions</div>${result}<div class="roth-compare-table-controls" data-no-print style="display:flex;justify-content:flex-end;margin:12px 0 4px"><label class="roth-compare-choice" style="display:inline-flex;align-items:center;gap:8px;min-height:36px" for="roth-compare-show-ira"><input id="roth-compare-show-ira" type="checkbox" role="switch" aria-checked="${showBalances}" ${showBalances?'checked':''} onchange="rothLabCompareSet('compareShowIraBalances',this.checked?'1':'0')">Show IRA balances</label></div><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-compare-table"><thead><tr><th>Scenario</th><th class="r">Estimated after-tax NW<br>End of ${year}</th><th class="r">Advantage<br>vs no conversions</th><th class="r">First year ahead<br><span style="font-weight:400">Full plan</span></th><th class="r">Income tax</th><th class="r">IRMAA paid</th>${showBalances?`<th class="r">Pre-tax IRAs<br><span style="font-weight:400">End of ${year}</span></th><th class="r">Roth IRAs<br><span style="font-weight:400">End of ${year}</span></th>`:''}</tr></thead><tbody>${rows}</tbody></table></div>${showBalances?'<p class="roth-compare-note">IRA balances are combined year-end account totals before the estimated withdrawal-tax adjustment.</p>':''}<p class="roth-compare-note">${C.start==null?'There are no editable future years; saved results are retained.':year<C.start?'No editable future tax costs fall within this outcome year.':`Tax costs cover ${C.start}–${year}.`} ${today?'Each annual tax payment is discounted to today’s dollars. ':''}Past, locked/frozen and saved-actual years keep their accepted results and carry balances.</p><p class="roth-compare-note">After-tax NW includes a reserve for IRMAA still due from the last two income years, including bills after the plan ends.</p>${rothLabSection('irmaa-reserve','See IRMAA still due, including after the plan ends',rothLabRenderPendingIrmaa(built,selected,year))}${rothLabSection('annual','See how the advantage changes by year',rothLabCompareAnnual(built,focus,year))}</section>`;
-  return `<div class="panel roth-compare-panel">${head}${controls}${rothLabComparePicker(built)}${inspect}${report}</div>`;
+  const report=`<section id="roth-compare-report">${rothLabReportSource(built.scenarios,built.cfg)}<div class="roth-compare-note">Outcome: end of ${year} · ${today?'Today’s dollars (spending-inflation adjustment)':'Future dollars'} · fixed baseline: no future conversions</div>${result}<div class="roth-compare-table-controls" data-no-print style="display:flex;justify-content:flex-end;margin:12px 0 4px"><label class="roth-compare-choice" style="display:inline-flex;align-items:center;gap:8px;min-height:36px" for="roth-compare-show-ira"><input id="roth-compare-show-ira" type="checkbox" role="switch" aria-checked="${showBalances}" ${showBalances?'checked':''} onchange="rothLabCompareSet('compareShowIraBalances',this.checked?'1':'0')">Show IRA balances</label></div><div class="roth-compare-table-wrap"><table class="roth-compare-table" id="roth-compare-table"><thead><tr><th>Scenario</th><th class="r">Estimated after-tax NW<br>End of ${year}</th><th class="r">Advantage<br>vs no conversions</th><th class="r">First year ahead<br><span style="font-weight:400">Full plan</span></th><th class="r">Income tax</th><th class="r">IRMAA paid</th>${showBalances?`<th class="r">Pre-tax IRAs<br><span style="font-weight:400">End of ${year}</span></th><th class="r">Roth IRAs<br><span style="font-weight:400">End of ${year}</span></th>`:''}</tr></thead><tbody>${rows}</tbody></table></div>${showBalances?'<p class="roth-compare-note">IRA balances are combined year-end account totals before the estimated withdrawal-tax adjustment.</p>':''}<p class="roth-compare-note">${C.start==null?'There are no editable future years; saved results are retained.':year<C.start?'No editable future tax costs fall within this outcome year.':`Tax costs cover ${C.start}–${year}.`} ${today?'Each annual tax payment is discounted to today’s dollars. ':''}Past, locked/frozen and saved-actual years keep their accepted results and carry balances.</p><p class="roth-compare-note">After-tax NW includes a reserve for IRMAA still due from the last two income years, including bills after the plan ends.</p>${rothLabSection('irmaa-reserve','See IRMAA still due, including after the plan ends',rothLabRenderPendingIrmaa(built,selected,year))}${rothLabSection('drivers','What drives these results?',rothLabResultDrivers(built,selected,year))}${rothLabSection('tax-funding','Why this differs from Cash Flow',rothLabReconciliation(built,year))}${rothLabSection('annual','See how the advantage changes by year',rothLabCompareAnnual(built,focus,year))}</section>`;
+  return `<div class="panel roth-compare-panel">${head}${rothLabWindowHtml(built,year)}${controls}${rothLabPriorTaxHtml(built)}${rothLabComparePicker(built)}${inspect}${report}</div>`;
 }
 function rothLabRenderCompareMethod(built){
   if(built.comparison.error)return '';
   const C=built.comparison;
   const rateRows=[...C.rates].filter(([yr])=>yr<=rothLabOutcomeYear()).map(([yr,e])=>`<tr><td>${yr}</td><td class="r">${fp(e.iraRate)}</td><td class="r">${fp(e.gainRate)}</td><td class="r">${fp(e.gainPct)}</td><td>${e.source} · ${setupEsc(e.iraMethod)}; ${setupEsc(e.gainMethod)}</td></tr>`).join('');
-  return `<ul class="roth-compare-method"><li>Every scenario is a temporary copy. Fixed future tax-dollar budgets are excluded, so each case funds its own calculated taxes.</li><li>When Medicare is included in spending, the saved premium estimate is removed from that budget and replaced by each scenario’s calculated premiums. The remaining non-Medicare budget is kept equal, with a minimum of zero. Separately funded Medicare stays separate.</li><li>No future conversions suppresses every conversion source from ${C.start??'the first editable year'} through ${S.endYear}, except protected years. Your conversion plan retains your saved conversion rules. Other strategies replace targets within ${built.cfg.start}–${built.cfg.end}, retaining saved rules outside that window.</li><li>Estimated after-tax NW uses end-of-year balances. It reduces traditional and inherited IRA balances and assumed taxable investment gains by the same estimated tax rates in all scenarios. Rates are derived from the calculated-tax version of your conversion plan. Cash, qualified Roth withdrawals and eligible HSA medical spending retain full value.</li><li>IRMAA paid within the projection is already funded in the account balances. After-tax NW also sets aside the next two premium bills triggered by the last two income years. Bills after the plan end are estimated in a separate two-year calculation with further conversions stopped; no post-plan asset growth is credited. Each bill is discounted to the outcome year using spending inflation. As a bill is paid, it leaves the reserve, so it is counted once. Both the conversion case and baseline carry their own reserves; the difference can increase or decrease the advantage. No withdrawal-penalty or estate-tax reserve is added. Estate Value below is a separate heir estimate.</li><li>Today’s dollars use spending inflation. Advanced present-value and heir-tax settings apply to the detailed analysis below.</li></ul><div class="roth-compare-table-wrap"><table class="roth-compare-table"><thead><tr><th>Year</th><th class="r">IRA tax rate</th><th class="r">Gains tax rate</th><th class="r">Assumed gain</th><th>Rate source</th></tr></thead><tbody>${rateRows}</tbody></table></div>`;
+  return `<ul class="roth-compare-method"><li>Every scenario is a temporary copy. Fixed future tax-dollar budgets are replaced by calculated current-year taxes, plus the same prior-year funding estimate from your saved tax strategy in every case. Prior bills are cash requirements, not new taxable income or a second current-year tax charge. Their funding withdrawals can create current-year tax, which the model calculates.</li><li>When Medicare is included in spending, the saved premium estimate is removed from that budget and replaced by each scenario’s calculated premiums. The remaining non-Medicare budget is kept equal, with a minimum of zero. Separately funded Medicare stays separate.</li><li>No future conversions suppresses every conversion source from ${C.start??'the first editable year'} through ${S.endYear}, except protected years. Your conversion plan retains your saved conversion rules. Other strategies replace targets within ${built.cfg.start}–${built.cfg.end}, retaining saved rules outside that window.</li><li>Estimated after-tax NW uses end-of-year balances. It reduces traditional and inherited IRA balances and assumed taxable investment gains by the same estimated tax rates in all scenarios. Rates are derived from the calculated-tax version of your conversion plan. Cash, qualified Roth withdrawals and eligible HSA medical spending retain full value.</li><li>IRMAA paid within the projection is already funded in the account balances. After-tax NW also sets aside the next two premium bills triggered by the last two income years. Bills after the plan end are estimated in a separate two-year calculation with further conversions stopped; no post-plan asset growth is credited. Each bill is discounted to the outcome year using spending inflation. As a bill is paid, it leaves the reserve, so it is counted once. Both the conversion case and baseline carry their own reserves; the difference can increase or decrease the advantage. No withdrawal-penalty or estate-tax reserve is added. Estate Value below is a separate heir estimate.</li><li>Today’s dollars use spending inflation. Advanced present-value and heir-tax settings apply to the detailed analysis below.</li></ul><div class="roth-compare-table-wrap"><table class="roth-compare-table"><thead><tr><th>Year</th><th class="r">IRA tax rate</th><th class="r">Gains tax rate</th><th class="r">Assumed gain</th><th>Rate source</th></tr></thead><tbody>${rateRows}</tbody></table></div>`;
 }
 function rothLabPrintComparison(){
   const built=rothLabBuildScenarios(),source=reEl('roth-compare-report');if(!source)return;
-  const clone=source.cloneNode(true);clone.querySelectorAll('[data-no-print]').forEach(node=>node.remove());clone.querySelectorAll('details').forEach(d=>d.open=true);
+  const clone=source.cloneNode(true);const context=document.createElement('div');context.innerHTML=rothLabWindowHtml(built,rothLabOutcomeYear())+rothLabPriorTaxHtml(built);context.querySelectorAll('input').forEach(el=>el.replaceWith(document.createTextNode(el.value)));clone.prepend(context);clone.querySelectorAll('[data-no-print]').forEach(node=>node.remove());clone.querySelectorAll('details').forEach(d=>d.open=true);
   clone.querySelectorAll('button').forEach(button=>{const text=document.createElement('strong');text.replaceChildren(...button.childNodes);button.replaceWith(text);});
   const chart=clone.querySelector('#roth-comparison-chart');
   if(chart){chart.innerHTML=rothLabChartSVG(rothLabChartSeries(built),900);for(const attr of ['tabindex','role','aria-label','aria-describedby'])chart.removeAttribute(attr);}
