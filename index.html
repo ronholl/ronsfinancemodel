@@ -901,7 +901,7 @@ body.editing-plan input,body.editing-plan select{scroll-margin-bottom:150px}
 body.p2-hold> :not(#p2-hold,#gh-open-dialog,#re-dialog,#re-warning,script,style){display:none!important}
 #re-dialog th:first-child{white-space:nowrap}#p2-notes{background:#fcf0cf;border-left:3px solid var(--gold);padding:10px;margin:10px 0}
 </style>
-<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.21a</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
+<section hidden id="p2-hold"><small>VERSION 1.5 · Build 2026.12.21b</small><h2 id="p2-hold-title">Couldn’t open your saved plan</h2>
 <p>Your saved data is still here. Try again, or download a copy to keep it safe.</p>
 <button class="btn btn-dark" type="button" onclick="location.reload()">Try again</button><button class="btn btn-light" id="p2-original" onclick="reDownload(recovery.held)">Download saved file</button>
 <div id="p2-github-path" hidden><p></p><button class="btn btn-light" type="button" onclick="ghOpenDialog()">GitHub connection settings</button></div>
@@ -2379,6 +2379,7 @@ function getProjectionIncomeTargetInfo(state, yr, filing, tables, taxExemptInter
   const target=magiAt(A,yr,filing);
   if(target)return {active:true,source:'income',targetIncome:magiLimitedTarget(target.target,target.controls,filing,tables,taxExemptInterest),fillMode:target.controls?.fillMode||'',label:'MAGI target'};
   const incomeRow = (A.ovIncomeLevel || []).find(r => {
+    if(r.magiRule?.method==='none')return false;
     const s = parseInt(r.startYear) || 0, e = parseInt(r.endYear) || 9999;
     return yr >= s && yr <= e;
   }) || null;
@@ -3702,11 +3703,12 @@ function restoreFrozenInheritedLots(current, saved) {
 
 // Opt-in MAGI rules use only accepted plan tables, never the release feed.
 const magiMethods={official:'Latest published IRMAA limits',projected:'Projected Medicare-year IRMAA limits',current:'Income-year IRMAA limits',manual:'Entered income target (MAGI)'};
-function magiMethodOptions(incomeKey='current'){
- return [['official',magiMethods.official],['projected',magiMethods.projected],[incomeKey,magiMethods.current],['manual',magiMethods.manual]];
+function magiMethodOptions(incomeKey='current',includeNone=false){
+ return [['official',magiMethods.official],['projected',magiMethods.projected],[incomeKey,magiMethods.current],['manual',magiMethods.manual],...(includeNone?[['none','No Roth conversions']]:[])];
 }
 function magiMethodHelp(method,y){
  y=+y||+S.startYear;
+ if(method==='none')return 'No Roth conversions during this period. Spending withdrawals and required distributions still follow your plan.';
  return ({official:'Uses the accepted published table as the base, then applies IRMAA threshold inflation through each income year. Growth starts from the table year, even if this range starts later.',projected:'Uses the Medicare premium year’s limits: '+y+' income affects '+(y+2)+' Medicare. Unknown future limits follow your plan’s IRMAA inflation assumption.',current:'Uses each income year’s limits: '+y+' limits for '+y+' income, even though the Medicare bill comes in '+(y+2)+'.',manual:'Enter an amount and its base year. IRMAA threshold inflation adjusts it for each year in the range. Individual-year amounts override only that year.'})[method==='cap'?'current':method]||'';
 }
 function magiFillHelp(mode,manual=false){
@@ -3765,8 +3767,13 @@ function magiIndexedInfo(A,y,rule,filing=magiFiling(A,y)){
 const magiTiers=['Standard premium · no surcharge','First surcharge','Second surcharge','Third surcharge','Fourth surcharge'];
 function magiCovers(r,y){return y>=(+r.startYear||0)&&y<=(+r.endYear||9999)}
 function magiClosed(A,y){return yearResultsFrozen(A,y)||A.yearEndCloseouts?.[y]?.status==='final'}
+function magiNoConversions(A,y){return (A.ovIncomeLevel||[]).some(r=>r.magiRule?.method==='none'&&magiCovers(r,y));}
 function magiValidate(r){
  const q=r.magiRule;
+ if(q?.method==='none'){
+   if(Object.keys(q).some(k=>k!=='method')||!Number.isInteger(+r.startYear)||!Number.isInteger(+r.endYear)||+r.startYear<1800||+r.endYear>2300||+r.startYear>+r.endYear)throw Error('Check the start and end years for No Roth conversions.');
+   return;
+ }
  if(q)magiControlsValidate(q);
  const tier=v=>Number.isInteger(v)&&v>=0&&v<5;
  const money=v=>Number.isFinite(v)&&v>=0&&v<1e10;
@@ -3793,6 +3800,7 @@ function magiOfficial(A,y){
  return Object.keys(A.taxTables||{}).map(Number).filter(k=>k<=y&&A.taxTables[k]?._sourceStatus?.irmaa==='official'&&A.taxTables[k].irmaaThresh?.length===6).sort((a,b)=>b-a)[0];
 }
 function magiInfo(A,y,rule,filing=magiFiling(A,y)){
+ if(rule.method==='none')return {y,paid:y+2,source:'none',target:null,manual:false,tier:null,filing};
  if(rule.method==='indexed')return magiIndexedInfo(A,y,rule,filing);
  const paid=y+2, annual=rule.years[y]||{},tier=annual.tier??rule.tier,buffer=annual.buffer??rule.buffer;
  const published=rule.method==='official-indexed',anchor=published?magiOfficial(A,paid):null;
@@ -3819,6 +3827,7 @@ function globalMagiValidate(A){
  const q=A.rothConversionTarget;
  if(q==null)return;
  const validate=rule=>{
+   reCheck(rule?.method!=='none','No Roth conversions must be a dated strategy.');
    if(rule?.method==='manual'){
      magiControlsValidate(rule,true);
      if(!Number.isFinite(rule.target)||rule.target<0||rule.target>=1e10)throw Error('Enter a nonnegative global MAGI target.');
@@ -3835,7 +3844,7 @@ function globalMagiValidate(A){
 }
 function globalMagiRule(A,y){return A.rothConversionTarget?.preservedYears?.[y]??A.rothConversionTarget;}
 function magiAt(A,y,filing){
- const r=(A.ovIncomeLevel||[]).find(r=>r.magiRule&&magiCovers(r,y));
+ const r=(A.ovIncomeLevel||[]).find(r=>r.magiRule&&r.magiRule.method!=='none'&&magiCovers(r,y));
  if(r)return magiInfo(A,y,r.magiRule,filing);
  const q=globalMagiRule(A,y);
  // Annual targets (including Off) take priority. Setup retains the prior global
@@ -3849,16 +3858,17 @@ function magiAt(A,y,filing){
 function magiProjection(A){
  if(!A.rothConversionTarget&&!A.ovIncomeLevel?.some(r=>r.magiRule))return A;
  globalMagiValidate(A);
- const rows=(A.ovIncomeLevel||[]).filter(r=>!r.magiRule);
+ const rows=(A.ovIncomeLevel||[]).filter(r=>!r.magiRule||r.magiRule.method==='none');
  for(let y=+A.startYear;y<=+A.endYear;y++){
    if(yearResultsFrozen(A,y))continue;
    const t=magiAt(A,y);
-   if(t&&!t.manual)rows.unshift({startYear:y,endYear:y,magiTarget:t.target,...(t.controls?{fillMode:t.controls.fillMode,maxBracket:t.controls.maxBracket,bracketHeadroom:t.controls.bracketHeadroom,_nextIRMAATarget:t.controls.nextTarget}:{})});
+   if(t&&t.source!=='none'&&!t.manual)rows.unshift({startYear:y,endYear:y,magiTarget:t.target,...(t.controls?{fillMode:t.controls.fillMode,maxBracket:t.controls.maxBracket,bracketHeadroom:t.controls.bracketHeadroom,_nextIRMAATarget:t.controls.nextTarget}:{})});
  }
  return {...A,ovIncomeLevel:rows};
 }
 function magiLabel(r){
  const q=r.magiRule;
+ if(q?.method==='none')return 'No Roth conversions';
  const control=magiControls(q||r);
  const suffix=control?(control.fillMode?' · '+(IRMAA_FILL_MODE_OPTIONS.find(([v])=>v===control.fillMode)?.[1]||''):'')+(control.maxBracket?' · maximum federal tax bracket '+Math.round(+control.maxBracket*100)+'%':''):'';
  if(q?.method==='indexed')return 'First-year MAGI '+magiMoney(q.amount)+' · '+q.baseYear+' · grows with IRMAA inflation'+(Object.keys(q.years||{}).length?' · individual-year amounts':'')+suffix;
@@ -3925,6 +3935,7 @@ function magiReview(a,b,old,next){
  const val=(A,r)=>{
    if(!r||!A?.taxTables||r.resultsFrozen)return null;
    const t=magiAt(A,r.yr,r.taxFiling);
+   if(magiNoConversions(A,r.yr))return 'No Roth conversions';
    if(t)return magiLimitedTarget(t.target,t.controls,r.taxFiling,getScaledTables(A,r.yr),r.taxExemptInterest||0);
    const info=getProjectionIncomeTargetInfo(A,r.yr,r.taxFiling,getScaledTables(A,r.yr));
    return info?.targetIncome;
@@ -3935,7 +3946,8 @@ function magiReview(a,b,old,next){
    if(r.resultsFrozen||(!a?.rothConversionTarget&&!b?.rothConversionTarget&&!a?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))&&!b?.ovIncomeLevel?.some(x=>x.magiRule&&magiCovers(x,y))))continue;
    const u=val(a,p),v=val(b,r),m=next.get(y+2);
    if([[u,v],[p?.magi,r.magi],[p?.rothConv,r.rothConv],[old.get(y+2)?.irmaaTx,m?.irmaaTx]].every(([before,after])=>before===after))continue;
-   const diff=(l,h)=>magiMoney(l)+(l!==h?' → '+magiMoney(h):'');
+   const money=v=>typeof v==='string'?setupEsc(v):magiMoney(v);
+   const diff=(l,h)=>money(l)+(l!==h?' → '+money(h):'');
    const rule=b.taxTables?magiAt(b,y,r.taxFiling):null;
    let room=v==null||r.magi==null?'':r.magi>v?' · Above target by '+magiMoney(r.magi-v):'';
    if(rule&&Number.isInteger(rule.tier)&&Number.isFinite(r.magi)){
@@ -4674,6 +4686,7 @@ function calcBaseline(S, checkIn, comparison) {
     const TAX_SOLVER_EPS = 0.50;
     // A manual Funded Tax amount controls the ordinary cash-tax funding entry,
     // but it must not silently disable the selected Roth conversion tax method.
+    const noRothConversions=magiNoConversions(S,yr);
     const rothTaxFundingCfg = getRothTaxFundingForYear(S, yr);
     const irmaaLvlOv  = resolveOverrideNonBlank(S.ovIRMAA, yr, 'level');
     const irmaaModeOv = resolveOverrideNonBlank(S.ovIRMAA, yr, 'fillMode');
@@ -4691,7 +4704,7 @@ function calcBaseline(S, checkIn, comparison) {
     const irmaaTarget = parseIRMAATargetLevel(irmaaTargetRaw);
     // Headroom: use override row's headroom if active, else global
     const irmaaOvRow  = (S.ovIRMAA||[]).find(r => { const s=parseInt(r.startYear)||0, e=parseInt(r.endYear)||9999; return yr>=s && yr<=e; });
-    const incomeOvRow = (S.ovIncomeLevel||[]).find(r => { const s=parseInt(r.startYear)||0, e=parseInt(r.endYear)||9999; return yr>=s && yr<=e; });
+    const incomeOvRow = (S.ovIncomeLevel||[]).find(r => { if(r.magiRule?.method==='none')return false;const s=parseInt(r.startYear)||0, e=parseInt(r.endYear)||9999; return yr>=s && yr<=e; });
     // If a year-specific IRMAA/Roth row exists, a blank Fill Mode means No extra fill.
     // Do not silently inherit the global Fill Mode, or late-year targets can jump unexpectedly.
     const fillMode    = irmaaOvRow ? (irmaaModeOv != null ? irmaaModeOv : '') : (S.irmaaFillMode || '');
@@ -4711,7 +4724,7 @@ function calcBaseline(S, checkIn, comparison) {
     const irmaaActive    = !incomeOvActive && (irmaaTarget != null || bracketTargetActive);  // covers IRMAA target or bracket-only target
     const taxFillActive  = taxFillOn && !incomeOvActive && !irmaaActive;
 
-    const acaFillOn = !!(acaFundingTarget && acaStrategy.rothFill && !incomeOvActive && !irmaaActive && !taxFillActive);
+    const acaFillOn = !noRothConversions && !!(acaFundingTarget && acaStrategy.rothFill && !incomeOvActive && !irmaaActive && !taxFillActive);
     const normalTaxFunding = rothTaxFundingCfg.method === 'NORMAL';
     let totalTax=0, fedRes_f, niit_f=0, netInvestmentIncome_f=0, niitThreshold_f=0, niitExcessMagi_f=0, niitTaxableBase_f=0, stTax_f=0, irmaaTx_f=0, agi_f=0, magi_f=0, tSSfinal_f=0, medicareBase_f=0;
     let irmaaLookbackYear_f=yr-2, irmaaSurvivorRelief_f=false;
@@ -4905,8 +4918,8 @@ function calcBaseline(S, checkIn, comparison) {
         // Roth conversions can only use IRA dollars not already used for RMDs or cash-flow funding.
         // This prevents an extreme conversion year from drawing the same IRA dollars for taxes and also moving them to Roth.
         const conversionWithholding = rothTaxFundingCfg.method === 'WITHHOLD';
-        const allowConversion1 = !reservedIra1 && !(conversionWithholding && earlyDrawNeedsConsent1);
-        const allowConversion2 = hp2 && !reservedIra2 && !(conversionWithholding && earlyDrawNeedsConsent2);
+        const allowConversion1 = !noRothConversions && !reservedIra1 && !(conversionWithholding && earlyDrawNeedsConsent1);
+        const allowConversion2 = !noRothConversions && hp2 && !reservedIra2 && !(conversionWithholding && earlyDrawNeedsConsent2);
         const rothConvAvail1 = allowConversion1 ? Math.max(0, ira1 - committedIra1 - ira1Addl - restrictedIra1) : 0;
         const rothConvAvail2 = allowConversion2 ? Math.max(0, ira2 - committedIra2 - ira2Addl - restrictedIra2) : 0;
         const rothConvAvailTotal = rothConvAvail1 + rothConvAvail2;
@@ -10172,7 +10185,7 @@ function updateHeader(){
     const storage=ghCfg&&ghCfg.owner&&ghCfg.repo
       ? `GITHUB CONNECTION · ${ghCfg.owner}/${ghCfg.repo}`
       : 'DATA STORED LOCALLY IN YOUR BROWSER';
-    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.21a`;
+    footer.innerHTML=`RON'S RETIREMENT FINANCE MODEL V1 &nbsp;·&nbsp; CONTACT: <a href="mailto:ronsfinancemodel@gmail.com">ronsfinancemodel@gmail.com</a> &nbsp;·&nbsp; ${storage} &nbsp;·&nbsp; NOT FINANCIAL ADVICE &nbsp;·&nbsp; BUILD 2026.12.21b`;
   }
 }
 function updateLabels(){
@@ -19772,7 +19785,7 @@ function setupStrategyDescription(){
     },
     'income-level': {
       title:'Roth Conversion Target',
-      body:'Choose a target method below. A MAGI target takes priority over an IRMAA cap for the same year. Use Add Another for a different period.'
+      body:'Choose an income target, an IRMAA ceiling, or No Roth conversions for a period. No Roth conversions takes priority over other conversion targets in those years.'
     },
     'aca-income-target': {
       title:'ACA Income Target',
@@ -20089,10 +20102,10 @@ function strategyDetails(){
    const y=r.yr,paid=proj.find(p=>p.yr===y+2);
    let target=null;
    if(roth&&!r.resultsFrozen){
-     try{target=magiAt(S,y,r.taxFiling)?.target??getProjectionIncomeTargetInfo(S,y,r.taxFiling,getScaledTables(S,y))?.targetIncome;}catch{}
+     try{const info=magiAt(S,y,r.taxFiling);target=magiNoConversions(S,y)?'No Roth conversions':info?.target??getProjectionIncomeTargetInfo(S,y,r.taxFiling,getScaledTables(S,y))?.targetIncome;}catch{}
    }
    const tr=rows.insertRow();
-   for(const v of [y,...(roth?[magiMoney(target),magiMoney(r.magi)]:[]),magiMoney(r.rothConv),magiMoney(r.incomeTax),magiMoney(r.netWorth),y+2,magiMoney(paid?.irmaaTx)])tr.insertCell().textContent=v;
+   for(const v of [y,...(roth?[typeof target==='string'?target:magiMoney(target),magiMoney(r.magi)]:[]),magiMoney(r.rothConv),magiMoney(r.incomeTax),magiMoney(r.netWorth),y+2,magiMoney(paid?.irmaaTx)])tr.insertCell().textContent=v;
  }
  if(!rows.rows.length)add('p','No years in the current projection.');
  add('p','A dash means no applicable value is available. Premium years beyond the projection have no surcharge estimate.');
@@ -20140,7 +20153,7 @@ function magiForm(row,yr,end){
  }
  return '<div class="mt-panel">'+
  '<div class="setup-field-grid">'+stratInput('start','Start year',y0,{min:yr,max:end})+stratInput('end','End year',y1,{min:yr,max:end})+
- stratSelect('method','Target method',method,magiMethodOptions(seed.magiRule?'current':'cap'))+'</div><p id="mt-method-help" class="mt-note"></p>'+
+ stratSelect('method','Target method',method,magiMethodOptions(seed.magiRule?'current':'cap',true))+'</div><p id="mt-method-help" class="mt-note"></p>'+
 
  '<div id="mt-cap" class="setup-field-grid" hidden>'+
  stratSelect('level','Target IRMAA tier',String(seed.level??''),getIRMAALevelOptions({startYear:y0},magiFiling(S,y0)))+
@@ -20179,7 +20192,10 @@ function magiRead(){
  const row={...structuredClone(from===to?(original||magiCopy||{}):{}),startYear:start,endYear:end,notes:stratVal('notes')};
  delete row.magiRule;
 
- if(method==='cap'){
+ if(method==='none'){
+   for(const key of ['magiTarget','headroom','fillMode','maxBracket','bracketHeadroom','level','_nextIRMAATarget'])delete row[key];
+   row.magiRule={method:'none'};magiValidate(row);
+ }else if(method==='cap'){
    for(const k of ['irmaaHeadroom','bracketHeadroom'])if(stratVal(k)!==''||reEl('strat-'+k).validity.badInput)num(k,'cushion');
    Object.assign(row,{level:stratVal('level'),fillMode:stratVal('fill'),maxBracket:stratVal('bracket'),headroom:stratVal('irmaaHeadroom'),bracketHeadroom:stratVal('bracketHeadroom')});
    const saved=original||magiCopy;
@@ -20216,7 +20232,7 @@ function magiRead(){
    magiValidate(row);
  }
 
- if(method!=='cap'){
+ if(method!=='cap'&&method!=='none'){
    const settings=row.magiRule||row,saved=(original||magiCopy),old=from===to?(saved?.magiRule||saved):null;
    for(const [key,id,fallback] of [['fillMode','fill',''],['maxBracket','bracket',''],['bracketHeadroom','bracketHeadroom',0]]){
      const value=stratVal(id);
@@ -20233,17 +20249,19 @@ function magiRead(){
    if(magiClosed(S,y)&&(magiCovers(row,y)||(original&&magiCovers(original,y))))throw Error(y+' has final or frozen results. Choose open years only.');
    if(!magiCovers(row,y))continue;
    const others=rows.filter(r=>r!==row&&magiCovers(r,y));
+   if(method==='none'){if(others.some(r=>r.magiRule?.method==='none'))throw Error('Another No Roth conversions strategy covers '+y+'. Edit that row or choose different years.');continue;}
+   const targets=others.filter(r=>r.magiRule?.method!=='none');
    if(method==='cap'){if(others.length)throw Error('Another IRMAA cap covers '+y+'. Edit it or choose other years.');continue;}
-   if(row.magiRule?.method==='indexed'&&others.some(r=>!r.magiRule&&r.magiTarget!=null&&r.magiTarget!==''&&+r.endYear>+r.startYear))throw Error('Another entered target range covers '+y+'. Edit that range instead.');
-   if(others.some(r=>row.magiRule?r.magiRule:!r.magiRule&&r.magiTarget!=null&&r.magiTarget!==''))throw Error('Another '+(row.magiRule?'calculated':'manual')+' target covers '+y+'. Edit that row or select different years.');
+   if(row.magiRule?.method==='indexed'&&targets.some(r=>!r.magiRule&&r.magiTarget!=null&&r.magiTarget!==''&&+r.endYear>+r.startYear))throw Error('Another entered target range covers '+y+'. Edit that range instead.');
+   if(targets.some(r=>row.magiRule?r.magiRule:!r.magiRule&&r.magiTarget!=null&&r.magiTarget!==''))throw Error('Another '+(row.magiRule?'calculated':'manual')+' target covers '+y+'. Edit that row or select different years.');
    if(row.magiRule)magiAt(A,y);
  }
  return {row,A};
 }
 function magiRefresh(){
  const warning=reEl('mt-warning');if(!warning||setupStrategyType!=='income-level')return;
- const manual=stratVal('method')==='manual';
- if(!manual&&stratVal('method')!=='cap')strategyTierLabels();
+ const manual=stratVal('method')==='manual',none=stratVal('method')==='none';
+ if(!none&&!manual&&stratVal('method')!=='cap')strategyTierLabels();
 
  const cap=stratVal('method')==='cap';
  reEl('mt-method-help').textContent=magiMethodHelp(stratVal('method'),stratVal('start'));
@@ -20252,12 +20270,14 @@ function magiRefresh(){
  fill.replaceChildren(...options.map(([v,t])=>new Option(t,v)));fill.value=manual&&fillValue==='F'?'':fillValue;
  reEl('mt-fill-help').textContent=magiFillHelp(fill.value,manual);
  reEl('mt-cap').hidden=!cap;reEl('mt-cap').style.display=cap?'grid':'none';
- reEl('mt-rules').hidden=manual||cap;reEl('mt-manual').hidden=!manual;
+ reEl('mt-rules').hidden=manual||cap||none;reEl('mt-manual').hidden=!manual;
+ reEl('mt-common').hidden=none;
+ if(reEl('mt-growth-upgrade'))reEl('mt-growth-upgrade').hidden=none;
  const start=+stratVal('start'),end=+stratVal('end');
  const baseField=reEl('strat-base-year');
  if(baseField.dataset.autoBaseYear==='true')baseField.value=stratVal('start');
  baseField.closest('.setup-field').hidden=manual&&end<=start;
- reEl('mt-year-overrides').hidden=cap||(manual&&end<=start);
+ reEl('mt-year-overrides').hidden=none||cap||(manual&&end<=start);
  reEl('mt-year-title').textContent=manual?'Individual year amounts (optional)':'Annual overrides · bracket, buffer or manual target';
  reEl('mt-year-help').textContent=manual?'Leave blank to keep annual growth. An entered amount replaces only that year; zero is allowed.':'Leave blank to follow the strategy. Separate manual MAGI rows take priority.';
  for(const el of document.querySelectorAll('.mt-line')){
@@ -20282,8 +20302,12 @@ function magiRefresh(){
    const {row,A}=magiRead();
    const messages=[];
    if(setupEditingStrategy&&(setupEditingStrategy.tableKey==='ovIRMAA')!==cap)messages.push('Saving replaces this entire row with the new method and its settings.');
-   if((cap?A.ovIncomeLevel:A.ovIRMAA).some(r=>+r.startYear<=row.endYear&&(+r.endYear||9999)>=row.startYear))messages.push('MAGI targets take priority over IRMAA caps in overlapping years.');
+   if(!none&&(cap?A.ovIncomeLevel:A.ovIRMAA).some(r=>r.magiRule?.method!=='none'&&+r.startYear<=row.endYear&&(+r.endYear||9999)>=row.startYear))messages.push('MAGI targets take priority over IRMAA caps in overlapping years.');
+   if(!none&&A.ovIncomeLevel.some(r=>r.magiRule?.method==='none'&&+r.startYear<=row.endYear&&+r.endYear>=row.startYear))messages.push('No Roth conversions takes priority in overlapping years.');
    warning.textContent=messages.join(' ');
+   if(none){
+     box.classList.add('mt-note');box.textContent='No Roth conversions in '+row.startYear+'–'+row.endYear+'. Other conversion targets are paused in this period. Spending withdrawals and required distributions still follow your plan.';return true;
+   }
    if(cap){
      const tables=getScaledTables(A,y),filing=magiFiling(A,y),tier=parseIRMAATargetLevel(row.level);
      const limit=tier==null?null:irmaaCeiling(getIRMAAThresholdsForFiling(filing,tables),tier+1,tables);
